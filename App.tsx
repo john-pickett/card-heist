@@ -57,7 +57,7 @@ import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
 type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-gameover';
-type DevLaunchTarget = 'act1' | 'act2' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
+type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
 type UsedBuff = {
   itemId: string;
   icon: string;
@@ -401,7 +401,7 @@ export default function App() {
     proceedAfterCrewSelection();
   };
 
-  const handleLaunchActForTesting = (act: 'act1' | 'act2' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover') => {
+  const handleLaunchActForTesting = (act: 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover') => {
     setDevLaunchAct(act);
     setDevSummaryData(null);
     setActiveTab('home');
@@ -419,6 +419,13 @@ export default function App() {
     if (act === 'act2') {
       const act2PerkIds = getActPerksInInventory('Act Two').map(p => p.id);
       useReckoningStore.getState().initGame(act2PerkIds);
+      setCampaignStartTime(Date.now());
+      setGameFlow('act2');
+      return;
+    }
+
+    if (act === 'act2-stacked') {
+      useReckoningStore.getState().initGameStacked();
       setCampaignStartTime(Date.now());
       setGameFlow('act2');
       return;

@@ -128,6 +128,46 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
     });
   },
 
+  initGameStacked: () => {
+    // Stacked deck for a guaranteed perfect run (no perks, no crew).
+    // Play pattern: Left → Right → Middle (vault 0 → vault 2 → vault 1), 3 rounds.
+    // Each vault auto-stands on exact hit at card 7/8/9.
+    const stackedIds = [
+      '4-spades',    // round 1 → vault 0 (L): sum 4
+      '7-spades',    // round 1 → vault 2 (R): sum 7
+      '6-spades',    // round 1 → vault 1 (M): sum 6
+      '4-hearts',    // round 2 → vault 0 (L): sum 8
+      '7-hearts',    // round 2 → vault 2 (R): sum 14
+      '6-hearts',    // round 2 → vault 1 (M): sum 12
+      '5-spades',    // round 3 → vault 0 (L): sum 13 ✓ auto-stand
+      '7-diamonds',  // round 3 → vault 2 (R): sum 21 ✓ auto-stand
+      '6-diamonds',  // round 3 → vault 1 (M): sum 18 ✓ auto-stand
+    ];
+    const fullDeck = createDeck();
+    const stacked = stackedIds.map(id => fullDeck.find(c => c.id === id)!);
+    const remainder = shuffleDeck(fullDeck.filter(c => !stackedIds.includes(c.id)));
+    set({
+      phase: 'dealing',
+      deck: [...stacked, ...remainder],
+      currentCard: null,
+      currentInstanceId: null,
+      vaults: makeVaults(),
+      pendingAce: null,
+      finalScore: null,
+      exactHits: 0,
+      busts: 0,
+      aceOnes: 0,
+      aceElevens: 0,
+      firstExactVaultId: null,
+      preBuffPhase: null,
+      switchSource: null,
+      fuzzyMathActive: false,
+      deadlockActive: false,
+      offshoreAccountActive: false,
+      allInActive: false,
+    });
+  },
+
   flipCard: () => {
     const { deck, phase } = get();
     if (phase !== 'dealing' || deck.length === 0) return;

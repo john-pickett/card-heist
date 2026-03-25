@@ -6,7 +6,7 @@ import theme from '../theme';
 interface Props {
   onBack: () => void;
   onResetHeistData: () => Promise<void>;
-  onLaunchAct: (act: 'act1' | 'act2' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover') => void;
+  onLaunchAct: (act: 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover') => void;
 }
 
 type SimPreset = 100 | 1000 | 10000;
@@ -83,6 +83,9 @@ export function DevelopmentScreen({ onBack, onResetHeistData, onLaunchAct }: Pro
           </TouchableOpacity>
           <TouchableOpacity style={styles.jumpBtn} onPress={() => onLaunchAct('act2')}>
             <Text style={styles.resetBtnText}>Act 2</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.jumpBtn} onPress={() => onLaunchAct('act2-stacked')}>
+            <Text style={styles.resetBtnText}>Act 2 Perfect</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.jumpBtn} onPress={() => onLaunchAct('act3')}>
             <Text style={styles.resetBtnText}>Act 3</Text>
