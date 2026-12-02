@@ -47,6 +47,10 @@ coverage
 builds/
 *.ipa
 *.apk
+*.aab
 
 # creds
 credentials.json
+
+# screenshots
+screenshots/
