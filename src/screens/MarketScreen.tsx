@@ -15,7 +15,15 @@ import { useNotorietyStore } from '../store/notorietyStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getLocation } from '../data/locations';
 import { MarketItemDefinition } from '../types/market';
-import { blackMarketOpen, itemHomeLocation, itemInMarket, marketTierOpen } from '../utils/marketRules';
+import {
+  blackMarketOpen,
+  itemHomeLocation,
+  itemInMarket,
+  itemMatchesLocations,
+  marketFilterLocations,
+  marketTierOpen,
+} from '../utils/marketRules';
+import { LocationId } from '../types/location';
 import { levelForXp, xpForLevel } from '../utils/notoriety';
 import theme from '../theme';
 
@@ -40,13 +48,22 @@ export function MarketScreen() {
   const { playPurchase } = useCardSound();
   const xp = useNotorietyStore(s => s.xp);
   const notorietyLevel = levelForXp(xp);
-  const marketItems = MARKET_ITEMS.filter(item => itemInMarket(item, notorietyLevel));
+  const [tab, setTab] = useState<'standard' | 'premium'>('standard');
+  const [locationFilter, setLocationFilter] = useState<LocationId[]>([]);
+  const filterLocations = marketFilterLocations(notorietyLevel);
+  const activeFilter = locationFilter.filter(id => filterLocations.includes(id));
+
+  const marketItems = MARKET_ITEMS.filter(
+    item => itemInMarket(item, notorietyLevel) && itemMatchesLocations(item, activeFilter),
+  );
   const itemsByAct = MARKET_ACT_ORDER.map(act => ({
     act,
     items: marketItems.filter(item => item.act === act && item.premiumTierId === undefined),
-  }));
+  })).filter(section => section.items.length > 0);
 
-  const [tab, setTab] = useState<'standard' | 'premium'>('standard');
+  function toggleLocation(id: LocationId) {
+    setLocationFilter(prev => (prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]));
+  }
   const [infoVisible, setInfoVisible] = useState(false);
 
   const availableGold = lifetimeGold - spentGold;
@@ -131,12 +148,36 @@ export function MarketScreen() {
             </TouchableOpacity>
           </View>
 
+          {filterLocations.length > 1 && (
+            <View style={styles.chipRow}>
+              {filterLocations.map(id => {
+                const selected = activeFilter.includes(id);
+                const accent = theme.locationAccents[id];
+                return (
+                  <TouchableOpacity
+                    key={id}
+                    style={[styles.chip, selected && { backgroundColor: accent, borderColor: accent }]}
+                    onPress={() => toggleLocation(id)}
+                    activeOpacity={0.7}
+                  >
+                    <Text style={[styles.chipLabel, selected && styles.chipLabelActive]}>
+                      {getLocation(id).name}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
+
           {tab === 'standard' ? (
             <ScrollView
               style={styles.marketScroll}
               contentContainerStyle={styles.marketScrollContent}
               showsVerticalScrollIndicator={false}
             >
+              {itemsByAct.length === 0 && (
+                <Text style={styles.emptyFilter}>Nothing on the shelf for those locations.</Text>
+              )}
               {itemsByAct.map(section => (
                 <View key={section.act} style={styles.section}>
                   <Text style={styles.sectionTitle}>{section.act}</Text>
@@ -225,6 +266,10 @@ export function MarketScreen() {
                       </View>
                     )}
 
+                    {tierUnlocked && actSections.length === 0 && (
+                      <Text style={styles.emptyFilter}>Nothing in this tier for those locations.</Text>
+                    )}
+
                     {actSections.map(({ act, items }) => (
                       <View key={act} style={styles.actGroup}>
                         <Text style={styles.actGroupTitle}>{act}</Text>
@@ -239,7 +284,7 @@ export function MarketScreen() {
                                   <Text style={styles.itemIcon}>{item.icon}</Text>
                                   <View style={styles.itemTitleWrap}>
                                     <Text style={styles.itemTitle}>{item.title}</Text>
-                              <LocationTag item={item} />
+                                    <LocationTag item={item} />
                                     <Text style={styles.itemCost}>
                                       {item.cost === null ? 'Cost: TBD' : `${item.cost} Gold`}
                                     </Text>
@@ -418,6 +463,35 @@ const styles = StyleSheet.create({
   },
   tabLabelActive: {
     color: theme.colors.bgDeep,
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: theme.spacing.xs,
+    marginBottom: theme.spacing.lg,
+    width: '100%',
+  },
+  chip: {
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
+    borderRadius: theme.radii.xxl,
+    backgroundColor: theme.colors.bgOverlaySoft,
+    borderWidth: theme.borderWidths.thin,
+    borderColor: theme.colors.borderSubtle,
+  },
+  chipLabel: {
+    color: theme.colors.textSoft,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: theme.fontWeights.heavy,
+    letterSpacing: 0.4,
+  },
+  chipLabelActive: {
+    color: theme.colors.bgDeep,
+  },
+  emptyFilter: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSizes.md,
+    textAlign: 'center',
   },
   lockedCard: {
     width: '100%',

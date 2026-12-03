@@ -41,6 +41,17 @@ function poolOf(id: LocationId): GameVariantId[] {
   return [...act1, ...act2, ...act3];
 }
 
+// Locations the market can be filtered by: open ones, minus the Mint, which plays every game
+export function marketFilterLocations(notorietyLevel: number): LocationId[] {
+  return openLocations(notorietyLevel).filter(id => id !== 'mint');
+}
+
+// An empty selection means no filter
+export function itemMatchesLocations(item: Pick<MarketItemDefinition, 'variants'>, locationIds: LocationId[]): boolean {
+  if (locationIds.length === 0) return true;
+  return locationIds.some(id => item.variants.some(v => poolOf(id).includes(v)));
+}
+
 // The one location an item is made for; null for items that work at the Bank or in several places
 export function itemHomeLocation(item: Pick<MarketItemDefinition, 'variants'>): LocationId | null {
   const homes = LOCATIONS.filter(l => l.id !== 'mint' && item.variants.some(v => poolOf(l.id).includes(v))).map(l => l.id);

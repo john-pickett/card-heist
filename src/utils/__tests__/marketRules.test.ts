@@ -1,5 +1,14 @@
 import { MARKET_ITEMS } from '../../data/marketItems';
-import { blackMarketOpen, itemForSale, itemHomeLocation, itemInMarket, itemWorksIn, marketTierOpen } from '../marketRules';
+import {
+  blackMarketOpen,
+  itemForSale,
+  itemHomeLocation,
+  itemInMarket,
+  itemMatchesLocations,
+  itemWorksIn,
+  marketFilterLocations,
+  marketTierOpen,
+} from '../marketRules';
 
 const item = (id: string) => MARKET_ITEMS.find(i => i.id === id)!;
 
@@ -23,6 +32,20 @@ describe('marketRules', () => {
     expect(itemHomeLocation(item('inside-tip'))).toBe('bank');
     expect(itemHomeLocation(item('false-alarm'))).toBeNull();
     expect(itemHomeLocation(item('penlight'))).toBe('jewelry');
+  });
+
+  test('location filter: empty shows everything, else items that work at any chosen location', () => {
+    expect(itemMatchesLocations(item('penlight'), [])).toBe(true);
+    expect(itemMatchesLocations(item('penlight'), ['bank'])).toBe(false);
+    expect(itemMatchesLocations(item('penlight'), ['bank', 'jewelry'])).toBe(true);
+    expect(itemMatchesLocations(item('inside-tip'), ['jewelry'])).toBe(false);
+    expect(itemMatchesLocations(item('false-alarm'), ['bank'])).toBe(true);
+  });
+
+  test('filter chips list open locations but never the Mint', () => {
+    expect(marketFilterLocations(1)).toEqual(['bank']);
+    expect(marketFilterLocations(99)).not.toContain('mint');
+    expect(marketFilterLocations(99)).toContain('jewelry');
   });
 
   test('the Black Market opens at level 3, or for saves that paid the old entry fee', () => {
