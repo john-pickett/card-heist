@@ -1,7 +1,8 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
-import { HeistRecord } from '../types/history';
+import { BANK_RUN } from '../data/locations';
+import { CrackTheVaultsRecord, EscapeRecord, HeistRecord, SneakInRecord } from '../types/history';
 
 interface HistoryStore {
   records: HeistRecord[];
@@ -13,6 +14,31 @@ interface HistoryStore {
   spendGold: (amount: number) => void;
   unlockPremiumTier: (tierId: string) => void;
   clearHistory: () => void;
+}
+
+export const HISTORY_PERSIST_VERSION = 1;
+
+type LegacyRecord = Omit<HeistRecord, 'locationId' | 'variants' | 'act1' | 'act2' | 'act3'> & {
+  locationId?: HeistRecord['locationId'];
+  variants?: HeistRecord['variants'];
+  act1: Omit<SneakInRecord, 'variant'>;
+  act2: Omit<CrackTheVaultsRecord, 'variant'>;
+  act3: Omit<EscapeRecord, 'variant'> | null;
+};
+
+// v0 records predate locations: every one of them was a Bank heist
+export function migrateHistoryState(persisted: unknown, version: number): unknown {
+  if (version >= 1 || !persisted || typeof persisted !== 'object') return persisted;
+  const state = persisted as { records?: LegacyRecord[] };
+  const records: HeistRecord[] = (state.records ?? []).map(r => ({
+    ...r,
+    locationId: r.locationId ?? BANK_RUN.locationId,
+    variants: r.variants ?? { act1: BANK_RUN.act1, act2: BANK_RUN.act2, act3: BANK_RUN.act3 },
+    act1: { ...r.act1, variant: 'sneak-in' },
+    act2: { ...r.act2, variant: 'crack-the-vaults' },
+    act3: r.act3 ? { ...r.act3, variant: 'escape' } : null,
+  }));
+  return { ...state, records };
 }
 
 export const useHistoryStore = create(
@@ -38,6 +64,8 @@ export const useHistoryStore = create(
     {
       name: 'solitaire:history-v1',
       storage: createJSONStorage(() => AsyncStorage),
+      version: HISTORY_PERSIST_VERSION,
+      migrate: (persisted, version) => migrateHistoryState(persisted, version) as HistoryStore,
     }
   )
 );
@@ -141,36 +169,40 @@ export function computeStats(records: HeistRecord[]): HeistStats {
     totalPlayMs: records.reduce((s, r) => s + r.durationMs, 0),
   };
 
+  const sneakIns = records.map(r => r.act1).filter((a): a is SneakInRecord => a.variant === 'sneak-in');
+  const vaultRuns = records.map(r => r.act2).filter((a): a is CrackTheVaultsRecord => a.variant === 'crack-the-vaults');
+  const escapes = records.map(r => r.act3).filter((a): a is EscapeRecord => a !== null && a.variant === 'escape');
+
   // Act 1
-  const timedMsArr = records.map(r => r.act1.elapsedMs).filter((v): v is number => v !== null);
+  const timedMsArr = sneakIns.map(a => a.elapsedMs).filter((v): v is number => v !== null);
   const act1: Act1Stats = {
     bestMs: timedMsArr.length > 0 ? Math.min(...timedMsArr) : null,
     worstMs: timedMsArr.length > 0 ? Math.max(...timedMsArr) : null,
     avgMs: timedMsArr.length > 0 ? timedMsArr.reduce((s, v) => s + v, 0) / timedMsArr.length : null,
-    totalTimeouts: records.filter(r => r.act1.timedOut).length,
-    tierExcellent: records.filter(r => r.act1.elapsedMs !== null && r.act1.elapsedMs <= 15000).length,
-    tierSuperb:    records.filter(r => r.act1.elapsedMs !== null && r.act1.elapsedMs > 15000 && r.act1.elapsedMs <= 30000).length,
-    tierGreat:     records.filter(r => r.act1.elapsedMs !== null && r.act1.elapsedMs > 30000 && r.act1.elapsedMs <= 60000).length,
-    tierSolid:     records.filter(r => r.act1.elapsedMs !== null && r.act1.elapsedMs > 60000 && r.act1.elapsedMs <= 90000).length,
-    tierNotBad:    records.filter(r => r.act1.elapsedMs !== null && r.act1.elapsedMs > 90000).length,
-    tierTimeout:   records.filter(r => r.act1.timedOut === true).length,
-    totalMoves: records.reduce((s, r) => s + r.act1.totalMoves, 0),
+    totalTimeouts: sneakIns.filter(a => a.timedOut).length,
+    tierExcellent: sneakIns.filter(a => a.elapsedMs !== null && a.elapsedMs <= 15000).length,
+    tierSuperb:    sneakIns.filter(a => a.elapsedMs !== null && a.elapsedMs > 15000 && a.elapsedMs <= 30000).length,
+    tierGreat:     sneakIns.filter(a => a.elapsedMs !== null && a.elapsedMs > 30000 && a.elapsedMs <= 60000).length,
+    tierSolid:     sneakIns.filter(a => a.elapsedMs !== null && a.elapsedMs > 60000 && a.elapsedMs <= 90000).length,
+    tierNotBad:    sneakIns.filter(a => a.elapsedMs !== null && a.elapsedMs > 90000).length,
+    tierTimeout:   sneakIns.filter(a => a.timedOut === true).length,
+    totalMoves: sneakIns.reduce((s, a) => s + a.totalMoves, 0),
   };
 
   // Act 2
-  const act2Scores = records.map(r => r.act2.score);
+  const act2Scores = vaultRuns.map(a => a.score);
   const act2: Act2Stats = {
-    highestScore: n > 0 ? Math.max(...act2Scores) : null,
-    lowestScore: n > 0 ? Math.min(...act2Scores) : null,
-    avgScore: n > 0 ? act2Scores.reduce((s, v) => s + v, 0) / n : null,
-    totalExactHits: records.reduce((s, r) => s + r.act2.exactHits, 0),
-    totalBusts: records.reduce((s, r) => s + r.act2.busts, 0),
-    totalAceOnes: records.reduce((s, r) => s + r.act2.aceOnes, 0),
-    totalAceElevens: records.reduce((s, r) => s + r.act2.aceElevens, 0),
+    highestScore: act2Scores.length > 0 ? Math.max(...act2Scores) : null,
+    lowestScore: act2Scores.length > 0 ? Math.min(...act2Scores) : null,
+    avgScore: act2Scores.length > 0 ? act2Scores.reduce((s, v) => s + v, 0) / act2Scores.length : null,
+    totalExactHits: vaultRuns.reduce((s, a) => s + a.exactHits, 0),
+    totalBusts: vaultRuns.reduce((s, a) => s + a.busts, 0),
+    totalAceOnes: vaultRuns.reduce((s, a) => s + a.aceOnes, 0),
+    totalAceElevens: vaultRuns.reduce((s, a) => s + a.aceElevens, 0),
   };
 
   // Act 3
-  const act3Records = records.map(r => r.act3).filter((r): r is NonNullable<typeof r> => r !== null);
+  const act3Records = escapes;
   const act3Plays = act3Records.length;
   const act3Wins = act3Records.filter(r => r.won).length;
   const turnsArr = act3Records.map(r => r.turnsPlayed);

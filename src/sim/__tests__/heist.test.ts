@@ -44,6 +44,29 @@ describe('runHeist', () => {
     expect(b.act1.elapsedMs).toBe(a.act1.elapsedMs);
   });
 
+  test('defaults to the Bank and tags the record with its run', () => {
+    const r = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock });
+    expect(r.run).toEqual({ locationId: 'bank', act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' });
+    expect(r.record.locationId).toBe('bank');
+    expect(r.record.variants).toEqual({ act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' });
+    expect(r.record.act1.variant).toBe('sneak-in');
+    expect(r.record.act2.variant).toBe('crack-the-vaults');
+    expect(r.record.act3?.variant).toBe('escape');
+  });
+
+  test('explicit bank location plays the same heist as the default', () => {
+    const a = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 8, clock });
+    resetAccount();
+    const b = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 8, clock, locationId: 'bank' });
+    expect(b.payoutGold).toBe(a.payoutGold);
+  });
+
+  test('refuses a location whose games are not built', () => {
+    expect(() => runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 1, clock, locationId: 'casino' })).toThrow(
+      /not playable/,
+    );
+  });
+
   test('Act 2 perks are consumed by initGame, bonus cut only when it pays out', () => {
     resetAccount({ 'fuzzy-math': 1, 'bonus-cut': 1 });
     const r = runHeist({ profile: SKILL_PROFILES.expert, crew: [], seed: 3, clock });

@@ -8,15 +8,18 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import { HeistRecord } from '../../types/history';
-import { computeStats, useHistoryStore } from '../historyStore';
+import { computeStats, HISTORY_PERSIST_VERSION, migrateHistoryState, useHistoryStore } from '../historyStore';
 
 function makeRecord(overrides: Partial<HeistRecord> = {}): HeistRecord {
   return {
     id: 'r1',
     date: '2026-01-01T00:00:00.000Z',
+    locationId: 'bank',
+    variants: { act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' },
     won: true,
     totalGold: 100,
     act1: {
+      variant: 'sneak-in',
       elapsedMs: 14000,
       timedOut: false,
       baseBonus: 50,
@@ -26,6 +29,7 @@ function makeRecord(overrides: Partial<HeistRecord> = {}): HeistRecord {
       totalMoves: 10,
     },
     act2: {
+      variant: 'crack-the-vaults',
       score: 30,
       exactHits: 1,
       busts: 0,
@@ -38,6 +42,7 @@ function makeRecord(overrides: Partial<HeistRecord> = {}): HeistRecord {
       bishopApplied: false,
     },
     act3: {
+      variant: 'escape',
       won: true,
       playerMelds: 3,
       playerSets: 1,
@@ -129,12 +134,12 @@ describe('computeStats', () => {
 
   test('computes act1 timing tiers and timeout counters at boundaries', () => {
     const records: HeistRecord[] = [
-      makeRecord({ id: 'e', act1: { elapsedMs: 15000, timedOut: false, baseBonus: 50, timingBonus: 50, bonusCutApplied: false, ticoApplied: false, totalMoves: 1 } }),
-      makeRecord({ id: 's', act1: { elapsedMs: 30000, timedOut: false, baseBonus: 40, timingBonus: 40, bonusCutApplied: false, ticoApplied: false, totalMoves: 2 } }),
-      makeRecord({ id: 'g', act1: { elapsedMs: 60000, timedOut: false, baseBonus: 25, timingBonus: 25, bonusCutApplied: false, ticoApplied: false, totalMoves: 3 } }),
-      makeRecord({ id: 'so', act1: { elapsedMs: 90000, timedOut: false, baseBonus: 15, timingBonus: 15, bonusCutApplied: false, ticoApplied: false, totalMoves: 4 } }),
-      makeRecord({ id: 'nb', act1: { elapsedMs: 90001, timedOut: false, baseBonus: 10, timingBonus: 10, bonusCutApplied: false, ticoApplied: false, totalMoves: 5 } }),
-      makeRecord({ id: 'to', act1: { elapsedMs: null, timedOut: true, baseBonus: 0, timingBonus: 0, bonusCutApplied: false, ticoApplied: false, totalMoves: 6 } }),
+      makeRecord({ id: 'e', act1: { variant: 'sneak-in', elapsedMs: 15000, timedOut: false, baseBonus: 50, timingBonus: 50, bonusCutApplied: false, ticoApplied: false, totalMoves: 1 } }),
+      makeRecord({ id: 's', act1: { variant: 'sneak-in', elapsedMs: 30000, timedOut: false, baseBonus: 40, timingBonus: 40, bonusCutApplied: false, ticoApplied: false, totalMoves: 2 } }),
+      makeRecord({ id: 'g', act1: { variant: 'sneak-in', elapsedMs: 60000, timedOut: false, baseBonus: 25, timingBonus: 25, bonusCutApplied: false, ticoApplied: false, totalMoves: 3 } }),
+      makeRecord({ id: 'so', act1: { variant: 'sneak-in', elapsedMs: 90000, timedOut: false, baseBonus: 15, timingBonus: 15, bonusCutApplied: false, ticoApplied: false, totalMoves: 4 } }),
+      makeRecord({ id: 'nb', act1: { variant: 'sneak-in', elapsedMs: 90001, timedOut: false, baseBonus: 10, timingBonus: 10, bonusCutApplied: false, ticoApplied: false, totalMoves: 5 } }),
+      makeRecord({ id: 'to', act1: { variant: 'sneak-in', elapsedMs: null, timedOut: true, baseBonus: 0, timingBonus: 0, bonusCutApplied: false, ticoApplied: false, totalMoves: 6 } }),
     ];
 
     const stats = computeStats(records);
@@ -156,17 +161,17 @@ describe('computeStats', () => {
     const records: HeistRecord[] = [
       makeRecord({
         id: 'a',
-        act2: { score: 20, exactHits: 1, busts: 0, aceOnes: 0, aceElevens: 1, allInActive: false, offshoreAccountActive: false, fuzzyMathActive: false, deadlockActive: false, bishopApplied: false },
-        act3: { won: true, playerMelds: 2, playerSets: 1, playerRuns: 1, playerCardsDrawn: 5, policeMelds: 0, policeCardsDrawn: 2, turnsPlayed: 7 },
+        act2: { variant: 'crack-the-vaults', score: 20, exactHits: 1, busts: 0, aceOnes: 0, aceElevens: 1, allInActive: false, offshoreAccountActive: false, fuzzyMathActive: false, deadlockActive: false, bishopApplied: false },
+        act3: { variant: 'escape', won: true, playerMelds: 2, playerSets: 1, playerRuns: 1, playerCardsDrawn: 5, policeMelds: 0, policeCardsDrawn: 2, turnsPlayed: 7 },
       }),
       makeRecord({
         id: 'b',
-        act2: { score: 40, exactHits: 0, busts: 2, aceOnes: 2, aceElevens: 0, allInActive: false, offshoreAccountActive: false, fuzzyMathActive: false, deadlockActive: false, bishopApplied: false },
-        act3: { won: false, playerMelds: 4, playerSets: 2, playerRuns: 2, playerCardsDrawn: 9, policeMelds: 2, policeCardsDrawn: 4, turnsPlayed: 10 },
+        act2: { variant: 'crack-the-vaults', score: 40, exactHits: 0, busts: 2, aceOnes: 2, aceElevens: 0, allInActive: false, offshoreAccountActive: false, fuzzyMathActive: false, deadlockActive: false, bishopApplied: false },
+        act3: { variant: 'escape', won: false, playerMelds: 4, playerSets: 2, playerRuns: 2, playerCardsDrawn: 9, policeMelds: 2, policeCardsDrawn: 4, turnsPlayed: 10 },
       }),
       makeRecord({
         id: 'c',
-        act2: { score: 10, exactHits: 3, busts: 1, aceOnes: 1, aceElevens: 1, allInActive: false, offshoreAccountActive: false, fuzzyMathActive: false, deadlockActive: false, bishopApplied: false },
+        act2: { variant: 'crack-the-vaults', score: 10, exactHits: 3, busts: 1, aceOnes: 1, aceElevens: 1, allInActive: false, offshoreAccountActive: false, fuzzyMathActive: false, deadlockActive: false, bishopApplied: false },
         act3: null,
       }),
     ];
@@ -194,5 +199,47 @@ describe('computeStats', () => {
     expect(stats.act3.avgTurns).toBe(8.5);
     expect(stats.act3.mostMelds).toBe(4);
     expect(stats.act3.mostCardsDrawn).toBe(9);
+  });
+  describe('migrateHistoryState', () => {
+    function legacyRecord(withAct3: boolean) {
+      const { locationId: _l, variants: _v, act1, act2, act3, ...rest } = makeRecord();
+      const strip = <T extends { variant: string }>({ variant: _x, ...r }: T) => r;
+      return { ...rest, act1: strip(act1), act2: strip(act2), act3: withAct3 && act3 ? strip(act3) : null };
+    }
+
+    test('tags v0 records as Bank heists with bank variants', () => {
+      const migrated = migrateHistoryState(
+        { records: [legacyRecord(true), legacyRecord(false)], lifetimeGold: 500, spentGold: 0, unlockedPremiumTiers: [] },
+        0,
+      ) as { records: HeistRecord[]; lifetimeGold: number };
+
+      expect(migrated.lifetimeGold).toBe(500);
+      expect(migrated.records).toHaveLength(2);
+      for (const r of migrated.records) {
+        expect(r.locationId).toBe('bank');
+        expect(r.variants).toEqual({ act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' });
+        expect(r.act1.variant).toBe('sneak-in');
+        expect(r.act2.variant).toBe('crack-the-vaults');
+      }
+      expect(migrated.records[0].act3?.variant).toBe('escape');
+      expect(migrated.records[1].act3).toBeNull();
+    });
+
+    test('migrated records still feed computeStats', () => {
+      const migrated = migrateHistoryState({ records: [legacyRecord(true)] }, 0) as { records: HeistRecord[] };
+      const stats = computeStats(migrated.records);
+      expect(stats.act1.bestMs).toBe(14000);
+      expect(stats.act2.highestScore).toBe(30);
+      expect(stats.act3.plays).toBe(1);
+    });
+
+    test('leaves current-version state untouched', () => {
+      const state = { records: [makeRecord()] };
+      expect(migrateHistoryState(state, HISTORY_PERSIST_VERSION)).toBe(state);
+    });
+
+    test('handles missing records array', () => {
+      expect(migrateHistoryState({ lifetimeGold: 10 }, 0)).toEqual({ lifetimeGold: 10, records: [] });
+    });
   });
 });

@@ -82,6 +82,15 @@ home → act1 → act1bridge → act2 → act2bridge → act3 → gameover → h
              (hideout, market, history, settings off home)
 ```
 
+### Locations & RunConfig
+
+Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museum, Mint. Each location maps every act to a game variant; the Mint rolls from all of them.
+
+- `buildRunConfig(locationId)` picks the run's variants. App.tsx holds it in `runConfigRef` and routes act starts (`startAct1/2/3`) and act screens by variant
+- `BUILT_VARIANTS` lists variants with a store, screen and bot; a location is playable only when every act has one
+- `HeistRecord` carries `locationId` + `variants`, and act records are tagged unions on `variant` — add a member per new variant in `src/types/history.ts`
+- A new variant needs: a case in App's `startActN` and render switch, a sim bot in `src/sim/heist.ts`, and an entry in `BUILT_VARIANTS`
+
 ### Screens
 
 - `HomeScreen` — Start heist, access hideout
@@ -196,6 +205,7 @@ export default function MyScreen({ onComplete }: Props) {
 - Skill levels live in `src/sim/profiles.ts`; Act 1 timings are estimates — calibrate before trusting Act 1 gold
 - Gold math is shared with the app via `src/utils/heistPayout.ts` — change payouts there, never inline in `App.tsx`
 - Each act is reseeded independently per heist so ROI comparisons stay paired
+- `--location <id>` runs heists at a location (default `bank`); unbuilt locations are refused
 - A new act variant needs a bot (`playActN(profile)` driving its store) wired into `src/sim/heist.ts`
 - Output JSON goes to `sim-results/` (gitignored)
 

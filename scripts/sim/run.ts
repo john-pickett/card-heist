@@ -15,7 +15,9 @@ import { SKILL_LEVELS, SKILL_PROFILES, SkillLevel } from '../../src/sim/profiles
 import { formatFresh, formatProgression, formatRoi } from '../../src/sim/report';
 import { deriveSeed } from '../../src/sim/rng';
 import { summarizeFresh } from '../../src/sim/stats';
+import { isLocationPlayable, LOCATION_IDS } from '../../src/data/locations';
 import { CrewMemberId } from '../../src/types/crew';
+import { LocationId } from '../../src/types/location';
 
 const HELP = `Card Heist playthrough bot
 
@@ -23,6 +25,7 @@ const HELP = `Card Heist playthrough bot
 
   --mode <fresh|roi|progression|all>   default: fresh
   --skill <novice|average|expert|all>  default: all
+  --location <id>    bank|jewelry|casino|museum|mint      (default bank; only built locations run)
   --runs <n>         heists per skill in fresh mode       (default 1000)
   --roi-runs <n>     paired heists per item in roi mode    (default 400)
   --campaigns <n>    campaigns per skill in progression    (default 30)
@@ -76,6 +79,9 @@ function main(): void {
   const skillArg = typeof args.skill === 'string' ? args.skill : 'all';
   const skills: SkillLevel[] = skillArg === 'all' ? SKILL_LEVELS : [skillArg as SkillLevel];
   if (!skills.every(s => SKILL_LEVELS.includes(s))) throw new Error(`Unknown --skill ${skillArg}`);
+  const locationId = (typeof args.location === 'string' ? args.location : 'bank') as LocationId;
+  if (!LOCATION_IDS.includes(locationId)) throw new Error(`Unknown --location ${locationId}`);
+  if (!isLocationPlayable(locationId)) throw new Error(`--location ${locationId} has no built games yet`);
   const seed = intArg(args, 'seed', 1);
   const spendFraction = typeof args.spend === 'string' ? Number(args.spend) : DEFAULT_SHOP_POLICY.consumableBudgetFraction;
 
@@ -88,6 +94,7 @@ function main(): void {
       args,
       seed,
       skills,
+      locationId,
     },
   };
 
@@ -97,7 +104,7 @@ function main(): void {
     const summaries = [];
     const raw: Record<string, unknown[]> = {};
     for (const skill of skills) {
-      const results = runFresh({ profile: SKILL_PROFILES[skill], runs, seed, clock, loadout });
+      const results = runFresh({ profile: SKILL_PROFILES[skill], runs, seed, clock, loadout, locationId });
       summaries.push(summarizeFresh(skill, results));
       if (args.raw) raw[skill] = results.map(({ record, ...rest }) => rest);
     }
@@ -110,7 +117,7 @@ function main(): void {
 
   if (mode === 'roi' || mode === 'all') {
     const runs = intArg(args, 'roi-runs', 400);
-    const reports = skills.map(skill => runRoi({ profile: SKILL_PROFILES[skill], runs, seed, clock }));
+    const reports = skills.map(skill => runRoi({ profile: SKILL_PROFILES[skill], runs, seed, clock, locationId }));
     for (const r of reports) console.log(`\n${formatRoi(r)}\n`);
     output.roi = reports;
   }
@@ -122,7 +129,7 @@ function main(): void {
     const summaries = skills.map(skill => {
       const results: CampaignResult[] = [];
       for (let c = 0; c < campaigns; c++) {
-        results.push(runCampaign({ profile: SKILL_PROFILES[skill], heists, seed: deriveSeed(seed, 10_000 + c), clock, policy }));
+        results.push(runCampaign({ profile: SKILL_PROFILES[skill], heists, seed: deriveSeed(seed, 10_000 + c), clock, policy, locationId }));
       }
       return summarizeProgression(skill, heists, results);
     });

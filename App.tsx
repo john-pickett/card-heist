@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Modal,
   Pressable,
@@ -27,6 +27,8 @@ import { DevelopmentScreen } from './src/screens/DevelopmentScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SneakInScreen } from './src/screens/SneakInScreen';
 import { crewMembers } from './src/data/crew';
+import { BANK_RUN, buildRunConfig } from './src/data/locations';
+import { RunConfig } from './src/types/location';
 import { useCrewStore } from './src/store/crewStore';
 import { CrewMemberId } from './src/types/crew';
 import { useEscapeStore } from './src/store/escapeStore';
@@ -116,6 +118,7 @@ function buildRandomAct1Record(): Act1Record {
   if (ticoApplied) timingBonus = Math.round(timingBonus * 1.5);
 
   return {
+    variant: 'sneak-in',
     elapsedMs,
     timedOut,
     baseBonus,
@@ -180,6 +183,7 @@ function buildRandomAct2Summary() {
   return {
     vaultResults,
     act2Record: {
+      variant: 'crack-the-vaults',
       score,
       exactHits: vaultResults.filter(vault => vault.result === 'exact').length,
       busts: vaultResults.filter(vault => vault.result === 'busted').length,
@@ -217,6 +221,8 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
   const [settingsScreen, setSettingsScreen] = useState<'main' | 'history' | 'development'>('main');
   const [gameFlow, setGameFlow] = useState<GameFlow>('home');
+  // A ref, not state: the act starters run in the same tick the config is chosen
+  const runConfigRef = useRef<RunConfig>(BANK_RUN);
   const [act1TimeBonus, setAct1TimeBonus] = useState(0);
   const [act2Score, setAct2Score] = useState(0);
   const [campaignStartTime, setCampaignStartTime] = useState<number | null>(null);
@@ -372,6 +378,7 @@ export default function App() {
     setDevSummaryData(null);
     setHeistStartInventory(toInventoryCounts(useInventoryStore.getState().items));
     setCampaignStartTime(Date.now());
+    runConfigRef.current = buildRunConfig('bank');
     if (useCrewStore.getState().unlockedIds.length > 0) {
       setCrewModalVisible(true);
     } else {
@@ -379,14 +386,48 @@ export default function App() {
     }
   };
 
+  const startAct1 = (perkIds: string[]) => {
+    const variant = runConfigRef.current.act1;
+    switch (variant) {
+      case 'sneak-in':
+        useSneakInStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
+        break;
+      default:
+        throw new Error(`Act 1 variant not built: ${variant}`);
+    }
+    setGameFlow('act1');
+  };
+
+  const startAct2 = (perkIds: string[]) => {
+    const variant = runConfigRef.current.act2;
+    switch (variant) {
+      case 'crack-the-vaults':
+        useReckoningStore.getState().initGame(perkIds);
+        break;
+      default:
+        throw new Error(`Act 2 variant not built: ${variant}`);
+    }
+    setGameFlow('act2');
+  };
+
+  const startAct3 = () => {
+    const variant = runConfigRef.current.act3;
+    switch (variant) {
+      case 'escape':
+        useEscapeStore.getState().initGame();
+        break;
+      default:
+        throw new Error(`Act 3 variant not built: ${variant}`);
+    }
+    setGameFlow('act3');
+  };
+
   const proceedAfterCrewSelection = () => {
-    const activeCrewIds = useCrewStore.getState().activeHeistCrew;
     const perks = getActPerksInInventory('Act One');
     if (perks.length > 0) {
       setPerkModalConfig({ act: 'act1', perks });
     } else {
-      useSneakInStore.getState().initGame(activeCrewIds);
-      setGameFlow('act1');
+      startAct1([]);
     }
   };
 
@@ -401,6 +442,7 @@ export default function App() {
     setDevSummaryData(null);
     setActiveTab('home');
     resetCampaignState();
+    runConfigRef.current = BANK_RUN;
     setHeistStartInventory(toInventoryCounts(useInventoryStore.getState().items));
 
     if (act === 'act1') {
@@ -505,7 +547,7 @@ export default function App() {
       useInventoryStore.getState().removeItem('bonus-cut');
     }
     setAct1TimeBonus(timingBonus);
-    setAct1Record({ elapsedMs, timedOut, baseBonus, timingBonus, bonusCutApplied, ticoApplied, totalMoves: state.totalMoves });
+    setAct1Record({ variant: 'sneak-in', elapsedMs, timedOut, baseBonus, timingBonus, bonusCutApplied, ticoApplied, totalMoves: state.totalMoves });
     setGameFlow('act1-bridge');
   };
 
@@ -514,8 +556,7 @@ export default function App() {
     if (perks.length > 0) {
       setPerkModalConfig({ act: 'act2', perks });
     } else {
-      useReckoningStore.getState().initGame([]);
-      setGameFlow('act2');
+      startAct2([]);
     }
   };
 
@@ -531,6 +572,7 @@ export default function App() {
     setAct2Score(finalAct2Score);
     setAct2VaultResults(vaultBreakdown);
     setAct2Record({
+      variant: 'crack-the-vaults',
       score: finalAct2Score,
       exactHits: state.exactHits,
       busts: state.busts,
@@ -550,8 +592,7 @@ export default function App() {
     if (perks.length > 0) {
       setPerkModalConfig({ act: 'act3', perks });
     } else {
-      useEscapeStore.getState().initGame();
-      setGameFlow('act3');
+      startAct3();
     }
   };
 
@@ -560,15 +601,12 @@ export default function App() {
     const { act } = perkModalConfig;
     setPerkModalConfig(null);
     if (act === 'act1') {
-      useSneakInStore.getState().initGame(useCrewStore.getState().activeHeistCrew, selectedIds);
-      setGameFlow('act1');
+      startAct1(selectedIds);
     } else if (act === 'act2') {
-      useReckoningStore.getState().initGame(selectedIds);
-      setGameFlow('act2');
+      startAct2(selectedIds);
     } else if (act === 'act3') {
-      // Wire selectedIds into escapeStore.initGame when Act Three perks are added
-      useEscapeStore.getState().initGame();
-      setGameFlow('act3');
+      // Wire selectedIds into the Act 3 store when Act Three perks are added
+      startAct3();
     }
   };
 
@@ -587,6 +625,7 @@ export default function App() {
       jinxActive: useCrewStore.getState().activeHeistCrew.includes('jinx'),
     });
     const act3: Act3Record = {
+      variant: 'escape',
       won,
       jinxApplied,
       playerMelds: escapeState.playerMelds,
@@ -600,6 +639,12 @@ export default function App() {
     const record: HeistRecord = {
       id: Date.now().toString(),
       date: new Date().toISOString(),
+      locationId: runConfigRef.current.locationId,
+      variants: {
+        act1: runConfigRef.current.act1,
+        act2: runConfigRef.current.act2,
+        act3: runConfigRef.current.act3,
+      },
       won,
       totalGold: payoutGold,
       act1: act1Record,
@@ -654,6 +699,7 @@ export default function App() {
   const renderHomeTab = () => {
     switch (gameFlow) {
       case 'act1':
+        if (runConfigRef.current.act1 !== 'sneak-in') return null;
         return (
           <SneakInScreen
             onGameEnd={handleSneakInEnd}
@@ -677,6 +723,7 @@ export default function App() {
           />
         );
       case 'act2':
+        if (runConfigRef.current.act2 !== 'crack-the-vaults') return null;
         return (
           <VaultScreen
             onGameEnd={handleCrackTheVaultsEnd}
@@ -697,6 +744,7 @@ export default function App() {
           />
         );
       case 'act3':
+        if (runConfigRef.current.act3 !== 'escape') return null;
         return (
           <EscapeScreen
             totalScore={totalScore}

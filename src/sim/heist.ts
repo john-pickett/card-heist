@@ -1,3 +1,4 @@
+import { buildRunConfig } from '../data/locations';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCrewStore } from '../store/crewStore';
 import { useEscapeStore } from '../store/escapeStore';
@@ -6,6 +7,7 @@ import { useReckoningStore } from '../store/vaultStore';
 import { useSneakInStore } from '../store/sneakInStore';
 import { CrewMemberId } from '../types/crew';
 import { HeistRecord } from '../types/history';
+import { LocationId, RunConfig } from '../types/location';
 import { MarketAct } from '../types/market';
 import { computeAct1Payout, computeAct2Payout, computeHeistPayout } from '../utils/heistPayout';
 import { Act1BotResult, playAct1 } from './act1Bot';
@@ -13,11 +15,12 @@ import { Act2BotResult, playAct2 } from './act2Bot';
 import { Act3BotResult, playAct3 } from './act3Bot';
 import { SimClock } from './clock';
 import { SkillLevel, SkillProfile } from './profiles';
-import { deriveSeed, seedGlobalRandom } from './rng';
+import { deriveSeed, mulberry32, seedGlobalRandom } from './rng';
 
 export interface HeistResult {
   skill: SkillLevel;
   seed: number;
+  run: RunConfig;
   crew: CrewMemberId[];
   perksSelected: string[];
   toolsUsed: string[];
@@ -46,6 +49,10 @@ function ownedPerks(act: MarketAct): string[] {
   ).map(item => item.id);
 }
 
+function unbuilt(act: string, variant: string): never {
+  throw new Error(`Sim has no bot for ${act} variant: ${variant}`);
+}
+
 function withSeed<T>(seed: number, fn: () => T): T {
   const restore = seedGlobalRandom(seed);
   try {
@@ -60,8 +67,14 @@ export function runHeist(params: {
   crew: CrewMemberId[];
   seed: number;
   clock: SimClock;
+  locationId?: LocationId;
 }): HeistResult {
-  const { profile, crew, seed, clock } = params;
+  const { profile, crew, seed, clock, locationId = 'bank' } = params;
+  // Own RNG stream so rolling the run never shifts the per-act seeds
+  const run = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)));
+  if (run.act1 !== 'sneak-in') unbuilt('Act 1', run.act1);
+  if (run.act2 !== 'crack-the-vaults') unbuilt('Act 2', run.act2);
+  if (run.act3 !== 'escape') unbuilt('Act 3', run.act3);
   useCrewStore.getState().setActiveHeistCrew(crew);
   const act1Start = clock.now();
 
@@ -110,9 +123,12 @@ export function runHeist(params: {
   const record: HeistRecord = {
     id: `sim-${seed}`,
     date: new Date(clock.now()).toISOString(),
+    locationId: run.locationId,
+    variants: { act1: run.act1, act2: run.act2, act3: run.act3 },
     won: act3Bot.won,
     totalGold: payoutGold,
     act1: {
+      variant: run.act1,
       elapsedMs: act1Pay.elapsedMs,
       timedOut: act1Bot.timedOut,
       baseBonus: act1Pay.baseBonus,
@@ -122,6 +138,7 @@ export function runHeist(params: {
       totalMoves: sneak.totalMoves,
     },
     act2: {
+      variant: run.act2,
       score: act2Pay.score,
       exactHits: vault.exactHits,
       busts: vault.busts,
@@ -134,6 +151,7 @@ export function runHeist(params: {
       bishopApplied: act2Pay.bishopApplied,
     },
     act3: {
+      variant: run.act3,
       won: act3Bot.won,
       jinxApplied,
       playerMelds: escape.playerMelds,
@@ -150,6 +168,7 @@ export function runHeist(params: {
   return {
     skill: profile.level,
     seed,
+    run,
     crew,
     perksSelected: [...act1Perks, ...act2Perks],
     toolsUsed: [...act1Bot.toolsUsed, ...act2Bot.toolsUsed, ...act3Bot.toolsUsed],

@@ -1,4 +1,7 @@
-export interface Act1Record {
+import { ActVariants, LocationId } from './location';
+
+export interface SneakInRecord {
+  variant: 'sneak-in';
   elapsedMs: number | null; // null = timeout
   timedOut: boolean;
   baseBonus: number; // raw timing bonus before any multipliers
@@ -17,7 +20,8 @@ export interface Act2VaultResult {
   bishopApplied?: boolean;
 }
 
-export interface Act2Record {
+export interface CrackTheVaultsRecord {
+  variant: 'crack-the-vaults';
   score: number;
   exactHits: number;
   busts: number;
@@ -30,7 +34,8 @@ export interface Act2Record {
   bishopApplied: boolean;
 }
 
-export interface Act3Record {
+export interface EscapeRecord {
+  variant: 'escape';
   won: boolean;
   jinxApplied?: boolean;
   playerMelds: number;
@@ -42,9 +47,16 @@ export interface Act3Record {
   turnsPlayed: number;
 }
 
+// Tagged unions: add a member per new act variant
+export type Act1Record = SneakInRecord;
+export type Act2Record = CrackTheVaultsRecord;
+export type Act3Record = EscapeRecord;
+
 export interface HeistRecord {
   id: string;
   date: string; // ISO date string
+  locationId: LocationId;
+  variants: ActVariants;
   won: boolean;
   totalGold: number;
   act1: Act1Record;

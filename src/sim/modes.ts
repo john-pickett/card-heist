@@ -12,6 +12,7 @@ import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { CrewMemberId } from '../types/crew';
+import { LocationId } from '../types/location';
 import { SimClock } from './clock';
 import { HeistResult, runHeist } from './heist';
 import { SkillProfile } from './profiles';
@@ -80,12 +81,13 @@ export function runFresh(params: {
   seed: number;
   clock: SimClock;
   loadout?: Loadout;
+  locationId?: LocationId;
 }): HeistResult[] {
-  const { profile, runs, seed, clock, loadout = { crew: [], inventory: {} } } = params;
+  const { profile, runs, seed, clock, loadout = { crew: [], inventory: {} }, locationId } = params;
   const results: HeistResult[] = [];
   for (let i = 0; i < runs; i++) {
     resetAccount(loadout.inventory);
-    results.push(runHeist({ profile, crew: loadout.crew, seed: deriveSeed(seed, i), clock }));
+    results.push(runHeist({ profile, crew: loadout.crew, seed: deriveSeed(seed, i), clock, locationId }));
   }
   return results;
 }
@@ -114,16 +116,22 @@ export interface RoiReport {
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : 0);
 
-export function runRoi(params: { profile: SkillProfile; runs: number; seed: number; clock: SimClock }): RoiReport {
-  const { profile, runs, seed, clock } = params;
-  const baseline = runFresh({ profile, runs, seed, clock });
+export function runRoi(params: {
+  profile: SkillProfile;
+  runs: number;
+  seed: number;
+  clock: SimClock;
+  locationId?: LocationId;
+}): RoiReport {
+  const { profile, runs, seed, clock, locationId } = params;
+  const baseline = runFresh({ profile, runs, seed, clock, locationId });
   const basePayout = mean(baseline.map(r => r.payoutGold));
   const baseWin = rate(baseline.map(r => r.won));
   const entries: RoiEntry[] = [];
 
   for (const item of MARKET_ITEMS) {
     if (UNMODELED_ITEMS.includes(item.id) || item.cost === null) continue;
-    const results = runFresh({ profile, runs, seed, clock, loadout: { crew: [], inventory: { [item.id]: 1 } } });
+    const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [], inventory: { [item.id]: 1 } } });
     const used = results.filter(r => r.toolsUsed.includes(item.id) || r.perksSelected.includes(item.id));
     const useRate = used.length / runs;
     const delta = mean(results.map(r => r.payoutGold)) - basePayout;
@@ -142,7 +150,7 @@ export function runRoi(params: { profile: SkillProfile; runs: number; seed: numb
   }
 
   for (const member of crewMembers) {
-    const results = runFresh({ profile, runs, seed, clock, loadout: { crew: [member.id], inventory: {} } });
+    const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [member.id], inventory: {} } });
     const delta = mean(results.map(r => r.payoutGold)) - basePayout;
     entries.push({
       id: member.id,
@@ -273,8 +281,9 @@ export function runCampaign(params: {
   seed: number;
   clock: SimClock;
   policy?: ShopPolicy;
+  locationId?: LocationId;
 }): CampaignResult {
-  const { profile, heists, seed, clock, policy = DEFAULT_SHOP_POLICY } = params;
+  const { profile, heists, seed, clock, policy = DEFAULT_SHOP_POLICY, locationId } = params;
   resetAccount();
   const campaign: CampaignResult = {
     payouts: [],
@@ -288,7 +297,7 @@ export function runCampaign(params: {
 
   for (let h = 0; h < heists; h++) {
     shop(policy, campaign, h + 1);
-    const result = runHeist({ profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock });
+    const result = runHeist({ profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock, locationId });
     useHistoryStore.getState().recordHeist(result.record);
     useCrewStore.getState().recordHeistEnd();
     campaign.payouts.push(result.payoutGold);
