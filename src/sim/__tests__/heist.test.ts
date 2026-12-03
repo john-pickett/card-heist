@@ -10,6 +10,7 @@ import { levelForXp, rewardsForLevels } from '../../utils/notoriety';
 import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../../utils/secondChance';
 import { useNotorietyStore } from '../../store/notorietyStore';
 import { useObolStore } from '../../store/obolStore';
+import { useTipStore } from '../../store/tipStore';
 
 let clock: SimClock;
 
@@ -205,6 +206,31 @@ describe('modes', () => {
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('jewelry');
     useHistoryStore.setState({ lifetimeGold: 1_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
+  });
+
+  test('pickLocation follows a tip back to an older location', () => {
+    useNotorietyStore.setState({ xp: 1_000_000 });
+    useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
+    useTipStore.setState({ tip: { locationId: 'bank', bonus: 1_500 }, heistsSinceTip: 3 });
+    expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
+    expect(pickLocation({ ...DEFAULT_SHOP_POLICY, followTips: false })).toBe('jewelry');
+    useTipStore.getState().resetTips();
+  });
+
+  test('a tip pays on top of the haul only when the heist is won', () => {
+    const tip = { locationId: 'bank' as const, bonus: 1_500 };
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = runHeist({ profile: SKILL_PROFILES.expert, crew: [], seed, clock, tip });
+      expect(r.tipGold).toBe(r.won ? 1_500 : 0);
+      expect(r.record.totalGold).toBe(r.payoutGold + r.tipGold);
+    }
+  });
+
+  test('campaigns offer tips once a second location opens', () => {
+    const c = runCampaign({ profile: SKILL_PROFILES.expert, heists: 60, seed: 5, clock });
+    expect(c.tips.offered).toBeGreaterThan(0);
+    expect(c.tips.taken).toBeGreaterThan(0);
+    expect(c.tips.paid).toBeLessThanOrEqual(c.tips.taken);
   });
 
   test('a Jewelry Store heist plays all three of its games', () => {

@@ -1,0 +1,24 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { TipState } from '../types/tip';
+import { advanceTips, NO_TIPS } from '../utils/tips';
+
+interface TipStore extends TipState {
+  afterHeist: (level: number, payouts: number[], random?: () => number) => void;
+  resetTips: () => void;
+}
+
+export const useTipStore = create<TipStore>()(
+  persist(
+    (set, get) => ({
+      ...NO_TIPS,
+      afterHeist: (level, payouts, random = Math.random) => {
+        const { tip, heistsSinceTip } = get();
+        set(advanceTips({ tip, heistsSinceTip }, level, payouts, random));
+      },
+      resetTips: () => set(NO_TIPS),
+    }),
+    { name: 'card-heist:tip-v1', storage: createJSONStorage(() => AsyncStorage) },
+  ),
+);

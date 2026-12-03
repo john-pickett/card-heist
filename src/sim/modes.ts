@@ -7,13 +7,15 @@ import { useInventoryStore } from '../store/inventoryStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useObolStore } from '../store/obolStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useTipStore } from '../store/tipStore';
+import { recentPayouts } from '../utils/tips';
 import { CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
 import { SimClock } from './clock';
 import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../utils/secondChance';
 import { HeistResult, ObolPolicy, runHeist } from './heist';
 import { SkillProfile } from './profiles';
-import { deriveSeed } from './rng';
+import { deriveSeed, mulberry32 } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
 import { crewMet, crewWorksAt, hideoutOpen } from '../utils/crewRules';
@@ -68,6 +70,7 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
   useHistoryStore.setState({ records: [], lifetimeGold: 0, spentGold: 0, unlockedPremiumTiers: [] });
   useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, locationIntrosSeen: [] });
   useObolStore.getState().resetObols();
+  useTipStore.getState().resetTips();
   if (obols > 0) useObolStore.getState().grantObols(obols, 'story');
   useCrewStore.setState({
     unlockedIds: [],
@@ -225,6 +228,8 @@ export interface ShopPolicy {
   obolPolicy: ObolPolicy;
   // Climb to the best open location whose fee is at most this share of banked gold
   maxFeeShare: number;
+  // Take a tip whenever its location's fee fits the same budget
+  followTips: boolean;
 }
 
 // Retry whenever possible; save up for buyouts on big hauls
@@ -236,6 +241,7 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   crewPriority: DEFAULT_CREW_PRIORITY,
   obolPolicy: DEFAULT_OBOL_POLICY,
   maxFeeShare: 0.25,
+  followTips: true,
 };
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew';
@@ -254,6 +260,7 @@ export interface CampaignResult {
   levels: number[];
   obolsEarned: number[];
   secondChance: { losses: number; covered: number; retries: number; retryEscapes: number; buyouts: number; obolsSpent: number };
+  tips: { offered: number; taken: number; paid: number; gold: number };
 }
 
 // Notoriety levels that unlock a location, e.g. { level: 4, label: 'L4 jewelry' }
@@ -317,6 +324,8 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
 export function pickLocation(policy: ShopPolicy): LocationId {
   const level = levelForXp(useNotorietyStore.getState().xp);
   const budget = availableGold() * policy.maxFeeShare;
+  const { tip } = useTipStore.getState();
+  if (policy.followTips && tip && getLocation(tip.locationId).entryFee <= budget) return tip.locationId;
   const affordable = openLocations(level).filter(id => getLocation(id).entryFee <= budget);
   return affordable.reduce((best, id) =>
     getLocation(id).notorietyLevel > getLocation(best).notorietyLevel ? id : best, 'bank' as LocationId);
@@ -355,6 +364,7 @@ export function runCampaign(params: {
     levels: [],
     obolsEarned: [],
     secondChance: { losses: 0, covered: 0, retries: 0, retryEscapes: 0, buyouts: 0, obolsSpent: 0 },
+    tips: { offered: 0, taken: 0, paid: 0, gold: 0 },
   };
 
   for (let h = 0; h < heists; h++) {
@@ -366,9 +376,15 @@ export function runCampaign(params: {
       campaign.spend.locationFees += fee;
     }
     campaign.heistsByLocation[heistLocation] = (campaign.heistsByLocation[heistLocation] ?? 0) + 1;
+    const { tip } = useTipStore.getState();
+    if (tip?.locationId === heistLocation) campaign.tips.taken++;
     const result = runHeist({
-      profile, crew: pickCrew(policy, heistLocation), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy,
+      profile, crew: pickCrew(policy, heistLocation), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy, tip,
     });
+    if (result.tipGold > 0) {
+      campaign.tips.paid++;
+      campaign.tips.gold += result.tipGold;
+    }
     const sc = campaign.secondChance;
     if (!result.act3.won) sc.losses++;
     if (result.secondChance.retried) sc.retries++;
@@ -382,8 +398,15 @@ export function runCampaign(params: {
     useNotorietyStore.getState().awardXp(xpGain);
     campaign.xp.push(xpGain);
     campaign.levels.push(levelForXp(useNotorietyStore.getState().xp));
+    // Own RNG stream so tips never shift the heist seeds
+    useTipStore.getState().afterHeist(
+      levelForXp(useNotorietyStore.getState().xp),
+      recentPayouts(useHistoryStore.getState().records),
+      mulberry32(deriveSeed(seed, 100_000 + h)),
+    );
+    if (useTipStore.getState().tip) campaign.tips.offered++;
     campaign.obolsEarned.push(useObolStore.getState().earnedTotal);
-    campaign.payouts.push(result.payoutGold);
+    campaign.payouts.push(result.payoutGold + result.tipGold);
     campaign.wins.push(result.won);
     campaign.lifetimeGold.push(useHistoryStore.getState().lifetimeGold);
     campaign.bankedGold.push(availableGold());
@@ -410,6 +433,7 @@ export interface ProgressionSummary {
   obolsEarnedAt: Record<string, Dist>;
   spendShare: { consumables: number; crew: number; locationFees: number };
   heistShareByLocation: Partial<Record<LocationId, number>>;
+  tips: { offeredPer100: number; takenRate: number; paidRate: number; goldPerCampaign: number };
   itemsBoughtPerCampaign: Record<string, number>;
 }
 
@@ -501,6 +525,17 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
         }
       }
       return share;
+    })(),
+    tips: (() => {
+      const sum = (f: (c: CampaignResult) => number) => campaigns.reduce((s, c) => s + f(c), 0);
+      const offered = sum(c => c.tips.offered);
+      const taken = sum(c => c.tips.taken);
+      return {
+        offeredPer100: (offered / (campaigns.length * heists)) * 100,
+        takenRate: offered ? taken / offered : 0,
+        paidRate: taken ? sum(c => c.tips.paid) / taken : 0,
+        goldPerCampaign: sum(c => c.tips.gold) / campaigns.length,
+      };
     })(),
     itemsBoughtPerCampaign,
   };

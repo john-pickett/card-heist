@@ -74,6 +74,7 @@ export const useMyStore = create<StoreState>()(
 - `settingsStore` — Sound and story flags (Black Market intros, `hideoutIntroSeen`), persisted
 - `notorietyStore` — Notoriety XP, rewarded level, calling-card flag, persisted
 - `obolStore` — Obol balance plus earned/purchased/spent totals, persisted
+- `tipStore` — The active tonight-only tip and heists since the last one, persisted
 
 ### Navigation
 
@@ -109,6 +110,15 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `awardXp` pays Obols only for levels above `rewardedLevel`, so a level is never paid twice
 - Existing saves are backfilled once from history after the history, notoriety and Obol stores hydrate (App.tsx)
 - Obols are never bought with gold. Grant through `grantObols(amount, source)` and spend through `spendObols` (returns false if short)
+
+### Tonight-Only Tips
+
+- A tip puts extra gold at an older open location (below the best open one, never the Mint) for the next heist only
+- Rules live in `src/utils/tips.ts`, numbers in `src/constants/tipBalance.ts`, copy in `src/constants/tipStories.ts`; App and the sim both use them
+- After each recorded heist `tipStore.afterHeist` expires the active tip, or rolls one once the gap has passed
+- Bonus = median payout of the last 10 heists (tip gold excluded), never below the best open location's floor, rounded to 250
+- Paid only when the heist is won (a buyout counts), added on top of the haul with no multipliers; stored as `HeistRecord.tipBonus`
+- Shown on the location's Job Board card and on Game Over. Sim bots take tips when `ShopPolicy.followTips` is set
 
 ### Second Chance (Act 3)
 
@@ -265,6 +275,7 @@ AsyncStorage keys (all stores use `createJSONStorage(() => AsyncStorage)`):
 - `solitaire:settings-v1` — settings flags
 - `card-heist:notoriety-v1` — Notoriety XP and level rewards
 - `card-heist:obols-v1` — Obol balance and totals
+- `card-heist:tip-v1` — Active tip and tip gap
 - `card-heist:tutorials` — tutorial seen flags
 
 Never read/write AsyncStorage directly — go through stores.

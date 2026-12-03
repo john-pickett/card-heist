@@ -1,4 +1,6 @@
 import { buildRunConfig } from '../data/locations';
+import { HeistTip } from '../types/tip';
+import { tipPayout } from '../utils/tips';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCrewStore } from '../store/crewStore';
 import { useEscapeStore } from '../store/escapeStore';
@@ -70,6 +72,7 @@ export interface HeistResult {
   totalScore: number;
   haul: number; // totalScore × the location's payout multiplier
   payoutGold: number;
+  tipGold: number; // tip paid on top of payoutGold
   jinxApplied: boolean;
   won: boolean;
   record: HeistRecord;
@@ -319,8 +322,9 @@ export function runHeist(params: {
   clock: SimClock;
   locationId?: LocationId;
   obolPolicy?: ObolPolicy;
+  tip?: HeistTip | null;
 }): HeistResult {
-  const { profile, crew, seed, clock, locationId = 'bank', obolPolicy = NO_OBOL_POLICY } = params;
+  const { profile, crew, seed, clock, locationId = 'bank', obolPolicy = NO_OBOL_POLICY, tip = null } = params;
   // Own RNG stream so rolling the run never shifts the per-act seeds
   const run = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)));
   useCrewStore.getState().setActiveHeistCrew(crew);
@@ -362,6 +366,7 @@ export function runHeist(params: {
     won,
     jinxActive: crew.includes('jinx'),
   });
+  const tipGold = tipPayout(tip, run.locationId, won);
 
   const record: HeistRecord = {
     id: `sim-${seed}`,
@@ -369,11 +374,12 @@ export function runHeist(params: {
     locationId: run.locationId,
     variants: { act1: run.act1, act2: run.act2, act3: run.act3 },
     won,
-    totalGold: payoutGold,
+    totalGold: payoutGold + tipGold,
     act1: act1.record,
     act2: act2.record,
     act3: act3Record(run.act3, escapeWon, jinxApplied),
     ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
+    ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
     durationMs: clock.now() - act1Start,
   };
 
@@ -392,6 +398,7 @@ export function runHeist(params: {
     totalScore,
     haul,
     payoutGold,
+    tipGold,
     jinxApplied,
     won,
     record,

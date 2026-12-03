@@ -109,5 +109,6 @@ export interface HeistRecord {
   act3: Act3Record | null; // null if lost before act 3
   secondChance?: SecondChanceState; // absent when no Obols were spent
   entryFee?: number; // gold paid to start; absent on free (Bank) heists
+  tipBonus?: number; // tip gold paid on top of the haul; absent when none was paid
   durationMs: number;
 }

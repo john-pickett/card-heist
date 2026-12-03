@@ -93,6 +93,8 @@ import {
   shouldOfferSecondChance,
 } from './src/utils/secondChance';
 import { SecondChanceState } from './src/types/secondChance';
+import { useTipStore } from './src/store/tipStore';
+import { recentPayouts, tipPayout } from './src/utils/tips';
 import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
@@ -290,6 +292,7 @@ export default function App() {
   const notorietyXp = useNotorietyStore(s => s.xp);
   const callingCardSeen = useNotorietyStore(s => s.callingCardSeen);
   const obolBalance = useObolStore(s => s.balance);
+  const activeTip = useTipStore(s => s.tip);
   const claimCallingCard = useNotorietyStore(s => s.claimCallingCard);
   const [progressStoresHydrated, setProgressStoresHydrated] = useState(false);
 
@@ -433,6 +436,7 @@ export default function App() {
     useInventoryStore.getState().clearInventory();
     useNotorietyStore.getState().resetNotoriety();
     useObolStore.getState().resetObols();
+    useTipStore.getState().resetTips();
     useCrewStore.setState({ introsSeen: [] });
     useSettingsStore.getState().setHideoutIntroSeen(false);
     useSneakInStore.getState().initGame();
@@ -896,23 +900,29 @@ export default function App() {
       jinxActive: useCrewStore.getState().activeHeistCrew.includes('jinx'),
     });
     const run = runConfigRef.current;
+    const tipGold = tipPayout(useTipStore.getState().tip, run.locationId, won);
     const record: HeistRecord = {
       id: Date.now().toString(),
       date: new Date().toISOString(),
       locationId: run.locationId,
       variants: { act1: run.act1, act2: run.act2, act3: run.act3 },
       won,
-      totalGold: payoutGold,
+      totalGold: payoutGold + tipGold,
       act1: act1Record,
       act2: act2Record,
       act3: buildAct3Record(escapeWon, jinxApplied),
       ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
       ...(entryFeePaid > 0 ? { entryFee: entryFeePaid } : {}),
+      ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
       durationMs: Date.now() - campaignStartTime,
     };
     useHistoryStore.getState().recordHeist(record);
     useCrewStore.getState().recordHeistEnd();
     useNotorietyStore.getState().awardXp(computeHeistNotoriety(record).total);
+    useTipStore.getState().afterHeist(
+      levelForXp(useNotorietyStore.getState().xp),
+      recentPayouts(useHistoryStore.getState().records),
+    );
   };
 
   const resetCampaignState = () => {
@@ -1090,7 +1100,9 @@ export default function App() {
         const summaryCrewIds = devSummaryData?.crewIds ?? activeHeistCrew;
         const heistWon = heistEscaped(!!act3Won, secondChance);
         const jinxApplied = devSummaryData?.jinxApplied ?? (!heistWon && activeHeistCrew.includes('jinx'));
-        const totalGoldWon = computeHeistPayout({ totalScore: heistHaul, won: heistWon, jinxActive: jinxApplied }).payoutGold;
+        const heistTip = !devLaunchAct && activeTip?.locationId === runConfigRef.current.locationId ? activeTip : null;
+        const tipGold = tipPayout(heistTip, runConfigRef.current.locationId, heistWon);
+        const totalGoldWon = computeHeistPayout({ totalScore: heistHaul, won: heistWon, jinxActive: jinxApplied }).payoutGold + tipGold;
         const notorietyBreakdown = act1Record && act2Record
           ? computeHeistNotoriety({
             locationId: runConfigRef.current.locationId,
@@ -1106,6 +1118,7 @@ export default function App() {
             totalScore={heistHaul}
             payoutMultiplier={getLocation(runConfigRef.current.locationId).payoutMultiplier}
             entryFee={entryFeePaid}
+            tip={heistTip}
             won={heistWon}
             secondChance={secondChance}
             totalGoldWon={totalGoldWon}

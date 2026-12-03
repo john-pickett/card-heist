@@ -12,6 +12,7 @@ import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
 import { SecondChanceState } from '../types/secondChance';
+import { HeistTip } from '../types/tip';
 import theme from '../theme';
 
 type Act2VaultResult = {
@@ -36,6 +37,7 @@ interface Props {
   totalScore: number;
   payoutMultiplier: number;
   entryFee: number;
+  tip: HeistTip | null;
   totalGoldWon: number;
   won: boolean;
   secondChance: SecondChanceState;
@@ -88,6 +90,7 @@ export function GameOverScreen({
   totalScore,
   payoutMultiplier,
   entryFee,
+  tip,
   totalGoldWon,
   won,
   secondChance,
@@ -161,6 +164,13 @@ export function GameOverScreen({
                 ? `🃏 80% kept from ${totalScore} total potential`
                 : `🧯 33% kept from ${totalScore} total potential`}
           </Text>
+          {tip && (
+            <Text style={[styles.tipNote, !won && styles.tipNoteLost]}>
+              {won
+                ? `💼 Tip: +${tip.bonus.toLocaleString()} gold on top`
+                : `💼 The ${tip.bonus.toLocaleString()} gold tip stayed behind`}
+            </Text>
+          )}
         </View>
         {notoriety && (
           <View style={styles.section}>
@@ -356,6 +366,15 @@ export function GameOverScreen({
 }
 
 const styles = StyleSheet.create({
+  tipNote: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.md,
+    fontWeight: theme.fontWeights.bold,
+    marginTop: theme.spacing.xs,
+  },
+  tipNoteLost: {
+    color: theme.colors.textMuted,
+  },
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,

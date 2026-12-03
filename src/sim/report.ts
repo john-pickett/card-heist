@@ -197,6 +197,19 @@ export function formatProgression(summaries: ProgressionSummary[]): string {
   );
 
   out.push(
+    '\nTips',
+    table(
+      ['', ...summaries.map(s => s.skill)],
+      [
+        ['tips per 100 heists', ...summaries.map(s => num(s.tips.offeredPer100, 1))],
+        ['tips taken', ...summaries.map(s => pct(s.tips.takenRate))],
+        ['taken tips paid (escaped)', ...summaries.map(s => pct(s.tips.paidRate))],
+        ['tip gold per campaign', ...summaries.map(s => num(s.tips.goldPerCampaign, 0))],
+      ],
+    ),
+  );
+
+  out.push(
     '\nWhere the gold went',
     table(
       ['category', ...summaries.map(s => s.skill)],

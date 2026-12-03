@@ -1,7 +1,9 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { VARIANT_NAMES } from '../data/locations';
+import { TIP_HEADLINE, tipStory } from '../constants/tipStories';
 import { HeistLocation, LocationStatus } from '../types/location';
+import { HeistTip } from '../types/tip';
 import { rankTitle } from '../utils/notoriety';
 import theme from '../theme';
 
@@ -9,6 +11,7 @@ interface Props {
   location: HeistLocation;
   status: LocationStatus;
   canAfford: boolean;
+  tip?: HeistTip | null;
   onPress?: () => void;
 }
 
@@ -20,7 +23,7 @@ function gamesLine(location: HeistLocation): string {
   return [act1[0], act2[0], act3[0]].map(v => VARIANT_NAMES[v]).join(' · ');
 }
 
-export function LocationCard({ location, status, canAfford, onPress }: Props) {
+export function LocationCard({ location, status, canAfford, tip, onPress }: Props) {
   const accent = theme.locationAccents[location.id];
   const selectable = status === 'open' && canAfford && !!onPress;
   const risk = '★'.repeat(location.riskStars) + '☆'.repeat(MAX_RISK - location.riskStars);
@@ -36,7 +39,7 @@ export function LocationCard({ location, status, canAfford, onPress }: Props) {
 
   return (
     <TouchableOpacity
-      style={[styles.card, { borderLeftColor: accent }, status !== 'open' && styles.cardDim]}
+      style={[styles.card, { borderLeftColor: accent }, status !== 'open' && styles.cardDim, tip && styles.cardTipped]}
       onPress={onPress}
       disabled={!selectable}
       activeOpacity={0.85}
@@ -47,6 +50,13 @@ export function LocationCard({ location, status, canAfford, onPress }: Props) {
         </Text>
         <Text style={[styles.risk, { color: accent }]}>{risk}</Text>
       </View>
+      {tip && (
+        <View style={styles.tip}>
+          <Text style={styles.tipHeadline}>💼 {TIP_HEADLINE} · +{tip.bonus.toLocaleString()} GOLD</Text>
+          <Text style={styles.tipBody}>{tipStory(location.id, tip.bonus)}</Text>
+          <Text style={styles.tipTerms}>Paid on top of the haul if you get out. Gone after your next heist.</Text>
+        </View>
+      )}
       {status !== 'locked' && <Text style={styles.tagline}>{location.tagline}</Text>}
       {status !== 'locked' && <Text style={styles.games}>{gamesLine(location)}</Text>}
 
@@ -82,6 +92,33 @@ const styles = StyleSheet.create({
   },
   cardDim: {
     backgroundColor: theme.colors.bgOverlaySoft,
+  },
+  cardTipped: {
+    borderColor: theme.colors.gold,
+  },
+  tip: {
+    backgroundColor: theme.colors.bgDarkOverlay,
+    borderRadius: theme.radii.md,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    marginTop: theme.spacing.sm,
+  },
+  tipHeadline: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.s,
+    fontWeight: theme.fontWeights.heavy,
+    letterSpacing: 0.5,
+  },
+  tipBody: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSizes.md,
+    lineHeight: 18,
+    marginTop: theme.spacing.xs,
+  },
+  tipTerms: {
+    color: theme.colors.textSoft,
+    fontSize: theme.fontSizes.sm,
+    marginTop: theme.spacing.xs,
   },
   header: {
     flexDirection: 'row',
