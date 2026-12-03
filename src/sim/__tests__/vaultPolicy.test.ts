@@ -47,4 +47,11 @@ describe('VaultPolicy', () => {
     expect(v).toBeGreaterThan(600);
     expect(v).toBeLessThan(750);
   });
+
+  test('All-In with the Offshore vault, its largest table, solves in seconds', () => {
+    const start = process.hrtime.bigint();
+    const v = new VaultPolicy({ targets: [26, 36, 42, 63], fuzzyMath: true, deadlock: true }).value([0, 0, 0, 0]);
+    expect(v).toBeGreaterThan(0);
+    expect(Number((process.hrtime.bigint() - start) / 1_000_000n)).toBeLessThan(10_000);
+  });
 });

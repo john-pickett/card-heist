@@ -18,6 +18,8 @@ const CARD_DISTRIBUTION: { values: number[]; p: number }[] = [
   { values: [10], p: 4 / 13 },
 ];
 
+const NO_PLACEMENT = -Infinity;
+
 export function cardValues(rank: string): number[] {
   if (rank === 'A') return [1, 11];
   if (rank === 'J' || rank === 'Q' || rank === 'K') return [10];
@@ -30,7 +32,8 @@ export class VaultPolicy {
   private readonly bustAbove: number[];
   private readonly closed: number[];
   private readonly radix: number[];
-  private readonly memo: Float64Array;
+  private readonly size: number;
+  private table: Float64Array | null = null;
   private readonly mods: VaultModifiers;
 
   constructor(private readonly rules: VaultRules) {
@@ -43,7 +46,7 @@ export class VaultPolicy {
       this.radix.push(size);
       size *= c + 1;
     }
-    this.memo = new Float64Array(size).fill(NaN);
+    this.size = size;
   }
 
   isBust(vaultIndex: number, sum: number): boolean {
@@ -127,15 +130,61 @@ export class VaultPolicy {
     let anyOpen = false;
     for (let i = 0; i < state.length; i++) if (this.isOpen(state, i)) anyOpen = true;
     if (!anyOpen) return 0;
-    const idx = this.index(state);
-    const cached = this.memo[idx];
-    if (!Number.isNaN(cached)) return cached;
-    let total = 0;
-    for (const { values, p } of CARD_DISTRIBUTION) {
-      total += p * this.decisionValue(state, values);
+    return this.solve()[this.index(state)];
+  }
+
+  // Every placement raises the state index (a sum grows or a vault closes),
+  // so filling from the top index down sees each successor before its state.
+  // No global lookups (Math, Number, Infinity) in the loop: Jest's sandbox makes each one slow.
+  private solve(): Float64Array {
+    if (this.table) return this.table;
+    const n = this.closed.length;
+    const { closed, radix, bustAbove } = this;
+    const exactGoldAt = bustAbove.map((b, i) => {
+      const gold = new Float64Array(b + 1).fill(-1);
+      for (let sum = 0; sum <= b; sum++) if (this.isExact(i, sum)) gold[sum] = this.exactGold(sum);
+      return gold;
+    });
+    const table = new Float64Array(this.size);
+    const digits = new Array<number>(n).fill(0);
+
+    for (let idx = this.size - 1; idx >= 0; idx--) {
+      let rest = idx;
+      let anyOpen = false;
+      let standAll = 0;
+      for (let i = n - 1; i >= 0; i--) {
+        digits[i] = (rest / radix[i]) | 0;
+        rest -= digits[i] * radix[i];
+      }
+      for (let i = 0; i < n; i++) {
+        if (digits[i] === closed[i]) continue;
+        anyOpen = true;
+        standAll += this.standGold(digits[i]);
+      }
+      if (!anyOpen) continue;
+
+      let total = 0;
+      for (const { values, p } of CARD_DISTRIBUTION) {
+        let best = NO_PLACEMENT;
+        for (let i = 0; i < n; i++) {
+          const d = digits[i];
+          if (d === closed[i]) continue;
+          const closedIdx = idx + (closed[i] - d) * radix[i];
+          for (const value of values) {
+            const sum = d + value;
+            let ev: number;
+            if (sum > bustAbove[i]) ev = table[closedIdx];
+            else if (exactGoldAt[i][sum] >= 0) ev = exactGoldAt[i][sum] + table[closedIdx];
+            else ev = table[idx + value * radix[i]];
+            if (ev > best) best = ev;
+          }
+        }
+        total += p * (best > standAll ? best : standAll);
+      }
+      table[idx] = total;
     }
-    this.memo[idx] = total;
-    return total;
+    this.table = table;
+    return table;
   }
 }
 
