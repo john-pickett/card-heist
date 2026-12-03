@@ -15,7 +15,7 @@ import { AceModal } from '../components/vault/AceModal';
 import { ReckoningHelpModal } from '../components/vault/VaultHelpModal';
 import { VaultColumn } from '../components/vault/VaultColumn';
 import { useReckoningStore } from '../store/vaultStore';
-import { useInventoryStore } from '../store/inventoryStore';
+import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useCardSound } from '../hooks/useCardSound';
@@ -133,8 +133,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
   const activeHeistCrew = useCrewStore((s) => s.activeHeistCrew);
 
   // Inventory
-  const inventoryItems = useInventoryStore((s) => s.items);
-  const removeItem = useInventoryStore((s) => s.removeItem);
+  const { items: inventoryItems, removeItem } = useHeistInventory();
   const insideSwitchQty = inventoryItems.find((e) => e.itemId === 'inside-switch')?.quantity ?? 0;
   const burnEvidenceQty = inventoryItems.find((e) => e.itemId === 'burn-evidence')?.quantity ?? 0;
   const doubleAgentQty = inventoryItems.find((e) => e.itemId === 'double-agent')?.quantity ?? 0;

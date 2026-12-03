@@ -9,7 +9,7 @@ import { crewMembers } from '../data/crew';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
 import { useCrewStore } from '../store/crewStore';
-import { useInventoryStore } from '../store/inventoryStore';
+import { useHeistInventory } from '../hooks/useHeistInventory';
 import { canPlayOn, useRooftopStore } from '../store/rooftopStore';
 import { Suit } from '../types/card';
 import { CrewMemberId } from '../types/crew';
@@ -61,8 +61,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   const drawCard = useRooftopStore(s => s.drawCard);
   const runPoliceTurn = useRooftopStore(s => s.runPoliceTurn);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const inventoryItems = useInventoryStore(s => s.items);
-  const removeItem = useInventoryStore(s => s.removeItem);
+  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [selectedId, setSelectedId] = useState<string | null>(null);

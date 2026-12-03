@@ -16,7 +16,10 @@ import { Act2BridgeScreen } from './src/screens/Act2BridgeScreen';
 import { EscapeScreen } from './src/screens/EscapeScreen';
 import { GameOverScreen } from './src/screens/GameOverScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
-import { HideoutScreen } from './src/screens/HideoutScreen';
+import { HideoutScreen, HideoutView } from './src/screens/HideoutScreen';
+import { PracticeResultScreen } from './src/screens/PracticeResultScreen';
+import { PracticeContext } from './src/hooks/useHeistInventory';
+import { PracticeGame, practiceRunConfig } from './src/utils/practice';
 import { HideoutIntroScreen } from './src/screens/HideoutIntroScreen';
 import { BlackMarketIntroScreen } from './src/screens/BlackMarketIntroScreen';
 import { BlackMarketUnlockedScreen } from './src/screens/BlackMarketUnlockedScreen';
@@ -93,7 +96,7 @@ import { SecondChanceState } from './src/types/secondChance';
 import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
-type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro';
+type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro' | 'practice-result';
 type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
 type UsedBuff = {
   itemId: string;
@@ -272,6 +275,12 @@ export default function App() {
     perks: MarketItemDefinition[];
   } | null>(null);
   const [crewModalVisible, setCrewModalVisible] = useState(false);
+  // Practice Table: one act, no stakes. The ref is for end handlers that screens call from effects
+  const [practice, setPractice] = useState<PracticeGame | null>(null);
+  const practiceRef = useRef<PracticeGame | null>(null);
+  const [practiceTutorial, setPracticeTutorial] = useState(false);
+  const [practiceSummary, setPracticeSummary] = useState('');
+  const [hideoutReturnView, setHideoutReturnView] = useState<HideoutView>('home');
 
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
   const spentGold = useHistoryStore(s => s.spentGold);
@@ -312,6 +321,7 @@ export default function App() {
   const [crewIntroShownThisVisit, setCrewIntroShownThisVisit] = useState(false);
   useEffect(() => {
     if (activeTab !== 'hideout') setCrewIntroShownThisVisit(false);
+    if (activeTab !== 'hideout') setHideoutReturnView('home');
   }, [activeTab]);
   const crewUnlockedIds = useCrewStore(s => s.unlockedIds);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
@@ -404,6 +414,14 @@ export default function App() {
   const dismissTutorial = (act: TutorialAct) => {
     setTutorialsSeen(prev => ({ ...prev, [act]: true }));
   };
+
+  const tutorialProps = (key: TutorialAct) => ({
+    showTutorial: tutorialsReady && (!tutorialsSeen[key] || (practice !== null && practiceTutorial)),
+    onDismissTutorial: () => {
+      setPracticeTutorial(false);
+      dismissTutorial(key);
+    },
+  });
 
   const handleResetTutorials = async () => {
     setTutorialsSeen(DEFAULT_TUTORIALS);
@@ -634,6 +652,40 @@ export default function App() {
     setSettingsScreen('development');
   };
 
+  const startPractice = (game: PracticeGame, showTutorial: boolean) => {
+    resetCampaignState();
+    runConfigRef.current = practiceRunConfig(game);
+    useCrewStore.getState().setActiveHeistCrew([]);
+    practiceRef.current = game;
+    setPractice(game);
+    setPracticeTutorial(showTutorial);
+    setActiveTab('home');
+    if (game.act === 1) startAct1([]);
+    else if (game.act === 2) startAct2([]);
+    else startAct3([]);
+  };
+
+  const finishPractice = (summary: string) => {
+    setPracticeSummary(summary);
+    setGameFlow('practice-result');
+  };
+
+  const leavePractice = () => {
+    useSneakInStore.getState().initGame();
+    useReckoningStore.getState().initGame();
+    useEscapeStore.getState().initGame();
+    practiceRef.current = null;
+    setPractice(null);
+    setPracticeTutorial(false);
+    resetCampaignState();
+    setGameFlow('home');
+    setHideoutReturnView('practice');
+    setActiveTab('hideout');
+  };
+
+  const practiceBreakInSummary = (elapsedMs: number | null, timingBonus: number, failure: string | null) =>
+    failure ?? `In and out in ${Math.round((elapsedMs ?? 0) / 1000)}s. On a real job that's a ${timingBonus.toLocaleString()} gold break-in.`;
+
   const handleSneakInEnd = () => {
     const state = useSneakInStore.getState();
     const timedOut = state.phase === 'timeout';
@@ -644,6 +696,10 @@ export default function App() {
       bonusCutActive: state.bonusCutActive,
       ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
     });
+    if (practiceRef.current) {
+      finishPractice(practiceBreakInSummary(elapsedMs, timingBonus, timedOut ? 'Out of time.' : null));
+      return;
+    }
     if (bonusCutApplied) {
       useInventoryStore.getState().removeItem('bonus-cut');
     }
@@ -663,6 +719,11 @@ export default function App() {
       bonusCutActive: state.bonusCutActive,
       ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
     });
+    if (practiceRef.current) {
+      const failure = tripped ? 'The alarm tripped.' : timedOut ? 'Out of time.' : null;
+      finishPractice(practiceBreakInSummary(payout.elapsedMs, payout.timingBonus, failure));
+      return;
+    }
     if (payout.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
     setAct1TimeBonus(payout.timingBonus);
     setAct1Record({
@@ -694,6 +755,10 @@ export default function App() {
       deadlockActive: state.deadlockActive,
       bishopActive: useCrewStore.getState().activeHeistCrew.includes('bishop'),
     });
+    if (practiceRef.current) {
+      finishPractice(`The vaults paid ${finalAct2Score.toLocaleString()} gold, with ${state.exactHits} exact ${state.exactHits === 1 ? 'hit' : 'hits'}.`);
+      return;
+    }
     setAct2Score(finalAct2Score);
     setAct2VaultResults(vaultBreakdown);
     setAct2Record({
@@ -720,6 +785,10 @@ export default function App() {
       bishopActive: crew.includes('bishop'),
       morrowActive: crew.includes('morrow'),
     });
+    if (practiceRef.current) {
+      finishPractice(`The cases were worth ${score.toLocaleString()} gold.`);
+      return;
+    }
     setAct2Score(score);
     setAct2VaultResults([]);
     setAct2Record({
@@ -758,6 +827,10 @@ export default function App() {
   };
 
   const handleAct3GameOver = (won: boolean) => {
+    if (practiceRef.current) {
+      finishPractice(won ? 'You got away clean.' : 'They caught you.');
+      return;
+    }
     setAct3Won(won);
     const offer = !won && shouldOfferSecondChance(secondChance, useObolStore.getState().balance);
     setGameFlow(offer ? 'act3-second-chance' : 'act3-gameover');
@@ -877,6 +950,10 @@ export default function App() {
   };
 
   const handleCancelActOne = () => {
+    if (practiceRef.current) {
+      leavePractice();
+      return;
+    }
     // Walking away before the break-in costs nothing
     if (entryFeePaid > 0) useHistoryStore.getState().refundGold(entryFeePaid);
     useSneakInStore.getState().initGame();
@@ -894,8 +971,7 @@ export default function App() {
             <ShowroomScreen
               onGameEnd={handleShowroomEnd}
               onCancelHeist={handleCancelActOne}
-              showTutorial={tutorialsReady && !tutorialsSeen.showroom}
-              onDismissTutorial={() => dismissTutorial('showroom')}
+              {...tutorialProps('showroom')}
             />
           );
         }
@@ -904,8 +980,7 @@ export default function App() {
           <SneakInScreen
             onGameEnd={handleSneakInEnd}
             onCancelHeist={handleCancelActOne}
-            showTutorial={tutorialsReady && !tutorialsSeen.act1}
-            onDismissTutorial={() => dismissTutorial('act1')}
+            {...tutorialProps('act1')}
           />
         );
       case 'act1-bridge':
@@ -929,8 +1004,7 @@ export default function App() {
           return (
             <JewelCasesScreen
               onGameEnd={handleJewelCasesEnd}
-              showTutorial={tutorialsReady && !tutorialsSeen['jewel-cases']}
-              onDismissTutorial={() => dismissTutorial('jewel-cases')}
+              {...tutorialProps('jewel-cases')}
             />
           );
         }
@@ -938,8 +1012,7 @@ export default function App() {
         return (
           <VaultScreen
             onGameEnd={handleCrackTheVaultsEnd}
-            showTutorial={tutorialsReady && !tutorialsSeen.act2}
-            onDismissTutorial={() => dismissTutorial('act2')}
+            {...tutorialProps('act2')}
           />
         );
       case 'act2-bridge':
@@ -959,8 +1032,7 @@ export default function App() {
           return (
             <RooftopRunScreen
               onGameOver={handleAct3GameOver}
-              showTutorial={tutorialsReady && !tutorialsSeen['rooftop-run']}
-              onDismissTutorial={() => dismissTutorial('rooftop-run')}
+              {...tutorialProps('rooftop-run')}
             />
           );
         }
@@ -969,8 +1041,17 @@ export default function App() {
           <EscapeScreen
             totalScore={totalScore}
             onGameOver={handleAct3GameOver}
-            showTutorial={tutorialsReady && !tutorialsSeen.act3}
-            onDismissTutorial={() => dismissTutorial('act3')}
+            {...tutorialProps('act3')}
+          />
+        );
+      case 'practice-result':
+        if (!practice) return null;
+        return (
+          <PracticeResultScreen
+            gameName={practice.name}
+            summary={practiceSummary}
+            onPlayAgain={() => startPractice(practice, false)}
+            onLeave={leavePractice}
           />
         );
       case 'job-board':
@@ -1123,7 +1204,7 @@ export default function App() {
           />
         );
       }
-      return <HideoutScreen />;
+      return <HideoutScreen initialView={hideoutReturnView} onStartPractice={startPractice} />;
     }
     return renderHomeTab();
   };
@@ -1154,6 +1235,12 @@ export default function App() {
               <Text style={styles.bagCount}>{totalInventoryCount}</Text>
             </TouchableOpacity>
 
+            {practice && gameFlow !== 'practice-result' && (
+              <TouchableOpacity style={styles.devBackButton} onPress={leavePractice} activeOpacity={0.85}>
+                <Text style={styles.devBackButtonText}>Leave Practice</Text>
+              </TouchableOpacity>
+            )}
+
             {devLaunchAct && gameFlow !== 'home' && (
               <TouchableOpacity
                 style={styles.devBackButton}
@@ -1165,7 +1252,9 @@ export default function App() {
             )}
           </View>
 
-          <View style={styles.contentArea}>{renderContent()}</View>
+          <PracticeContext.Provider value={practice !== null}>
+            <View style={styles.contentArea}>{renderContent()}</View>
+          </PracticeContext.Provider>
           {!isInHeist && <View style={styles.tabBar}>
             <TouchableOpacity
               style={[styles.tabItem, activeTab === 'home' && styles.tabItemActive]}

@@ -13,7 +13,7 @@ import { useAudioPlayer } from 'expo-audio';
 import { EscapeDiscardModal } from '../components/EscapeDiscardModal';
 import { EscapeHelpModal } from '../components/EscapeHelpModal';
 import { useEscapeStore } from '../store/escapeStore';
-import { useInventoryStore } from '../store/inventoryStore';
+import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import { useSettingsStore } from '../store/settingsStore';
 import {
@@ -79,19 +79,13 @@ export function EscapeScreen({
 
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
 
-  const falseTrailQty = useInventoryStore(
-    s => s.items.find(i => i.itemId === 'false-trail')?.quantity ?? 0,
-  );
+  const { items: inventoryItems, removeItem } = useHeistInventory();
+  const falseTrailQty = inventoryItems.find(i => i.itemId === 'false-trail')?.quantity ?? 0;
   const hasFalseTrail = falseTrailQty > 0;
-  const smokeBombQty = useInventoryStore(
-    s => s.items.find(i => i.itemId === 'smoke-bomb')?.quantity ?? 0,
-  );
+  const smokeBombQty = inventoryItems.find(i => i.itemId === 'smoke-bomb')?.quantity ?? 0;
   const hasSmokeBomb = smokeBombQty > 0;
-  const exMachinaQty = useInventoryStore(
-    s => s.items.find(i => i.itemId === 'ex-machina')?.quantity ?? 0,
-  );
+  const exMachinaQty = inventoryItems.find(i => i.itemId === 'ex-machina')?.quantity ?? 0;
   const hasExMachina = exMachinaQty > 0;
-  const removeItem = useInventoryStore(s => s.removeItem);
 
   const fanfarePlayer  = useAudioPlayer(require('../../assets/sounds/fanfare.wav'));
   const winPlayer      = useAudioPlayer(require('../../assets/sounds/win-fanfare.wav'));

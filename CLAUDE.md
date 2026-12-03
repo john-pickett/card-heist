@@ -127,13 +127,20 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `Act2BridgeScreen` — Vault breakdown, gold calculation
 - `EscapeScreen` — Act 3 gameplay
 - `GameOverScreen` — Final summary, heist record
-- `HideoutScreen` — Hub: Crew, The Ledger, relax games (opens at Notoriety L2)
+- `HideoutScreen` — Hub: Crew, The Practice Table, The Ledger, relax games (opens at Notoriety L2)
+- `PracticeTableScreen` / `PracticeResultScreen` — Replay any built game from an open location with no stakes (see Practice Table)
 - `LedgerScreen` — Notoriety bar, lifetime stats, Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
 - `CrewIntroScreen` — A crew member's story, shown once per Hideout visit until seen
 - `MarketScreen` — Buy perks and unlock premium tiers
 - `HideoutCrewScreen` — Purchase/manage crew members
 - `HistoryScreen` — Past heist records and lifetime stats (opened from the Ledger)
 - `DevelopmentScreen` — Dev tools to launch individual acts, reset data
+
+### Practice Table
+- App plays one act through the normal act routing with `practice` set: `practiceRunConfig` puts the game in its act, crew are cleared, no perks are selected
+- Each act end handler checks `practiceRef` first and goes to `practice-result`: no record, gold, Notoriety, Obols or crew streaks
+- Act screens get tools through `useHeistInventory()` (`src/hooks/useHeistInventory.ts`), which returns no items and a no-op `removeItem` inside `PracticeContext`. New act screens must use it, never `useInventoryStore` directly
+- A new act variant shows up on the table once it's in `BUILT_VARIANTS` at an open location (`src/utils/practice.ts`); its end handler needs the practice branch
 
 ## Key Game Mechanics
 

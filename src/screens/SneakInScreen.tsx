@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import type { HostInstance } from 'react-native';
 import { useSneakInStore } from '../store/sneakInStore';
-import { useInventoryStore } from '../store/inventoryStore';
+import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import {
   AreaId,
@@ -172,8 +172,7 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
 
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
 
-  const inventoryItems = useInventoryStore(s => s.items);
-  const { removeItem } = useInventoryStore.getState();
+  const { items: inventoryItems, removeItem } = useHeistInventory();
 
   const falseAlarmQty = inventoryItems.find(e => e.itemId === 'false-alarm')?.quantity ?? 0;
   const insideTipQty = inventoryItems.find(e => e.itemId === 'inside-tip')?.quantity ?? 0;

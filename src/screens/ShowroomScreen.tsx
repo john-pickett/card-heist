@@ -9,7 +9,7 @@ import { crewMembers } from '../data/crew';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
 import { useCrewStore } from '../store/crewStore';
-import { useInventoryStore } from '../store/inventoryStore';
+import { useHeistInventory } from '../hooks/useHeistInventory';
 import { showroomRemainingMs, useShowroomStore } from '../store/showroomStore';
 import { CrewMemberId } from '../types/crew';
 import theme from '../theme';
@@ -60,8 +60,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const timeoutGame = useShowroomStore(s => s.timeoutGame);
   const endTimeFreeze = useShowroomStore(s => s.endTimeFreeze);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const inventoryItems = useInventoryStore(s => s.items);
-  const removeItem = useInventoryStore(s => s.removeItem);
+  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
