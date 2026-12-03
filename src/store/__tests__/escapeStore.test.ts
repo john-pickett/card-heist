@@ -33,6 +33,7 @@ function resetEscapeStore(overrides: Partial<ReturnType<typeof useEscapeStore.ge
     playerCardsDrawn: 0,
     playerDiscardCount: 0,
     policeAlertLevel: 0,
+    alertMoves: 0,
     policeMelds: 0,
     policeCardsDrawn: 0,
     turnsPlayed: 0,
@@ -204,6 +205,60 @@ describe('escapeStore', () => {
     expect(state.playerDiscardCount).toBe(2);
     expect(state.playerCardsDrawn).toBe(1);
     expect(state.turnsPlayed).toBe(1);
+  });
+
+  test('discard that maxes the alert counts an alert move', () => {
+    resetEscapeStore({
+      playerPosition: 3,
+      policePosition: 6,
+      policeAlertLevel: 2,
+      playerHand: [makeEscapeCard('2', 'p1'), makeEscapeCard('9', 'p2')],
+      selectedIds: ['p1'],
+      deck: [makeEscapeCard('5', 'd1')],
+    });
+
+    useEscapeStore.getState().discard();
+    const state = useEscapeStore.getState();
+
+    expect(state.policePosition).toBe(5);
+    expect(state.alertMoves).toBe(1);
+  });
+
+  test('discard below the alert threshold does not count an alert move', () => {
+    resetEscapeStore({
+      playerPosition: 3,
+      policePosition: 6,
+      policeAlertLevel: 0,
+      playerHand: [makeEscapeCard('2', 'p1'), makeEscapeCard('9', 'p2')],
+      selectedIds: ['p1'],
+      deck: [makeEscapeCard('5', 'd1')],
+    });
+
+    useEscapeStore.getState().discard();
+    expect(useEscapeStore.getState().alertMoves).toBe(0);
+  });
+
+  test('meld that maxes the alert counts an alert move', () => {
+    resetEscapeStore({
+      playerPosition: 5,
+      policePosition: 7,
+      policeAlertLevel: 2,
+      playerHand: [makeEscapeCard('7', 'a', 'hearts'), makeEscapeCard('7', 'b', 'spades'), makeEscapeCard('7', 'c', 'clubs')],
+      selectedIds: ['a', 'b', 'c'],
+      deck: [makeEscapeCard('2', 'd1'), makeEscapeCard('3', 'd2'), makeEscapeCard('4', 'd3')],
+    });
+
+    useEscapeStore.getState().layMeld();
+    const state = useEscapeStore.getState();
+
+    expect(state.phase).toBe('police_thinking');
+    expect(state.alertMoves).toBe(1);
+  });
+
+  test('initGame resets alert moves', () => {
+    resetEscapeStore({ alertMoves: 3 });
+    useEscapeStore.getState().initGame();
+    expect(useEscapeStore.getState().alertMoves).toBe(0);
   });
 
   test('discard re-sorts player hand A through K after drawing replacement cards', () => {

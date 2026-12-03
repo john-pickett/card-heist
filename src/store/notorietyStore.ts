@@ -1,0 +1,58 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { HeistRecord } from '../types/history';
+import { LevelUpReward } from '../types/notoriety';
+import {
+  CALLING_CARD_OBOLS,
+  computeHeistNotoriety,
+  levelForXp,
+  rewardsForLevels,
+} from '../utils/notoriety';
+import { useObolStore } from './obolStore';
+
+interface NotorietyStore {
+  xp: number;
+  // Highest level whose Obols were paid out; guards against paying a level twice
+  rewardedLevel: number;
+  backfilled: boolean;
+  callingCardSeen: boolean;
+  awardXp: (amount: number) => LevelUpReward;
+  backfillFromHistory: (records: HeistRecord[]) => void;
+  claimCallingCard: () => void;
+  resetNotoriety: () => void;
+}
+
+export const useNotorietyStore = create<NotorietyStore>()(
+  persist(
+    (set, get) => ({
+      xp: 0,
+      rewardedLevel: 1,
+      backfilled: false,
+      callingCardSeen: false,
+      awardXp: (amount) => {
+        const { xp, rewardedLevel } = get();
+        const gain = Math.max(0, Math.round(amount));
+        const newXp = xp + gain;
+        const newLevel = levelForXp(newXp);
+        const reward = rewardsForLevels(rewardedLevel, Math.max(rewardedLevel, newLevel));
+        set({ xp: newXp, rewardedLevel: Math.max(rewardedLevel, newLevel) });
+        if (reward.obols > 0) useObolStore.getState().grantObols(reward.obols, 'notoriety');
+        return reward;
+      },
+      backfillFromHistory: (records) => {
+        if (get().backfilled) return;
+        const total = records.reduce((sum, r) => sum + computeHeistNotoriety(r).total, 0);
+        set({ backfilled: true });
+        if (total > 0) get().awardXp(total);
+      },
+      claimCallingCard: () => {
+        if (get().callingCardSeen) return;
+        set({ callingCardSeen: true });
+        useObolStore.getState().grantObols(CALLING_CARD_OBOLS, 'story');
+      },
+      resetNotoriety: () => set({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false }),
+    }),
+    { name: 'card-heist:notoriety-v1', storage: createJSONStorage(() => AsyncStorage) },
+  ),
+);

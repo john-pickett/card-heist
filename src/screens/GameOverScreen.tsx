@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Act1Record, Act2Record } from '../types/history';
 import { MarketAct } from '../types/market';
@@ -6,6 +6,8 @@ import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
 import { CrewMemberId } from '../types/crew';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
+import { LevelUpModal } from '../components/LevelUpModal';
+import { LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
 import theme from '../theme';
 
 type Act2VaultResult = {
@@ -37,6 +39,7 @@ interface Props {
   act2VaultResults: Act2VaultResult[];
   crewIds: CrewMemberId[];
   buffsUsed: UsedBuff[];
+  notoriety: { breakdown: NotorietyBreakdown; reward: LevelUpReward } | null;
   onPlayAgain: () => void;
   onHome: () => void;
 }
@@ -84,9 +87,12 @@ export function GameOverScreen({
   act2VaultResults,
   crewIds,
   buffsUsed,
+  notoriety,
   onPlayAgain,
   onHome,
 }: Props) {
+  const [levelUpDismissed, setLevelUpDismissed] = useState(false);
+  const leveledUp = !!notoriety && notoriety.reward.toLevel > notoriety.reward.fromLevel;
   const totalBuffInvestment = buffsUsed.reduce((sum, buff) => {
     const item = MARKET_ITEMS.find(m => m.id === buff.itemId);
     return sum + (item?.cost ?? 0) * buff.quantity;
@@ -140,6 +146,37 @@ export function GameOverScreen({
                 : `🧯 33% kept from ${totalScore} total potential`}
           </Text>
         </View>
+        {notoriety && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>📖 Notoriety</Text>
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>{won ? 'Escaped' : 'Caught'}</Text>
+              <Text style={styles.statValue}>+{notoriety.breakdown.base}</Text>
+            </View>
+            {notoriety.breakdown.fastBreakIn > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Fast break-in</Text>
+                <Text style={styles.statValue}>+{notoriety.breakdown.fastBreakIn}</Text>
+              </View>
+            )}
+            {notoriety.breakdown.perfectHits > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Perfect hits</Text>
+                <Text style={styles.statValue}>+{notoriety.breakdown.perfectHits}</Text>
+              </View>
+            )}
+            {notoriety.breakdown.cleanEscape > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Clean escape</Text>
+                <Text style={styles.statValue}>+{notoriety.breakdown.cleanEscape}</Text>
+              </View>
+            )}
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Total</Text>
+              <Text style={styles.statGold}>+{notoriety.breakdown.total} XP</Text>
+            </View>
+          </View>
+        )}
         <TouchableOpacity style={styles.copyButton} onPress={shareResults}>
           <Text style={styles.copyButtonText}>Share Results</Text>
         </TouchableOpacity>
@@ -253,6 +290,9 @@ export function GameOverScreen({
           </TouchableOpacity>
         </View>
       </View>
+      {leveledUp && !levelUpDismissed && notoriety && (
+        <LevelUpModal reward={notoriety.reward} onClose={() => setLevelUpDismissed(true)} />
+      )}
     </View>
   );
 }

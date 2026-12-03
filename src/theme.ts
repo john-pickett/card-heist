@@ -60,6 +60,8 @@ const theme = {
     areaGlowBorder: 'rgba(116,198,157,0.45)',
     areaGlowShadow: '#b7e4c7',
     shadow: '#000',
+    obolIron: '#1c1c1c',
+    xpTrack: 'rgba(0,0,0,0.3)',
   },
   radii: {
     xs: 4,

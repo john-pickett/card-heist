@@ -5,6 +5,9 @@ import { resetAccount, runCampaign, runFresh, runRoi } from '../modes';
 import { SKILL_PROFILES } from '../profiles';
 import { mulberry32 } from '../rng';
 import { computeHeistPayout } from '../../utils/heistPayout';
+import { levelForXp, rewardsForLevels } from '../../utils/notoriety';
+import { useNotorietyStore } from '../../store/notorietyStore';
+import { useObolStore } from '../../store/obolStore';
 
 let clock: SimClock;
 
@@ -101,6 +104,23 @@ describe('modes', () => {
     expect(c.milestones.marketEntry!).toBeGreaterThan(5);
     expect(c.bankedGold.every(g => g >= 0)).toBe(true);
     expect(c.lifetimeGold[19]).toBe(c.payouts.reduce((s, v) => s + v, 0));
+  });
+
+  test('campaign tracks notoriety: levels climb and Obols match the rewards', () => {
+    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 20, seed: 1, clock });
+    expect(c.xp).toHaveLength(20);
+    expect(c.xp.every(x => x > 0)).toBe(true);
+    expect(c.levels.every((l, i) => i === 0 || l >= c.levels[i - 1])).toBe(true);
+    const totalXp = c.xp.reduce((sum, x) => sum + x, 0);
+    expect(c.levels[19]).toBe(levelForXp(totalXp));
+    expect(c.obolsEarned[19]).toBe(rewardsForLevels(1, c.levels[19]).obols);
+  });
+
+  test('resetAccount clears notoriety and Obols', () => {
+    runCampaign({ profile: SKILL_PROFILES.average, heists: 10, seed: 2, clock });
+    resetAccount();
+    expect(useNotorietyStore.getState().xp).toBe(0);
+    expect(useObolStore.getState().balance).toBe(0);
   });
 
   test('roi lists every modeled item and crew member', () => {

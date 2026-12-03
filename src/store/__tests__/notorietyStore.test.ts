@@ -1,0 +1,95 @@
+jest.mock('@react-native-async-storage/async-storage', () => ({
+  __esModule: true,
+  default: {
+    getItem: jest.fn(async () => null),
+    setItem: jest.fn(async () => undefined),
+    removeItem: jest.fn(async () => undefined),
+  },
+}));
+
+import { HeistRecord } from '../../types/history';
+import { CALLING_CARD_OBOLS, computeHeistNotoriety, xpForLevel } from '../../utils/notoriety';
+import { useNotorietyStore } from '../notorietyStore';
+import { useObolStore } from '../obolStore';
+
+function resetStore(overrides = {}) {
+  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: false, callingCardSeen: false, ...overrides });
+  useObolStore.setState({ balance: 0, earnedTotal: 0, purchasedTotal: 0, spentTotal: 0 });
+}
+
+function record(won: boolean, exactHits = 0): HeistRecord {
+  return {
+    id: 'r',
+    date: '2026-01-01T00:00:00.000Z',
+    locationId: 'bank',
+    variants: { act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' },
+    won,
+    totalGold: 100,
+    act1: { variant: 'sneak-in', elapsedMs: 50_000, timedOut: false, baseBonus: 0, timingBonus: 0, bonusCutApplied: false, ticoApplied: false, totalMoves: 1 },
+    act2: { variant: 'crack-the-vaults', score: 0, exactHits, busts: 0, aceOnes: 0, aceElevens: 0, allInActive: false, offshoreAccountActive: false, fuzzyMathActive: false, deadlockActive: false, bishopApplied: false },
+    act3: { variant: 'escape', won, playerMelds: 0, playerSets: 0, playerRuns: 0, playerCardsDrawn: 0, policeMelds: 0, policeCardsDrawn: 0, turnsPlayed: 0 },
+    durationMs: 1,
+  };
+}
+
+describe('notorietyStore', () => {
+  beforeEach(() => resetStore());
+
+  test('awardXp without a level-up grants nothing', () => {
+    const reward = useNotorietyStore.getState().awardXp(50);
+    expect(reward.obols).toBe(0);
+    expect(useNotorietyStore.getState().xp).toBe(50);
+    expect(useObolStore.getState().balance).toBe(0);
+  });
+
+  test('awardXp pays Obols for each level crossed', () => {
+    const reward = useNotorietyStore.getState().awardXp(xpForLevel(4));
+    expect(reward).toEqual({ fromLevel: 1, toLevel: 4, obols: 4, unlockedLocationIds: ['jewelry'] });
+    expect(useNotorietyStore.getState().rewardedLevel).toBe(4);
+    expect(useObolStore.getState()).toMatchObject({ balance: 4, earnedTotal: 4 });
+  });
+
+  test('a level already rewarded is never paid twice', () => {
+    resetStore({ xp: 0, rewardedLevel: 4 });
+    const reward = useNotorietyStore.getState().awardXp(xpForLevel(5));
+    expect(reward.fromLevel).toBe(4);
+    expect(reward.obols).toBe(1);
+    expect(useObolStore.getState().balance).toBe(1);
+  });
+
+  test('negative awards are ignored', () => {
+    resetStore({ xp: 200 });
+    useNotorietyStore.getState().awardXp(-500);
+    expect(useNotorietyStore.getState().xp).toBe(200);
+  });
+
+  test('backfill sums XP from past heists once', () => {
+    const records = [record(true, 2), record(false), record(true)];
+    const expected = records.reduce((s, r) => s + computeHeistNotoriety(r).total, 0);
+    useNotorietyStore.getState().backfillFromHistory(records);
+    useNotorietyStore.getState().backfillFromHistory(records);
+    expect(useNotorietyStore.getState().xp).toBe(expected);
+    expect(useNotorietyStore.getState().backfilled).toBe(true);
+    expect(expected).toBe(270);
+    expect(useNotorietyStore.getState().rewardedLevel).toBe(2);
+    expect(useObolStore.getState().balance).toBe(1);
+  });
+
+  test('backfill with no history just marks it done', () => {
+    useNotorietyStore.getState().backfillFromHistory([]);
+    expect(useNotorietyStore.getState()).toMatchObject({ xp: 0, backfilled: true });
+  });
+
+  test('calling card grants its Obol once', () => {
+    useNotorietyStore.getState().claimCallingCard();
+    useNotorietyStore.getState().claimCallingCard();
+    expect(useNotorietyStore.getState().callingCardSeen).toBe(true);
+    expect(useObolStore.getState()).toMatchObject({ balance: CALLING_CARD_OBOLS, earnedTotal: CALLING_CARD_OBOLS });
+  });
+
+  test('resetNotoriety starts fresh and skips backfill', () => {
+    resetStore({ xp: 5000, rewardedLevel: 7, callingCardSeen: true });
+    useNotorietyStore.getState().resetNotoriety();
+    expect(useNotorietyStore.getState()).toMatchObject({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false });
+  });
+});

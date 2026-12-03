@@ -46,6 +46,7 @@ export interface EscapeState {
   playerCardsDrawn: number;
   playerDiscardCount: number;
   policeAlertLevel: number;
+  alertMoves: number;         // police moves forced by a maxed alert meter
   policeMelds: number;
   policeCardsDrawn: number;
   turnsPlayed: number;

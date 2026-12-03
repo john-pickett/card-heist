@@ -51,6 +51,7 @@ function resetEscapeStore(overrides: Partial<ReturnType<typeof useEscapeStore.ge
     playerCardsDrawn: 0,
     playerDiscardCount: 0,
     policeAlertLevel: 0,
+    alertMoves: 0,
     policeMelds: 0,
     policeCardsDrawn: 0,
     turnsPlayed: 0,

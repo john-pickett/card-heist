@@ -71,6 +71,8 @@ export const useMyStore = create<StoreState>()(
 - `historyStore` — Heist records, lifetime gold, premium tier unlocks, persisted
 - `crewStore` — Unlocked crew, streak tracking, active heist crew, persisted
 - `settingsStore` — Sound, intro flags, hideout/relax unlocks, persisted
+- `notorietyStore` — Notoriety XP, rewarded level, calling-card flag, persisted
+- `obolStore` — Obol balance plus earned/purchased/spent totals, persisted
 
 ### Navigation
 
@@ -90,6 +92,14 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `BUILT_VARIANTS` lists variants with a store, screen and bot; a location is playable only when every act has one
 - `HeistRecord` carries `locationId` + `variants`, and act records are tagged unions on `variant` — add a member per new variant in `src/types/history.ts`
 - A new variant needs: a case in App's `startActN` and render switch, a sim bot in `src/sim/heist.ts`, and an entry in `BUILT_VARIANTS`
+
+### Notoriety & Obols
+
+- Every recorded heist awards Notoriety XP via `computeHeistNotoriety(record)` in `src/utils/notoriety.ts` (shared with the sim). Style bonuses switch on act variant
+- Levels follow `100 × (L−1)^1.75`; each level pays 1 Obol, and levels that unlock a location (`notorietyLevel` in `locations.ts`) pay 2
+- `awardXp` pays Obols only for levels above `rewardedLevel`, so a level is never paid twice
+- Existing saves are backfilled once from history after the history, notoriety and Obol stores hydrate (App.tsx)
+- Obols are never bought with gold. Grant through `grantObols(amount, source)` and spend through `spendObols` (returns false if short)
 
 ### Screens
 
@@ -216,6 +226,8 @@ AsyncStorage keys (all stores use `createJSONStorage(() => AsyncStorage)`):
 - `solitaire:history-v1` — heist records + gold stats
 - `solitaire:crew-v1` — crew unlocks & streaks
 - `solitaire:settings-v1` — settings flags
+- `card-heist:notoriety-v1` — Notoriety XP and level rewards
+- `card-heist:obols-v1` — Obol balance and totals
 - `card-heist:tutorials` — tutorial seen flags
 
 Never read/write AsyncStorage directly — go through stores.

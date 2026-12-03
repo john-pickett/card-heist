@@ -1,5 +1,6 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { NotorietyBar } from '../components/NotorietyBar';
 import theme from '../theme';
 
 interface Props {
@@ -10,6 +11,8 @@ export function HomeScreen({ onStartGame }: Props) {
   return (
     <View style={styles.screen}>
       <Text style={styles.title}>BANK HEIST</Text>
+
+      <NotorietyBar />
 
       <View style={styles.introBox}>
         <Text style={styles.introTitle}>Welcome to the crew.</Text>

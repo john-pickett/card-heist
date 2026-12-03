@@ -1,0 +1,124 @@
+import { LOCATIONS } from '../data/locations';
+import { HeistRecord } from '../types/history';
+import { LocationId } from '../types/location';
+import { LevelProgress, LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
+
+export const NOTORIETY_BASE_XP: Record<LocationId, number> = {
+  bank: 100,
+  jewelry: 150,
+  casino: 200,
+  museum: 300,
+  mint: 400,
+};
+export const CAUGHT_XP_RATE = 0.4;
+export const FAST_BREAK_IN_MS = 30_000;
+export const FAST_BREAK_IN_XP = 25;
+export const PERFECT_HIT_XP = 15;
+export const CLEAN_ESCAPE_XP = 25;
+
+export const OBOLS_PER_LEVEL = 1;
+export const OBOLS_PER_UNLOCK_LEVEL = 2;
+export const CALLING_CARD_OBOLS = 1;
+
+const LEVEL_CURVE_SCALE = 100;
+const LEVEL_CURVE_EXPONENT = 1.75;
+
+const RANKS: { level: number; title: string }[] = [
+  { level: 1, title: 'Nobody' },
+  { level: 4, title: 'Small-Timer' },
+  { level: 8, title: 'Known Face' },
+  { level: 13, title: 'Made' },
+  { level: 20, title: 'Legend' },
+];
+
+export type NotorietyInput = Pick<HeistRecord, 'locationId' | 'won' | 'act1' | 'act2' | 'act3'>;
+
+export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown {
+  const base = Math.round(NOTORIETY_BASE_XP[heist.locationId] * (heist.won ? 1 : CAUGHT_XP_RATE));
+
+  let fastBreakIn = 0;
+  switch (heist.act1.variant) {
+    case 'sneak-in':
+      if (heist.act1.elapsedMs !== null && heist.act1.elapsedMs <= FAST_BREAK_IN_MS) fastBreakIn = FAST_BREAK_IN_XP;
+      break;
+  }
+
+  let perfectHits = 0;
+  switch (heist.act2.variant) {
+    case 'crack-the-vaults':
+      perfectHits = heist.act2.exactHits * PERFECT_HIT_XP;
+      break;
+  }
+
+  let cleanEscape = 0;
+  if (heist.won && heist.act3) {
+    switch (heist.act3.variant) {
+      case 'escape':
+        if (heist.act3.alertMoves === 0) cleanEscape = CLEAN_ESCAPE_XP;
+        break;
+    }
+  }
+
+  return { base, fastBreakIn, perfectHits, cleanEscape, total: base + fastBreakIn + perfectHits + cleanEscape };
+}
+
+export function xpForLevel(level: number): number {
+  if (level <= 1) return 0;
+  return Math.round(LEVEL_CURVE_SCALE * (level - 1) ** LEVEL_CURVE_EXPONENT);
+}
+
+export function levelForXp(xp: number): number {
+  let level = 1;
+  while (xpForLevel(level + 1) <= xp) level++;
+  return level;
+}
+
+export function levelProgress(xp: number): LevelProgress {
+  const level = levelForXp(xp);
+  const floor = xpForLevel(level);
+  const xpForNextLevel = xpForLevel(level + 1) - floor;
+  const xpIntoLevel = xp - floor;
+  return { level, xpIntoLevel, xpForNextLevel, fraction: xpIntoLevel / xpForNextLevel };
+}
+
+function toRoman(n: number): string {
+  const numerals: [number, string][] = [
+    [1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'],
+    [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I'],
+  ];
+  let out = '';
+  for (const [value, numeral] of numerals) {
+    while (n >= value) {
+      out += numeral;
+      n -= value;
+    }
+  }
+  return out;
+}
+
+export function rankTitle(level: number): string {
+  const top = RANKS[RANKS.length - 1];
+  if (level > top.level) return `${top.title} ${toRoman(level - top.level + 1)}`;
+  let title = RANKS[0].title;
+  for (const rank of RANKS) if (level >= rank.level) title = rank.title;
+  return title;
+}
+
+export function locationsUnlockedAt(level: number): LocationId[] {
+  return LOCATIONS.filter(l => l.notorietyLevel === level && l.notorietyLevel > 1).map(l => l.id);
+}
+
+export function rewardsForLevels(fromLevel: number, toLevel: number): LevelUpReward {
+  let obols = 0;
+  const unlockedLocationIds: LocationId[] = [];
+  for (let level = fromLevel + 1; level <= toLevel; level++) {
+    const unlocks = locationsUnlockedAt(level);
+    obols += unlocks.length > 0 ? OBOLS_PER_UNLOCK_LEVEL : OBOLS_PER_LEVEL;
+    unlockedLocationIds.push(...unlocks);
+  }
+  return { fromLevel, toLevel, obols, unlockedLocationIds };
+}
+
+export function previewNotorietyGain(currentXp: number, gain: number): LevelUpReward {
+  return rewardsForLevels(levelForXp(currentXp), levelForXp(currentXp + gain));
+}

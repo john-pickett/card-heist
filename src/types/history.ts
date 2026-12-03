@@ -45,6 +45,7 @@ export interface EscapeRecord {
   policeMelds: number;
   policeCardsDrawn: number;
   turnsPlayed: number;
+  alertMoves?: number; // absent on records saved before notoriety
 }
 
 // Tagged unions: add a member per new act variant

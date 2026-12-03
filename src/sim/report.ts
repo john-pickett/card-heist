@@ -135,6 +135,33 @@ export function formatProgression(summaries: ProgressionSummary[]): string {
   );
 
   out.push(
+    '\nNotoriety unlock reached at heist # (p50, [p10–p90], % of campaigns reaching it)',
+    table(
+      ['unlock', ...summaries.map(s => s.skill)],
+      first.notorietyUnlocks.map((u, i) => [
+        u.label,
+        ...summaries.map(s => {
+          const unlock = s.notorietyUnlocks[i];
+          if (!unlock.heist) return 'never';
+          return `${num(unlock.heist.p50)} [${num(unlock.heist.p10)}–${num(unlock.heist.p90)}] ${pct(unlock.reachedRate)}`;
+        }),
+      ]),
+    ),
+  );
+
+  out.push(
+    '\nNotoriety after N heists (level p50 · Obols earned p50) — XP per heist avg: '
+      + summaries.map(s => `${s.skill} ${num(s.xpPerHeist.mean)}`).join(', '),
+    table(
+      ['heists', ...summaries.map(s => s.skill)],
+      Object.keys(first.levelAt).map(c => [
+        c,
+        ...summaries.map(s => `L${num(s.levelAt[c].p50)} · ${num(s.obolsEarnedAt[c].p50)}`),
+      ]),
+    ),
+  );
+
+  out.push(
     '\nWhere the gold went',
     table(
       ['category', ...summaries.map(s => s.skill)],

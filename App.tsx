@@ -26,6 +26,7 @@ import { VaultScreen } from './src/screens/VaultScreen';
 import { DevelopmentScreen } from './src/screens/DevelopmentScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SneakInScreen } from './src/screens/SneakInScreen';
+import { CallingCardScreen } from './src/screens/CallingCardScreen';
 import { crewMembers } from './src/data/crew';
 import { BANK_RUN, buildRunConfig } from './src/data/locations';
 import { RunConfig } from './src/types/location';
@@ -33,6 +34,8 @@ import { useCrewStore } from './src/store/crewStore';
 import { CrewMemberId } from './src/types/crew';
 import { useEscapeStore } from './src/store/escapeStore';
 import { useHistoryStore } from './src/store/historyStore';
+import { useNotorietyStore } from './src/store/notorietyStore';
+import { useObolStore } from './src/store/obolStore';
 import { useInventoryStore } from './src/store/inventoryStore';
 import { useReckoningStore } from './src/store/vaultStore';
 import { useSneakInStore } from './src/store/sneakInStore';
@@ -61,6 +64,7 @@ import {
   computeHeistPayout,
   getBaseAct1Bonus,
 } from './src/utils/heistPayout';
+import { computeHeistNotoriety, previewNotorietyGain } from './src/utils/notoriety';
 import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
@@ -246,6 +250,24 @@ export default function App() {
   const spentGold = useHistoryStore(s => s.spentGold);
   const spendGold = useHistoryStore(s => s.spendGold);
   const heistCount = useHistoryStore(s => s.records.length);
+  const hasEscapedBefore = useHistoryStore(s => s.records.some(r => r.won));
+  const notorietyXp = useNotorietyStore(s => s.xp);
+  const callingCardSeen = useNotorietyStore(s => s.callingCardSeen);
+  const claimCallingCard = useNotorietyStore(s => s.claimCallingCard);
+  const [progressStoresHydrated, setProgressStoresHydrated] = useState(false);
+
+  useEffect(() => {
+    const stores = [useHistoryStore, useNotorietyStore, useObolStore];
+    const onHydrated = () => {
+      if (!stores.every(store => store.persist.hasHydrated())) return;
+      // Existing players start with the Notoriety their past heists earned
+      useNotorietyStore.getState().backfillFromHistory(useHistoryStore.getState().records);
+      setProgressStoresHydrated(true);
+    };
+    const unsubscribes = stores.map(store => store.persist.onFinishHydration(onHydrated));
+    onHydrated();
+    return () => unsubscribes.forEach(unsubscribe => unsubscribe());
+  }, []);
   const availableGold = lifetimeGold - spentGold;
   const currentRunNumber = heistCount + 1;
   const inventoryItems = useInventoryStore(s => s.items);
@@ -356,6 +378,8 @@ export default function App() {
   const handleResetHeistData = async () => {
     useHistoryStore.getState().clearHistory();
     useInventoryStore.getState().clearInventory();
+    useNotorietyStore.getState().resetNotoriety();
+    useObolStore.getState().resetObols();
     useSneakInStore.getState().initGame();
     useReckoningStore.getState().initGame();
     useEscapeStore.getState().initGame();
@@ -615,16 +639,9 @@ export default function App() {
     setGameFlow('act3-gameover');
   };
 
-  const recordCurrentHeist = () => {
-    if (!campaignStartTime || !act1Record || !act2Record) return;
+  const buildAct3Record = (won: boolean, jinxApplied: boolean): Act3Record => {
     const escapeState = useEscapeStore.getState();
-    const won = escapeState.phase === 'won';
-    const { payoutGold, jinxApplied } = computeHeistPayout({
-      totalScore,
-      won,
-      jinxActive: useCrewStore.getState().activeHeistCrew.includes('jinx'),
-    });
-    const act3: Act3Record = {
+    return {
       variant: 'escape',
       won,
       jinxApplied,
@@ -635,25 +652,34 @@ export default function App() {
       policeMelds: escapeState.policeMelds,
       policeCardsDrawn: escapeState.policeCardsDrawn,
       turnsPlayed: escapeState.turnsPlayed,
+      alertMoves: escapeState.alertMoves,
     };
+  };
+
+  const recordCurrentHeist = () => {
+    if (!campaignStartTime || !act1Record || !act2Record) return;
+    const won = useEscapeStore.getState().phase === 'won';
+    const { payoutGold, jinxApplied } = computeHeistPayout({
+      totalScore,
+      won,
+      jinxActive: useCrewStore.getState().activeHeistCrew.includes('jinx'),
+    });
+    const run = runConfigRef.current;
     const record: HeistRecord = {
       id: Date.now().toString(),
       date: new Date().toISOString(),
-      locationId: runConfigRef.current.locationId,
-      variants: {
-        act1: runConfigRef.current.act1,
-        act2: runConfigRef.current.act2,
-        act3: runConfigRef.current.act3,
-      },
+      locationId: run.locationId,
+      variants: { act1: run.act1, act2: run.act2, act3: run.act3 },
       won,
       totalGold: payoutGold,
       act1: act1Record,
       act2: act2Record,
-      act3,
+      act3: buildAct3Record(won, jinxApplied),
       durationMs: Date.now() - campaignStartTime,
     };
     useHistoryStore.getState().recordHeist(record);
     useCrewStore.getState().recordHeistEnd();
+    useNotorietyStore.getState().awardXp(computeHeistNotoriety(record).total);
   };
 
   const resetCampaignState = () => {
@@ -757,6 +783,15 @@ export default function App() {
         const summaryCrewIds = devSummaryData?.crewIds ?? activeHeistCrew;
         const jinxApplied = devSummaryData?.jinxApplied ?? (!(act3Won ?? false) && activeHeistCrew.includes('jinx'));
         const totalGoldWon = computeHeistPayout({ totalScore, won: act3Won ?? false, jinxActive: jinxApplied }).payoutGold;
+        const notorietyBreakdown = act1Record && act2Record
+          ? computeHeistNotoriety({
+            locationId: runConfigRef.current.locationId,
+            won: !!act3Won,
+            act1: act1Record,
+            act2: act2Record,
+            act3: buildAct3Record(!!act3Won, jinxApplied),
+          })
+          : null;
         return (
           <GameOverScreen
             totalScore={totalScore}
@@ -771,11 +806,18 @@ export default function App() {
             act2VaultResults={act2VaultResults}
             crewIds={summaryCrewIds}
             buffsUsed={devSummaryData?.buffsUsed ?? usedBuffs}
+            notoriety={notorietyBreakdown && {
+              breakdown: notorietyBreakdown,
+              reward: previewNotorietyGain(notorietyXp, notorietyBreakdown.total),
+            }}
             onPlayAgain={handlePlayAgain}
             onHome={handleReturnHome}
           />
         );
       default:
+        if (progressStoresHydrated && hasEscapedBefore && !callingCardSeen) {
+          return <CallingCardScreen onContinue={claimCallingCard} />;
+        }
         return <HomeScreen onStartGame={handleStartGame} />;
     }
   };

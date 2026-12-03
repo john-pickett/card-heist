@@ -1,4 +1,5 @@
 import { crewMembers } from '../data/crew';
+import { LOCATIONS } from '../data/locations';
 import {
   BLACK_MARKET_ENTRY_FEE,
   HIDEOUT_PRICE,
@@ -10,6 +11,8 @@ import {
 import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
+import { useNotorietyStore } from '../store/notorietyStore';
+import { useObolStore } from '../store/obolStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
@@ -17,6 +20,7 @@ import { SimClock } from './clock';
 import { HeistResult, runHeist } from './heist';
 import { SkillProfile } from './profiles';
 import { deriveSeed } from './rng';
+import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
 
 // The Act 2 bots never use Inside Switch, so the shopper never buys it.
@@ -54,6 +58,8 @@ export function resetAccount(inventory: Record<string, number> = {}): void {
       .map(([itemId, quantity]) => ({ itemId, quantity })),
   });
   useHistoryStore.setState({ records: [], lifetimeGold: 0, spentGold: 0, unlockedPremiumTiers: [] });
+  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false });
+  useObolStore.getState().resetObols();
   useCrewStore.setState({
     unlockedIds: [],
     consecutiveHeists: {},
@@ -193,7 +199,16 @@ export interface CampaignResult {
   milestones: Record<Milestone, number | null>;
   spend: { fees: number; consumables: number; crew: number; hideout: number };
   itemsBought: Record<string, number>;
+  xp: number[];
+  levels: number[];
+  obolsEarned: number[];
 }
+
+// Notoriety levels that unlock a location, e.g. { level: 4, label: 'L4 jewelry' }
+export const UNLOCK_LEVELS = LOCATIONS.filter(l => l.notorietyLevel > 1).map(l => ({
+  level: l.notorietyLevel,
+  label: `L${l.notorietyLevel} ${l.id}`,
+}));
 
 const availableGold = () => {
   const h = useHistoryStore.getState();
@@ -293,6 +308,9 @@ export function runCampaign(params: {
     milestones: { marketEntry: null, tier1: null, tier2: null, hideout: null, firstCrew: null, allCrew: null },
     spend: { fees: 0, consumables: 0, crew: 0, hideout: 0 },
     itemsBought: {},
+    xp: [],
+    levels: [],
+    obolsEarned: [],
   };
 
   for (let h = 0; h < heists; h++) {
@@ -300,6 +318,11 @@ export function runCampaign(params: {
     const result = runHeist({ profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock, locationId });
     useHistoryStore.getState().recordHeist(result.record);
     useCrewStore.getState().recordHeistEnd();
+    const xpGain = computeHeistNotoriety(result.record).total;
+    useNotorietyStore.getState().awardXp(xpGain);
+    campaign.xp.push(xpGain);
+    campaign.levels.push(levelForXp(useNotorietyStore.getState().xp));
+    campaign.obolsEarned.push(useObolStore.getState().earnedTotal);
     campaign.payouts.push(result.payoutGold);
     campaign.wins.push(result.won);
     campaign.lifetimeGold.push(useHistoryStore.getState().lifetimeGold);
@@ -315,6 +338,10 @@ export interface ProgressionSummary {
   milestones: Record<Milestone, { reachedRate: number; heist: Dist | null }>;
   payoutByPhase: { heists: string; payout: Dist; winRate: number }[];
   lifetimeGoldAt: Record<string, Dist>;
+  xpPerHeist: Dist;
+  notorietyUnlocks: { label: string; reachedRate: number; heist: Dist | null }[];
+  levelAt: Record<string, Dist>;
+  obolsEarnedAt: Record<string, Dist>;
   spendShare: { fees: number; consumables: number; crew: number; hideout: number };
   itemsBoughtPerCampaign: Record<string, number>;
 }
@@ -338,10 +365,22 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
   });
 
   const lifetimeGoldAt: Record<string, Dist> = {};
+  const levelAt: Record<string, Dist> = {};
+  const obolsEarnedAt: Record<string, Dist> = {};
   for (const checkpoint of [10, 25, 50, 100, 200, 500]) {
     if (checkpoint > heists) continue;
     lifetimeGoldAt[String(checkpoint)] = dist(campaigns.map(c => c.lifetimeGold[checkpoint - 1]));
+    levelAt[String(checkpoint)] = dist(campaigns.map(c => c.levels[checkpoint - 1]));
+    obolsEarnedAt[String(checkpoint)] = dist(campaigns.map(c => c.obolsEarned[checkpoint - 1]));
   }
+
+  const notorietyUnlocks = UNLOCK_LEVELS.map(({ level, label }) => {
+    const reached = campaigns
+      .map(c => c.levels.findIndex(l => l >= level))
+      .filter(i => i >= 0)
+      .map(i => i + 1);
+    return { label, reachedRate: reached.length / campaigns.length, heist: reached.length ? dist(reached) : null };
+  });
 
   const totals = { fees: 0, consumables: 0, crew: 0, hideout: 0 };
   for (const c of campaigns) {
@@ -372,6 +411,10 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     milestones,
     payoutByPhase,
     lifetimeGoldAt,
+    xpPerHeist: dist(campaigns.flatMap(c => c.xp)),
+    notorietyUnlocks,
+    levelAt,
+    obolsEarnedAt,
     spendShare,
     itemsBoughtPerCampaign,
   };

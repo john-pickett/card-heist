@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { runSimulation, runSweep, SimulationResult, SweepEntry } from '../utils/escapeSimulation';
+import { useNotorietyStore } from '../store/notorietyStore';
+import { useObolStore } from '../store/obolStore';
+import { levelForXp, rankTitle, xpForLevel } from '../utils/notoriety';
 import theme from '../theme';
 
 interface Props {
@@ -22,6 +25,11 @@ function SimStatRow({ label, value }: { label: string; value: string }) {
 
 export function DevelopmentScreen({ onBack, onResetHeistData, onLaunchAct }: Props) {
   const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const notorietyXp = useNotorietyStore(s => s.xp);
+  const awardXp = useNotorietyStore(s => s.awardXp);
+  const obolBalance = useObolStore(s => s.balance);
+  const grantObols = useObolStore(s => s.grantObols);
+  const notorietyLevel = levelForXp(notorietyXp);
 
   const [simRunCount, setSimRunCount] = useState<SimPreset>(1000);
   const [simRunning, setSimRunning] = useState(false);
@@ -113,9 +121,34 @@ export function DevelopmentScreen({ onBack, onResetHeistData, onLaunchAct }: Pro
       </View>
 
       <View style={[styles.panel, styles.panelSpaced]}>
+        <Text style={styles.settingTitle}>Notoriety & Obols</Text>
+        <Text style={styles.settingDesc}>
+          Level {notorietyLevel} ({rankTitle(notorietyLevel)}) · {notorietyXp} XP · {obolBalance} Obols
+        </Text>
+
+        <View style={styles.jumpRow}>
+          <TouchableOpacity
+            style={styles.jumpBtn}
+            onPress={() => awardXp(xpForLevel(notorietyLevel + 1) - notorietyXp)}
+          >
+            <Text style={styles.resetBtnText}>+1 Level</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.jumpBtn} onPress={() => grantObols(5, 'story')}>
+            <Text style={styles.resetBtnText}>+5 Obols</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.jumpBtn}
+            onPress={() => useNotorietyStore.setState({ callingCardSeen: false })}
+          >
+            <Text style={styles.resetBtnText}>Replay Calling Card</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      <View style={[styles.panel, styles.panelSpaced]}>
         <Text style={styles.settingTitle}>Reset Heist Data</Text>
         <Text style={styles.settingDesc}>
-          Clear all heist progression and inventory as if the game were freshly installed.
+          Clear all heist progression, Notoriety, Obols and inventory as if the game were freshly installed.
         </Text>
 
         <TouchableOpacity style={[styles.resetBtn, styles.dangerBtn]} onPress={handleResetHeistData}>
