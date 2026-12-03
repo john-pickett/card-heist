@@ -200,7 +200,7 @@ export function formatProgression(summaries: ProgressionSummary[]): string {
     '\nWhere the gold went',
     table(
       ['category', ...summaries.map(s => s.skill)],
-      (['fees', 'locationFees', 'consumables', 'hideout', 'crew'] as const).map(k => [k, ...summaries.map(s => pct(s.spendShare[k]))]),
+      (['locationFees', 'consumables', 'crew'] as const).map(k => [k, ...summaries.map(s => pct(s.spendShare[k]))]),
     ),
   );
   return out.join('\n');

@@ -7,7 +7,7 @@ Card Heist is a React Native + Expo card game where players execute a 3-act heis
 - **Act 2 (Crack the Vaults):** Flip cards one at a time and assign them to 4 vaults, trying to hit exact targets (blackjack-style)
 - **Act 3 (Escape):** Meld sets/runs to race up an escape path before police catch you
 
-Players earn gold, spend it on perks (single-use buffs) and crew members (passive bonuses) in a hideout hub.
+Players earn gold and spend it on perks (single-use buffs) and crew members (passive bonuses). Notoriety, earned every heist, opens new locations, the Black Market, the Hideout and new crew.
 
 ## Tech Stack
 
@@ -69,9 +69,9 @@ export const useMyStore = create<StoreState>()(
 - `escapeStore` (`useEscapeStore`) — Act 3 state, positions, turns, melds
 - `showroomStore`, `jewelCasesStore`, `rooftopStore` — the Jewelry Store's three games (not persisted)
 - `inventoryStore` — Perk items (itemId + quantity), persisted
-- `historyStore` — Heist records, lifetime gold, premium tier unlocks, persisted
+- `historyStore` — Heist records, lifetime and spent gold, legacy gold-bought tier unlocks (`unlockedPremiumTiers`, read-only now), persisted
 - `crewStore` — Unlocked crew, streak tracking, active heist crew, persisted
-- `settingsStore` — Sound, intro flags, hideout/relax unlocks, persisted
+- `settingsStore` — Sound and story flags (Black Market intros, `hideoutIntroSeen`), persisted
 - `notorietyStore` — Notoriety XP, rewarded level, calling-card flag, persisted
 - `obolStore` — Obol balance plus earned/purchased/spent totals, persisted
 
@@ -82,7 +82,7 @@ Navigation lives in `App.tsx` as a state machine with a `screen` prop. No React 
 ```
 home → [job-board] → [location-intro] → act1 → act1bridge → act2 → act2bridge → act3 → [second-chance] → gameover → home
                          ↗
-             (hideout, market, history, settings off home)
+             (hideout, market, settings tabs; history lives in the Hideout's Ledger)
 ```
 
 ### Locations & RunConfig
@@ -127,11 +127,11 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `Act2BridgeScreen` — Vault breakdown, gold calculation
 - `EscapeScreen` — Act 3 gameplay
 - `GameOverScreen` — Final summary, heist record
-- `HideoutScreen` — Hub: Crew, The Practice Table, The Ledger, relax games (opens at Notoriety L2)
+- `HideoutScreen` — Hub: Crew, The Practice Table, The Ledger (opens at Notoriety L2)
 - `PracticeTableScreen` / `PracticeResultScreen` — Replay any built game from an open location with no stakes (see Practice Table)
 - `LedgerScreen` — Notoriety bar, lifetime stats, Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
 - `CrewIntroScreen` — A crew member's story, shown once per Hideout visit until seen
-- `MarketScreen` — Buy perks and unlock premium tiers
+- `MarketScreen` — Buy perks; premium tiers open by Notoriety level
 - `HideoutCrewScreen` — Purchase/manage crew members
 - `HistoryScreen` — Past heist records and lifetime stats (opened from the Ledger)
 - `DevelopmentScreen` — Dev tools to launch individual acts, reset data

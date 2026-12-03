@@ -1,21 +1,17 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import theme from '../theme';
-import { HideoutRelaxScreen } from './HideoutRelaxScreen';
 import { HideoutCrewScreen } from './HideoutCrewScreen';
-import { HideoutJobBoardScreen } from './HideoutJobBoardScreen';
 import { LedgerScreen } from './LedgerScreen';
 import { PracticeTableScreen } from './PracticeTableScreen';
 import { PracticeGame } from '../utils/practice';
 
-export type HideoutView = 'home' | 'relax' | 'crew' | 'ledger' | 'practice' | 'job-board';
+export type HideoutView = 'home' | 'crew' | 'ledger' | 'practice';
 
 const BUTTONS: { id: HideoutView; label: string; subtitle: string }[] = [
-  { id: 'relax', label: 'Relax', subtitle: 'Take the edge off between runs' },
   { id: 'crew', label: 'Crew', subtitle: 'Hire and manage your crew' },
   { id: 'practice', label: 'The Practice Table', subtitle: 'Play any game you know, with nothing on the line' },
   { id: 'ledger', label: 'The Ledger', subtitle: 'Your record, your name, your story so far' },
-  // { id: 'job-board', label: 'Job Board', subtitle: 'Scope out what\'s coming next' },
 ];
 
 interface Props {
@@ -26,11 +22,9 @@ interface Props {
 export function HideoutScreen({ initialView = 'home', onStartPractice }: Props) {
   const [view, setView] = useState<HideoutView>(initialView);
 
-  if (view === 'relax') return <HideoutRelaxScreen onBack={() => setView('home')} />;
   if (view === 'crew') return <HideoutCrewScreen onBack={() => setView('home')} />;
   if (view === 'ledger') return <LedgerScreen onBack={() => setView('home')} />;
   if (view === 'practice') return <PracticeTableScreen onBack={() => setView('home')} onPlay={onStartPractice} />;
-  if (view === 'job-board') return <HideoutJobBoardScreen onBack={() => setView('home')} />;
 
   return (
     <ScrollView

@@ -10,7 +10,6 @@ interface HistoryStore {
   spentGold: number;
   unlockedPremiumTiers: string[];
   recordHeist: (record: HeistRecord) => void;
-  addBonusGold: (amount: number) => void;
   spendGold: (amount: number) => void;
   refundGold: (amount: number) => void;
   clearHistory: () => void;
@@ -52,7 +51,6 @@ export const useHistoryStore = create(
         records: [...get().records, record],
         lifetimeGold: get().lifetimeGold + record.totalGold,
       }),
-      addBonusGold: (amount) => set({ lifetimeGold: get().lifetimeGold + amount }),
       spendGold: (amount) => set({ spentGold: get().spentGold + amount }),
       refundGold: (amount) => set({ spentGold: Math.max(0, get().spentGold - Math.max(0, amount)) }),
       clearHistory: () => set({ records: [], lifetimeGold: 0, spentGold: 0, unlockedPremiumTiers: [] }),

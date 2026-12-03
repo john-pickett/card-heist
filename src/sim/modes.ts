@@ -238,8 +238,8 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   maxFeeShare: 0.25,
 };
 
-export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'hideout' | 'firstCrew' | 'allCrew';
-export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'hideout', 'firstCrew', 'allCrew'];
+export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew';
+export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'firstCrew', 'allCrew'];
 
 export interface CampaignResult {
   payouts: number[];
@@ -247,7 +247,7 @@ export interface CampaignResult {
   lifetimeGold: number[];
   bankedGold: number[];
   milestones: Record<Milestone, number | null>;
-  spend: { fees: number; consumables: number; crew: number; hideout: number; locationFees: number };
+  spend: { consumables: number; crew: number; locationFees: number };
   itemsBought: Record<string, number>;
   heistsByLocation: Partial<Record<LocationId, number>>;
   xp: number[];
@@ -283,7 +283,6 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
   }
 
   if (hideoutOpen(level)) {
-    hit('hideout');
     for (const id of policy.crewPriority) {
       const crew = useCrewStore.getState();
       if (crew.unlockedIds.includes(id)) continue;
@@ -348,8 +347,8 @@ export function runCampaign(params: {
     wins: [],
     lifetimeGold: [],
     bankedGold: [],
-    milestones: { marketEntry: null, tier1: null, tier2: null, hideout: null, firstCrew: null, allCrew: null },
-    spend: { fees: 0, consumables: 0, crew: 0, hideout: 0, locationFees: 0 },
+    milestones: { marketEntry: null, tier1: null, tier2: null, firstCrew: null, allCrew: null },
+    spend: { consumables: 0, crew: 0, locationFees: 0 },
     itemsBought: {},
     heistsByLocation: {},
     xp: [],
@@ -409,7 +408,7 @@ export interface ProgressionSummary {
   notorietyUnlocks: { label: string; reachedRate: number; heist: Dist | null }[];
   levelAt: Record<string, Dist>;
   obolsEarnedAt: Record<string, Dist>;
-  spendShare: { fees: number; consumables: number; crew: number; hideout: number; locationFees: number };
+  spendShare: { consumables: number; crew: number; locationFees: number };
   heistShareByLocation: Partial<Record<LocationId, number>>;
   itemsBoughtPerCampaign: Record<string, number>;
 }
@@ -450,20 +449,16 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     return { label, reachedRate: reached.length / campaigns.length, heist: reached.length ? dist(reached) : null };
   });
 
-  const totals = { fees: 0, consumables: 0, crew: 0, hideout: 0, locationFees: 0 };
+  const totals = { consumables: 0, crew: 0, locationFees: 0 };
   for (const c of campaigns) {
-    totals.fees += c.spend.fees;
     totals.consumables += c.spend.consumables;
     totals.crew += c.spend.crew;
-    totals.hideout += c.spend.hideout;
     totals.locationFees += c.spend.locationFees;
   }
-  const spentAll = totals.fees + totals.consumables + totals.crew + totals.hideout + totals.locationFees || 1;
+  const spentAll = totals.consumables + totals.crew + totals.locationFees || 1;
   const spendShare = {
-    fees: totals.fees / spentAll,
     consumables: totals.consumables / spentAll,
     crew: totals.crew / spentAll,
-    hideout: totals.hideout / spentAll,
     locationFees: totals.locationFees / spentAll,
   };
 
