@@ -94,7 +94,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `HeistRecord` carries `locationId` + `variants`, and act records are tagged unions on `variant` — add a member per new variant in `src/types/history.ts`
 - A new variant needs: a case in App's `startActN`, end handler and render switch, a record member in `src/types/history.ts`, a notoriety case in `computeHeistNotoriety`, bridge/GameOver copy (`src/constants/actCopy.ts`), a tutorial key, a sim bot case in `src/sim/heist.ts`, and an entry in `BUILT_VARIANTS`
 - Market items list the games they work in (`variants`); the market shows an item once one of its games is playable, and the perk picker offers only perks for the act's current game (`src/utils/marketRules.ts`)
-- Specialist crew carry a `locationId`: hired once it is scouted and offered only for heists there (`src/utils/crewRules.ts`). Crew without art use `CrewPortrait`'s initial placeholder
+- Specialist crew carry a `locationId`: met once it is scouted and offered only for heists there (`src/utils/crewRules.ts`). Crew without art use `CrewPortrait`'s initial placeholder
 - Act screens for a location use `theme.locationFelt` / `theme.locationPanel`
 - `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`. The Mint opens only when all 12 games exist
 - Start Heist goes through the Job Board once any location past the Bank is scouted (level 4+); before that it starts the Bank directly
@@ -177,7 +177,8 @@ Multi-step buff actions use a phase system:
 ### Gold Economy
 - Earn gold completing heists (varies by act scores)
 - Spend on perks (single-use, consumed from inventory) and crew (permanent unlocks)
-- Premium market tiers unlock at 2,000 and 5,000 lifetime gold
+- The Black Market opens at Notoriety L3 (Tier 1 with it) and Tier 2 at L5 (`BLACK_MARKET_LEVEL`, `MARKET_TIER_LEVELS` in `marketItems.ts`). Saves that paid the old entry fee or unlocked a tier with gold keep it (`src/utils/marketRules.ts`)
+- Regular crew are met at a Notoriety level (`notorietyLevel` in `crew.ts`), then hired with gold; `crewMet` in `src/utils/crewRules.ts`
 - `__DEV__` mode: all prices set to 1 gold
 
 ### Crew Streak System

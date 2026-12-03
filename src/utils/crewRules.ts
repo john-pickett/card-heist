@@ -6,6 +6,11 @@ export function crewWorksAt(member: Pick<CrewMember, 'locationId'>, locationId: 
   return !member.locationId || member.locationId === locationId;
 }
 
-export function crewScouted(member: Pick<CrewMember, 'locationId'>, notorietyLevel: number): boolean {
-  return !member.locationId || notorietyLevel >= getLocation(member.locationId).notorietyLevel;
+export function crewMeetLevel(member: Pick<CrewMember, 'locationId' | 'notorietyLevel'>): number {
+  if (member.locationId) return getLocation(member.locationId).notorietyLevel;
+  return member.notorietyLevel ?? 1;
+}
+
+export function crewMet(member: Pick<CrewMember, 'locationId' | 'notorietyLevel'>, notorietyLevel: number): boolean {
+  return notorietyLevel >= crewMeetLevel(member);
 }

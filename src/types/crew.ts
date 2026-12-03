@@ -23,6 +23,8 @@ export interface CrewMember {
   cost: number;
   // Missing until the portrait is drawn; CrewPortrait shows initials instead
   imageSource?: ImageSourcePropType;
-  // Specialists only work at their location and are hired once it is scouted
+  // Specialists only work at their location and are met once it is scouted
   locationId?: LocationId;
+  // Notoriety level at which regular crew are met; specialists use their location's level
+  notorietyLevel?: number;
 }

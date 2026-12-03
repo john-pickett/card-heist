@@ -16,6 +16,7 @@ import {
   locationsUnlockedAt,
   notorietyLadder,
   NotorietyInput,
+  otherUnlocksAt,
   OBOLS_PER_LEVEL,
   OBOLS_PER_UNLOCK_LEVEL,
   PERFECT_HIT_XP,
@@ -289,6 +290,29 @@ describe('notorietyLadder', () => {
   });
 
   test('plain levels carry no milestones', () => {
-    expect(notorietyLadder(1)[4].milestones).toEqual([]);
+    expect(notorietyLadder(1)[13].milestones).toEqual([]);
+  });
+
+  test('shows the market, premium stock and new crew on their levels', () => {
+    const ladder = notorietyLadder(20);
+    expect(ladder[2].milestones).toEqual([{ kind: 'market', revealed: true, label: 'The Black Market' }]);
+    expect(ladder[4].milestones).toEqual([{ kind: 'market', revealed: true, label: 'Premium stock: Tier 2' }]);
+    expect(ladder[5].milestones).toEqual([{ kind: 'crew', revealed: true, label: 'The Bishop' }]);
+  });
+});
+
+describe('otherUnlocksAt', () => {
+  test('meets each regular crew member on its own level', () => {
+    const crewLevels = Array.from({ length: 20 }, (_, i) => i + 1)
+      .flatMap(level => otherUnlocksAt(level).filter(m => m.kind === 'crew').map(() => level));
+    expect(crewLevels).toEqual([6, 7, 9, 10, 11, 12]);
+  });
+
+  test('specialists are not listed: they arrive with their location', () => {
+    expect(otherUnlocksAt(4)).toEqual([]);
+  });
+
+  test('tier 1 opens with the market, so it has no milestone of its own', () => {
+    expect(otherUnlocksAt(3)).toEqual([{ kind: 'market', label: 'The Black Market' }]);
   });
 });

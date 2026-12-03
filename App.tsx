@@ -53,12 +53,11 @@ import { useReckoningStore } from './src/store/vaultStore';
 import { useSneakInStore } from './src/store/sneakInStore';
 import { useSettingsStore } from './src/store/settingsStore';
 import {
-  BLACK_MARKET_ENTRY_FEE,
   HIDEOUT_PRICE,
   MARKET_ACT_ORDER,
   MARKET_ITEMS,
-  MARKET_UNLOCK_HEISTS,
 } from './src/data/marketItems';
+import { blackMarketOpen } from './src/utils/marketRules';
 import { MarketAct, MarketItemDefinition } from './src/types/market';
 import { CrewSelectionModal } from './src/components/CrewSelectionModal';
 import { PerkSelectionModal } from './src/components/PerkSelectionModal';
@@ -1047,11 +1046,10 @@ export default function App() {
   };
 
   const isInHeist = activeTab === 'home' && gameFlow !== 'home';
-  const shouldShowBlackMarketIntro =
-    activeTab === 'market' && heistCount >= MARKET_UNLOCK_HEISTS && !blackMarketIntroSeen;
+  const marketOpen = blackMarketOpen(levelForXp(notorietyXp), blackMarketIntroSeen);
+  const shouldShowBlackMarketIntro = activeTab === 'market' && marketOpen && !blackMarketIntroSeen;
   const shouldShowBlackMarketUnlockedStory =
     activeTab === 'market' &&
-    heistCount >= MARKET_UNLOCK_HEISTS &&
     blackMarketIntroSeen &&
     !blackMarketUnlockedStorySeen;
 
@@ -1080,15 +1078,7 @@ export default function App() {
     if (activeTab === 'market') {
       if (shouldShowBlackMarketIntro) {
         return (
-          <BlackMarketIntroScreen
-            availableGold={availableGold}
-            entryFee={BLACK_MARKET_ENTRY_FEE}
-            onContinue={() => {
-              if (availableGold < BLACK_MARKET_ENTRY_FEE) return;
-              spendGold(BLACK_MARKET_ENTRY_FEE);
-              setBlackMarketIntroSeen(true);
-            }}
-          />
+          <BlackMarketIntroScreen onContinue={() => setBlackMarketIntroSeen(true)} />
         );
       }
       if (shouldShowBlackMarketUnlockedStory) {

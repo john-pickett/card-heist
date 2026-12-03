@@ -1,10 +1,12 @@
-import { MarketItemDefinition } from '../types/market';
+import { MarketItemDefinition, MarketTierId } from '../types/market';
 
-export const MARKET_UNLOCK_HEISTS = __DEV__ ? 1 : 5;
-export const BLACK_MARKET_ENTRY_FEE = __DEV__ ? 1 : 2000;
 export const HIDEOUT_PRICE = __DEV__ ? 1 : 20000;
-export const PREMIUM_UNLOCK_TIER_1 = __DEV__ ? 1 : 2000;
-export const PREMIUM_UNLOCK_TIER_2 = __DEV__ ? 1 : 5000;
+export const HIDEOUT_LEVEL = 2;
+
+// Notoriety levels that open the market and its premium stock
+export const BLACK_MARKET_LEVEL = 3;
+export const MARKET_TIER_LEVELS: Record<MarketTierId, number> = { tier1: 3, tier2: 5 };
+export const MARKET_TIER_IDS: MarketTierId[] = ['tier1', 'tier2'];
 
 export const MARKET_ITEMS: MarketItemDefinition[] = [
   {
@@ -62,7 +64,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     type: 'tool',
     variants: ['escape', 'rooftop-run']
   },
-  // Premium tier 1 (2000 gold spent)
+  // Premium tier 1
   {
     id: 'time-freeze',
     act: 'Act One',
@@ -71,7 +73,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Time pauses as you focus on the task.',
     effect: 'Pause the timer for 15 seconds.',
     cost: 250,
-    goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'tool',
     variants: ['sneak-in', 'showroom']
@@ -84,7 +85,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'You get a quick glance at the security layout.',
     effect: 'Reveal both cards from an area.',
     cost: 300,
-    goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'tool',
     variants: ['sneak-in']
@@ -97,7 +97,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'The ace plays both sides.',
     effect: 'Toggle the value of an Ace between 1 and 11.',
     cost: 100,
-    goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'tool',
     variants: ['crack-the-vaults']
@@ -110,7 +109,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: "The accountant's flexible with the numbers.",
     effect: 'Landing up to 3 over the target still counts as exact (e.g. 18 accepts 18–21).',
     cost: 100,
-    goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'perk',
     variants: ['crack-the-vaults']
@@ -123,12 +121,11 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: "Where'd they go?",
     effect: 'Make police skip their next turn (does not apply to alert level move).',
     cost: 100,
-    goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'tool',
     variants: ['escape', 'rooftop-run']
   },
-  // Premium tier 2 (5000 gold spent)
+  // Premium tier 2
   {
     id: 'quick-fingers',
     act: 'Act One',
@@ -137,7 +134,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Your skill with the tools feels effortless.',
     effect: 'Instantly lock in one correct area without playing cards.',
     cost: 350,
-    goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'tool',
     variants: ['sneak-in']
@@ -150,7 +146,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'You negotiated better terms.',
     effect: '2x your reward for Act One.',
     cost: 150,
-    goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'perk',
     variants: ['sneak-in', 'showroom']
@@ -163,7 +158,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: "Nobody checks the fourth drawer.",
     effect: 'Open a new, fourth vault with a target and value of 42.',
     cost: 150,
-    goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'perk',
     variants: ['crack-the-vaults']
@@ -176,7 +170,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Go big or go home.',
     effect: 'Double the target for all vaults. The Offshore Account vault rises to 63.',
     cost: 200,
-    goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'perk',
     variants: ['crack-the-vaults']
@@ -189,7 +182,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'A little extra help.',
     effect: 'Jump forward one step towards the exit.',
     cost: 150,
-    goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'tool',
     variants: ['escape', 'rooftop-run']
@@ -247,7 +239,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Not a fingerprint, not a sound.',
     effect: 'Your first three Showroom mismatches do not raise the alarm.',
     cost: 200,
-    goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'perk',
     variants: ['showroom']
@@ -260,7 +251,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Swap the paste back before anyone looks.',
     effect: 'Every Jewel Case gets two draws instead of one.',
     cost: 350,
-    goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'perk',
     variants: ['jewel-cases']
@@ -273,7 +263,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'The oldest trick on any rooftop.',
     effect: 'The police slide back a roof and lose their next turn.',
     cost: 400,
-    goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'tool',
     variants: ['rooftop-run']
@@ -286,7 +275,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Nobody can tell the fakes from the real thing.',
     effect: 'Deuces are wild in every Jewel Case.',
     cost: 650,
-    goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'perk',
     variants: ['jewel-cases']
@@ -299,7 +287,6 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Two rooftops in one leap.',
     effect: 'On the Rooftop Run, play a pair of the same rank at once to move two steps.',
     cost: 300,
-    goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'perk',
     variants: ['rooftop-run']

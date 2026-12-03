@@ -1,5 +1,6 @@
 import { getLocation, LOCATIONS, openLocations } from '../data/locations';
-import { GameVariantId, MarketItemDefinition } from '../types/market';
+import { BLACK_MARKET_LEVEL, MARKET_TIER_LEVELS } from '../data/marketItems';
+import { GameVariantId, MarketItemDefinition, MarketTierId } from '../types/market';
 import { LocationId } from '../types/location';
 
 export function playableVariants(notorietyLevel: number): Set<GameVariantId> {
@@ -11,6 +12,24 @@ export function playableVariants(notorietyLevel: number): Set<GameVariantId> {
 export function itemInMarket(item: Pick<MarketItemDefinition, 'variants'>, notorietyLevel: number): boolean {
   const playable = playableVariants(notorietyLevel);
   return item.variants.some(v => playable.has(v));
+}
+
+// Saves that paid the old entry fee or unlocked a tier with gold keep their access
+export function blackMarketOpen(notorietyLevel: number, legacyEntryPaid = false): boolean {
+  return legacyEntryPaid || notorietyLevel >= BLACK_MARKET_LEVEL;
+}
+
+export function marketTierOpen(tierId: MarketTierId, notorietyLevel: number, legacyUnlockedTiers: string[] = []): boolean {
+  return legacyUnlockedTiers.includes(tierId) || notorietyLevel >= MARKET_TIER_LEVELS[tierId];
+}
+
+export function itemForSale(
+  item: Pick<MarketItemDefinition, 'variants' | 'premiumTierId'>,
+  notorietyLevel: number,
+  legacyUnlockedTiers: string[] = [],
+): boolean {
+  if (!itemInMarket(item, notorietyLevel)) return false;
+  return !item.premiumTierId || marketTierOpen(item.premiumTierId, notorietyLevel, legacyUnlockedTiers);
 }
 
 export function itemWorksIn(item: Pick<MarketItemDefinition, 'variants'>, variant: GameVariantId): boolean {

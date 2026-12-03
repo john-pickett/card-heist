@@ -15,7 +15,7 @@ import { HideoutSubBar } from '../components/HideoutSubBar';
 import { CrewPortrait } from '../components/CrewPortrait';
 import { getLocation } from '../data/locations';
 import { useNotorietyStore } from '../store/notorietyStore';
-import { crewScouted } from '../utils/crewRules';
+import { crewMet } from '../utils/crewRules';
 import { levelForXp } from '../utils/notoriety';
 import theme from '../theme';
 
@@ -68,7 +68,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
-        {crewMembers.filter(m => crewScouted(m, notorietyLevel)).map((member) => {
+        {crewMembers.filter(m => crewMet(m, notorietyLevel)).map((member) => {
           const isUnlocked = unlockedIds.includes(member.id);
           const canAfford = availableGold >= member.cost;
           const available = isCrewAvailable(member.id, unlockedIds, consecutiveHeists);

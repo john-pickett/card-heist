@@ -2,20 +2,21 @@ import React, { useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import {
+  BLACK_MARKET_LEVEL,
   MARKET_ACT_ORDER,
   MARKET_ITEMS,
-  MARKET_UNLOCK_HEISTS,
-  PREMIUM_UNLOCK_TIER_1,
-  PREMIUM_UNLOCK_TIER_2,
+  MARKET_TIER_IDS,
+  MARKET_TIER_LEVELS,
 } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { useNotorietyStore } from '../store/notorietyStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { getLocation } from '../data/locations';
 import { MarketItemDefinition } from '../types/market';
-import { itemHomeLocation, itemInMarket } from '../utils/marketRules';
-import { levelForXp } from '../utils/notoriety';
+import { blackMarketOpen, itemHomeLocation, itemInMarket, marketTierOpen } from '../utils/marketRules';
+import { levelForXp, xpForLevel } from '../utils/notoriety';
 import theme from '../theme';
 
 function LocationTag({ item }: { item: MarketItemDefinition }) {
@@ -28,35 +29,30 @@ function LocationTag({ item }: { item: MarketItemDefinition }) {
   );
 }
 
-const PREMIUM_TIERS = [
-  { key: 'tier1', goldUnlock: PREMIUM_UNLOCK_TIER_1, label: '2,000' },
-  { key: 'tier2', goldUnlock: PREMIUM_UNLOCK_TIER_2, label: '5,000' },
-];
-
 export function MarketScreen() {
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
   const spentGold = useHistoryStore(s => s.spentGold);
   const spendGold = useHistoryStore(s => s.spendGold);
   const unlockedPremiumTiers = useHistoryStore(s => s.unlockedPremiumTiers);
-  const unlockPremiumTier = useHistoryStore(s => s.unlockPremiumTier);
-  const heistCount = useHistoryStore(s => s.records.length);
+  const legacyEntryPaid = useSettingsStore(s => s.blackMarketIntroSeen);
   const addItem = useInventoryStore(s => s.addItem);
   const inventoryItems = useInventoryStore(s => s.items);
   const { playPurchase } = useCardSound();
-  const notorietyLevel = useNotorietyStore(s => levelForXp(s.xp));
+  const xp = useNotorietyStore(s => s.xp);
+  const notorietyLevel = levelForXp(xp);
   const marketItems = MARKET_ITEMS.filter(item => itemInMarket(item, notorietyLevel));
   const itemsByAct = MARKET_ACT_ORDER.map(act => ({
     act,
-    items: marketItems.filter(item => item.act === act && item.goldUnlock === undefined),
+    items: marketItems.filter(item => item.act === act && item.premiumTierId === undefined),
   }));
 
   const [tab, setTab] = useState<'standard' | 'premium'>('standard');
   const [infoVisible, setInfoVisible] = useState(false);
 
   const availableGold = lifetimeGold - spentGold;
-  const isUnlocked = heistCount >= MARKET_UNLOCK_HEISTS;
-  const heistsRemaining = Math.max(0, MARKET_UNLOCK_HEISTS - heistCount);
-  const allPremiumTiersUnlocked = PREMIUM_TIERS.every(tier => unlockedPremiumTiers.includes(tier.key));
+  const isUnlocked = blackMarketOpen(notorietyLevel, legacyEntryPaid);
+  const xpToGo = (level: number) => Math.max(0, xpForLevel(level) - xp);
+  const allPremiumTiersUnlocked = MARKET_TIER_IDS.every(id => marketTierOpen(id, notorietyLevel, unlockedPremiumTiers));
 
   function getOwnedQuantity(itemId: string): number {
     return inventoryItems.find(e => e.itemId === itemId)?.quantity ?? 0;
@@ -105,11 +101,11 @@ export function MarketScreen() {
         <View style={styles.lockedCard}>
           <Text style={styles.lockedIcon}>🚪</Text>
           <Text style={styles.lockedMessage}>
-            The shadowy people running the black market don't know you yet. This door will open
-            after {MARKET_UNLOCK_HEISTS} heist{MARKET_UNLOCK_HEISTS === 1 ? '' : 's'}.
+            The shadowy people running the black market don't know you yet. This door opens
+            once your name carries — Notoriety level {BLACK_MARKET_LEVEL}.
           </Text>
           <Text style={styles.lockedProgress}>
-            {heistsRemaining} heist{heistsRemaining === 1 ? '' : 's'} to go
+            {xpToGo(BLACK_MARKET_LEVEL).toLocaleString()} XP to go
           </Text>
         </View>
       ) : (
@@ -203,55 +199,29 @@ export function MarketScreen() {
               {!allPremiumTiersUnlocked && (
                 <View style={styles.premiumExplainer}>
                   <Text style={styles.premiumExplainerText}>
-                    These items unlock after spending enough gold at the black market.
-                  </Text>
-                  <Text style={styles.premiumExplainerGold}>
-                    You've spent{' '}
-                    <Text style={styles.premiumExplainerGoldAmount}>
-                      {spentGold.toLocaleString()} gold
-                    </Text>
-                    {' '}so far.
+                    The fences keep their best stock for names they know. Raise your Notoriety to see it.
                   </Text>
                 </View>
               )}
 
-              {PREMIUM_TIERS.map(tier => {
-                const tierItems = marketItems.filter(item => item.premiumTierId === tier.key);
-                const thresholdMet = spentGold >= tier.goldUnlock;
-                const tierUnlocked = unlockedPremiumTiers.includes(tier.key);
-                const goldToGo = Math.max(0, tier.goldUnlock - spentGold);
+              {MARKET_TIER_IDS.map((tierId, tierIndex) => {
+                const tierLevel = MARKET_TIER_LEVELS[tierId];
+                const tierItems = marketItems.filter(item => item.premiumTierId === tierId);
+                const tierUnlocked = marketTierOpen(tierId, notorietyLevel, unlockedPremiumTiers);
                 const actSections = MARKET_ACT_ORDER.map(act => ({
                   act,
                   items: tierItems.filter(item => item.act === act),
                 })).filter(s => s.items.length > 0);
 
                 return (
-                  <View key={tier.key} style={styles.section}>
-                    <Text style={styles.sectionTitle}>Tier — {tier.label} Gold</Text>
+                  <View key={tierId} style={styles.section}>
+                    <Text style={styles.sectionTitle}>Tier {tierIndex + 1} — Notoriety L{tierLevel}</Text>
 
                     {!tierUnlocked && (
                       <View style={styles.tierUnlockRow}>
-                        <View style={styles.tierUnlockInfo}>
-                          {thresholdMet ? (
-                            <Text style={styles.tierUnlockReady}>
-                              You've met the spending threshold — unlock this tier to buy.
-                            </Text>
-                          ) : (
-                            <Text style={styles.tierUnlockPending}>
-                              Spend {goldToGo.toLocaleString()} more gold to unlock.
-                            </Text>
-                          )}
-                        </View>
-                        <TouchableOpacity
-                          style={[styles.unlockButton, !thresholdMet && styles.unlockButtonDisabled]}
-                          onPress={() => unlockPremiumTier(tier.key)}
-                          disabled={!thresholdMet}
-                          activeOpacity={0.7}
-                        >
-                          <Text style={[styles.unlockButtonText, !thresholdMet && styles.unlockButtonTextDisabled]}>
-                            UNLOCK
-                          </Text>
-                        </TouchableOpacity>
+                        <Text style={styles.tierUnlockPending}>
+                          Opens at Notoriety level {tierLevel} · {xpToGo(tierLevel).toLocaleString()} XP to go
+                        </Text>
                       </View>
                     )}
 
@@ -609,14 +579,6 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.md,
     lineHeight: 19,
   },
-  premiumExplainerGold: {
-    color: theme.colors.text85,
-    fontSize: theme.fontSizes.md,
-  },
-  premiumExplainerGoldAmount: {
-    color: theme.colors.gold,
-    fontWeight: theme.fontWeights.heavy,
-  },
   // Act grouping within an unlocked tier
   actGroup: {
     gap: theme.spacing.sm,
@@ -640,40 +602,9 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.md,
     paddingHorizontal: theme.spacing.lg,
   },
-  tierUnlockInfo: {
-    flex: 1,
-  },
-  tierUnlockReady: {
-    color: theme.colors.greenPastel,
-    fontSize: theme.fontSizes.md,
-    lineHeight: 18,
-  },
   tierUnlockPending: {
     color: theme.colors.textSoft,
     fontSize: theme.fontSizes.md,
     lineHeight: 18,
-  },
-  unlockButton: {
-    backgroundColor: theme.colors.gold,
-    borderRadius: theme.radii.md,
-    paddingVertical: theme.spacing.six,
-    paddingHorizontal: theme.spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 72,
-  },
-  unlockButtonDisabled: {
-    backgroundColor: theme.colors.bgOverlaySoft,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderSubtle,
-  },
-  unlockButtonText: {
-    color: theme.colors.bgDeep,
-    fontSize: theme.fontSizes.sm,
-    fontWeight: theme.fontWeights.black,
-    letterSpacing: 1,
-  },
-  unlockButtonTextDisabled: {
-    color: theme.colors.textDisabled,
   },
 });

@@ -13,6 +13,8 @@ interface Props {
 const MILESTONE_COPY: Record<LadderMilestone['kind'], { kicker: string; icon: string; hiddenIcon: string }> = {
   rank: { kicker: 'NEW RANK', icon: '★', hiddenIcon: '★' },
   location: { kicker: 'NEW TARGET', icon: '📍', hiddenIcon: '🔒' },
+  market: { kicker: 'BLACK MARKET', icon: '🛒', hiddenIcon: '🔒' },
+  crew: { kicker: 'NEW FACE', icon: '🤝', hiddenIcon: '🔒' },
 };
 
 function Milestone({ milestone }: { milestone: LadderMilestone }) {

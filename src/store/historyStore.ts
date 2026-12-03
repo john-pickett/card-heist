@@ -13,7 +13,6 @@ interface HistoryStore {
   addBonusGold: (amount: number) => void;
   spendGold: (amount: number) => void;
   refundGold: (amount: number) => void;
-  unlockPremiumTier: (tierId: string) => void;
   clearHistory: () => void;
 }
 
@@ -56,11 +55,6 @@ export const useHistoryStore = create(
       addBonusGold: (amount) => set({ lifetimeGold: get().lifetimeGold + amount }),
       spendGold: (amount) => set({ spentGold: get().spentGold + amount }),
       refundGold: (amount) => set({ spentGold: Math.max(0, get().spentGold - Math.max(0, amount)) }),
-      unlockPremiumTier: (tierId) => {
-        if (!get().unlockedPremiumTiers.includes(tierId)) {
-          set({ unlockedPremiumTiers: [...get().unlockedPremiumTiers, tierId] });
-        }
-      },
       clearHistory: () => set({ records: [], lifetimeGold: 0, spentGold: 0, unlockedPremiumTiers: [] }),
     }),
     {

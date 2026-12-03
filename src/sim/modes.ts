@@ -1,13 +1,6 @@
 import { crewMembers } from '../data/crew';
 import { getLocation, LOCATIONS, openLocations } from '../data/locations';
-import {
-  BLACK_MARKET_ENTRY_FEE,
-  HIDEOUT_PRICE,
-  MARKET_ITEMS,
-  MARKET_UNLOCK_HEISTS,
-  PREMIUM_UNLOCK_TIER_1,
-  PREMIUM_UNLOCK_TIER_2,
-} from '../data/marketItems';
+import { HIDEOUT_LEVEL, MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
 import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
@@ -23,8 +16,8 @@ import { SkillProfile } from './profiles';
 import { deriveSeed } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
-import { crewScouted, crewWorksAt } from '../utils/crewRules';
-import { itemInMarket } from '../utils/marketRules';
+import { crewMet, crewWorksAt } from '../utils/crewRules';
+import { blackMarketOpen, itemForSale, marketTierOpen } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
 
 function locationVariants(id: LocationId): GameVariantId[] {
@@ -61,14 +54,10 @@ export const DEFAULT_ITEM_PRIORITY = [
   'wild-card',
 ];
 
-// Specialists come last and are only hired once their location is scouted
+// Crew are hired once met on the Notoriety ladder; specialists come last
 export const DEFAULT_CREW_PRIORITY: CrewMemberId[] = ['bishop', 'tico', 'fingers', 'deadlock', 'jinx', 'knuckles', 'spider', 'morrow', 'magpie'];
 
 const MAX_CREW = 2;
-const PREMIUM_TIERS = [
-  { id: 'tier1', goldUnlock: PREMIUM_UNLOCK_TIER_1 },
-  { id: 'tier2', goldUnlock: PREMIUM_UNLOCK_TIER_2 },
-];
 
 export function resetAccount(inventory: Record<string, number> = {}, obols = 0): void {
   useInventoryStore.setState({
@@ -286,41 +275,23 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
   const hit = (m: Milestone) => {
     if (campaign.milestones[m] === null) campaign.milestones[m] = heistIndex;
   };
-  const settings = useSettingsStore.getState();
-  const history = useHistoryStore.getState();
-  const heistCount = history.records.length;
-
-  if (!settings.blackMarketIntroSeen && heistCount >= MARKET_UNLOCK_HEISTS && availableGold() >= BLACK_MARKET_ENTRY_FEE) {
-    spend(BLACK_MARKET_ENTRY_FEE);
-    campaign.spend.fees += BLACK_MARKET_ENTRY_FEE;
-    settings.setBlackMarketIntroSeen(true);
-    hit('marketEntry');
-  }
-  const marketOpen = useSettingsStore.getState().blackMarketIntroSeen;
-
-  if (marketOpen) {
-    for (const tier of PREMIUM_TIERS) {
-      if (useHistoryStore.getState().spentGold >= tier.goldUnlock) {
-        useHistoryStore.getState().unlockPremiumTier(tier.id);
-        hit(tier.id as Milestone);
-      }
-    }
+  const level = levelForXp(useNotorietyStore.getState().xp);
+  const marketOpen = blackMarketOpen(level);
+  if (marketOpen) hit('marketEntry');
+  for (const id of MARKET_TIER_IDS) {
+    if (marketTierOpen(id, level)) hit(id);
   }
 
-  if (!useSettingsStore.getState().hideoutPurchased) {
-    if (availableGold() >= HIDEOUT_PRICE) {
-      spend(HIDEOUT_PRICE);
-      campaign.spend.hideout += HIDEOUT_PRICE;
-      useSettingsStore.getState().setHideoutPurchased(true);
-      hit('hideout');
-    }
+  if (level >= HIDEOUT_LEVEL && !useSettingsStore.getState().hideoutPurchased) {
+    useSettingsStore.getState().setHideoutPurchased(true);
+    hit('hideout');
   }
   if (useSettingsStore.getState().hideoutPurchased) {
     for (const id of policy.crewPriority) {
       const crew = useCrewStore.getState();
       if (crew.unlockedIds.includes(id)) continue;
       const member = crewMembers.find(m => m.id === id)!;
-      if (!crewScouted(member, levelForXp(useNotorietyStore.getState().xp))) continue;
+      if (!crewMet(member, level)) continue;
       const cost = member.cost;
       if (availableGold() < cost) break;
       spend(cost);
@@ -333,12 +304,10 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
 
   if (!marketOpen) return;
   let budget = Math.floor(availableGold() * policy.consumableBudgetFraction);
-  const unlockedTiers = useHistoryStore.getState().unlockedPremiumTiers;
   for (const id of policy.itemPriority) {
     const item = MARKET_ITEMS.find(i => i.id === id);
     if (!item || item.cost === null) continue;
-    if (item.premiumTierId && !unlockedTiers.includes(item.premiumTierId)) continue;
-    if (!itemInMarket(item, levelForXp(useNotorietyStore.getState().xp))) continue;
+    if (!itemForSale(item, level)) continue;
     const owned = useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
     if (owned || item.cost > budget) continue;
     spend(item.cost);

@@ -1,5 +1,7 @@
 import { SHOWROOM_FAST_MS } from '../constants/jewelryBalance';
+import { crewMembers } from '../data/crew';
 import { LOCATIONS } from '../data/locations';
+import { BLACK_MARKET_LEVEL, MARKET_TIER_IDS, MARKET_TIER_LEVELS } from '../data/marketItems';
 import { HeistRecord } from '../types/history';
 import { LocationId } from '../types/location';
 import { handRankIndex } from './pokerHands';
@@ -133,6 +135,21 @@ export function previewNotorietyGain(currentXp: number, gain: number): LevelUpRe
   return rewardsForLevels(levelForXp(currentXp), levelForXp(currentXp + gain));
 }
 
+// Unlocks other than ranks and locations; specialists arrive with their location's story
+export function otherUnlocksAt(level: number): Omit<LadderMilestone, 'revealed'>[] {
+  const out: Omit<LadderMilestone, 'revealed'>[] = [];
+  if (level === BLACK_MARKET_LEVEL) out.push({ kind: 'market', label: 'The Black Market' });
+  MARKET_TIER_IDS.forEach((id, i) => {
+    if (MARKET_TIER_LEVELS[id] === level && level !== BLACK_MARKET_LEVEL) {
+      out.push({ kind: 'market', label: `Premium stock: Tier ${i + 1}` });
+    }
+  });
+  for (const m of crewMembers) {
+    if (!m.locationId && m.notorietyLevel === level) out.push({ kind: 'crew', label: m.fullName });
+  }
+  return out;
+}
+
 export function notorietyLadder(currentLevel: number): LadderRung[] {
   const lastMilestone = Math.max(...RANKS.map(r => r.level), ...LOCATIONS.map(l => l.notorietyLevel));
   const top = Math.max(lastMilestone, currentLevel + 1);
@@ -145,6 +162,9 @@ export function notorietyLadder(currentLevel: number): LadderRung[] {
     for (const id of locationsUnlockedAt(level)) {
       const name = LOCATIONS.find(l => l.id === id)!.name;
       milestones.push({ kind: 'location', revealed: reached, label: reached ? name : null });
+    }
+    for (const m of otherUnlocksAt(level)) {
+      milestones.push({ kind: m.kind, revealed: reached, label: reached ? m.label : null });
     }
     rungs.push({
       level,
