@@ -9,6 +9,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { HostInstance } from 'react-native';
 import { useAudioPlayer } from 'expo-audio';
 import { AceModal } from '../components/vault/AceModal';
 import { ReckoningHelpModal } from '../components/vault/VaultHelpModal';
@@ -210,7 +211,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
   });
 
   // Drag refs and state (for assigning current card)
-  const screenRef = useRef<View>(null);
+  const screenRef = useRef<HostInstance>(null);
   const screenOffsetRef = useRef({ x: 0, y: 0 });
   const dragPan = useRef(new Animated.ValueXY()).current;
   const cardRef = useRef<any>(null);
@@ -996,7 +997,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
   },
   coinBurstLayer: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 60,
     elevation: 30,
   },
@@ -1020,7 +1021,7 @@ const styles = StyleSheet.create({
     lineHeight: 12,
   },
   perfectFinishOverlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 70,
     elevation: 40,
     backgroundColor: 'rgba(0,0,0,0.28)',

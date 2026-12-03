@@ -80,7 +80,7 @@ export function PerkSelectionModal({ visible, perks, onApply }: Props) {
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: theme.colors.overlayDark,
     alignItems: 'center',
     justifyContent: 'center',

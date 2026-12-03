@@ -2,8 +2,9 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "module": "commonjs",
-    "moduleResolution": "node",
-    "customConditions": null
+    "moduleResolution": "bundler",
+    "customConditions": null,
+    "rootDir": "."
   },
   "ts-node": {
     "transpileOnly": true

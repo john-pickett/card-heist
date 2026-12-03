@@ -31,7 +31,7 @@ export function ActTutorialOverlay({ title, paragraph, onDismiss, children }: Pr
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: theme.colors.overlayTutorial,
     alignItems: 'center',
     justifyContent: 'center',

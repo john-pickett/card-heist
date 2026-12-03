@@ -8,6 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { HostInstance } from 'react-native';
 import { useSneakInStore } from '../store/sneakInStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { useCrewStore } from '../store/crewStore';
@@ -199,13 +200,13 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
 
   // Offset of the screen root view in window coords — used to convert
   // measureInWindow (window-relative) to local position for the ghost card.
-  const screenRef = useRef<View>(null);
+  const screenRef = useRef<HostInstance>(null);
   const screenOffsetRef = useRef({ x: 0, y: 0 });
 
   // --- Drop-target measurement ---
-  const areaRefs = useRef<Partial<Record<AreaId, View | null>>>({});
-  const handDropRef = useRef<View | null>(null);
-  const dockRef = useRef<View | null>(null);
+  const areaRefs = useRef<Partial<Record<AreaId, HostInstance | null>>>({});
+  const handDropRef = useRef<HostInstance | null>(null);
+  const dockRef = useRef<HostInstance | null>(null);
 
   const [areaRects, setAreaRects] = useState<Partial<Record<AreaId, DropRect>>>({});
   const [handRect, setHandRect] = useState<DropRect | null>(null);

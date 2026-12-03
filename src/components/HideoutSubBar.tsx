@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     fontWeight: theme.fontWeights.bold,
   },
   titleWrap: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -7,6 +7,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import type { HostInstance } from 'react-native';
 import { Vault, VaultCard } from '../../types/vault';
 import theme from '../../theme';
 import { exactMultiplier, isInExactZone } from '../../utils/vaultRules';
@@ -46,7 +47,7 @@ function SwitchCardTile({
   onSwitchCardDragMove,
   onSwitchCardDragEnd,
 }: SwitchCardTileProps) {
-  const tileRef = useRef<View>(null);
+  const tileRef = useRef<HostInstance>(null);
 
   const dragStartRef = useRef(onSwitchCardDragStart);
   const dragMoveRef = useRef(onSwitchCardDragMove);
@@ -484,7 +485,7 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5,
   },
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: theme.radii.md,
