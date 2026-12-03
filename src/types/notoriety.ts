@@ -23,3 +23,17 @@ export interface LevelProgress {
   xpForNextLevel: number;
   fraction: number;
 }
+
+export interface LadderMilestone {
+  kind: 'rank' | 'location';
+  revealed: boolean;
+  label: string | null;
+}
+
+export interface LadderRung {
+  level: number;
+  xpRequired: number;
+  reached: boolean;
+  current: boolean;
+  milestones: LadderMilestone[];
+}

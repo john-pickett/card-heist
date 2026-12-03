@@ -3,7 +3,7 @@ import { LOCATIONS } from '../data/locations';
 import { HeistRecord } from '../types/history';
 import { LocationId } from '../types/location';
 import { handRankIndex } from './pokerHands';
-import { LevelProgress, LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
+import { LadderMilestone, LadderRung, LevelProgress, LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
 
 export const NOTORIETY_BASE_XP: Record<LocationId, number> = {
   bank: 100,
@@ -131,4 +131,28 @@ export function rewardsForLevels(fromLevel: number, toLevel: number): LevelUpRew
 
 export function previewNotorietyGain(currentXp: number, gain: number): LevelUpReward {
   return rewardsForLevels(levelForXp(currentXp), levelForXp(currentXp + gain));
+}
+
+export function notorietyLadder(currentLevel: number): LadderRung[] {
+  const lastMilestone = Math.max(...RANKS.map(r => r.level), ...LOCATIONS.map(l => l.notorietyLevel));
+  const top = Math.max(lastMilestone, currentLevel + 1);
+  const rungs: LadderRung[] = [];
+  for (let level = 1; level <= top; level++) {
+    const reached = level <= currentLevel;
+    const milestones: LadderMilestone[] = [];
+    const rank = RANKS.find(r => r.level === level && r.level > 1);
+    if (rank) milestones.push({ kind: 'rank', revealed: reached, label: reached ? rank.title : null });
+    for (const id of locationsUnlockedAt(level)) {
+      const name = LOCATIONS.find(l => l.id === id)!.name;
+      milestones.push({ kind: 'location', revealed: reached, label: reached ? name : null });
+    }
+    rungs.push({
+      level,
+      xpRequired: xpForLevel(level),
+      reached,
+      current: level === currentLevel,
+      milestones,
+    });
+  }
+  return rungs;
 }

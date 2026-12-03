@@ -1127,9 +1127,15 @@ export default function App() {
         <SafeAreaView style={[styles.safeArea, !isInHeist && styles.safeAreaWithTabBar]}>
           <View style={styles.appShell}>
           <View style={styles.topAppBar}>
-            <View style={styles.goldWrap}>
-              <Text style={styles.goldLabel}>Gold</Text>
-              <Text style={styles.goldValue}>{availableGold.toLocaleString()}</Text>
+            <View style={styles.currencyRow}>
+              <View style={styles.goldWrap}>
+                <Text style={styles.goldLabel}>Gold</Text>
+                <Text style={styles.goldValue}>{availableGold.toLocaleString()}</Text>
+              </View>
+              <View style={styles.goldWrap}>
+                <Text style={styles.goldLabel}>Obols</Text>
+                <Text style={styles.goldValue}>{obolBalance.toLocaleString()}</Text>
+              </View>
             </View>
 
             <TouchableOpacity
@@ -1302,6 +1308,11 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  currencyRow: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: theme.spacing.xl,
   },
   goldWrap: {
     flexDirection: 'row',

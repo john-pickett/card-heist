@@ -1,24 +1,23 @@
-import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import React, { useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useNotorietyStore } from '../store/notorietyStore';
-import { useObolStore } from '../store/obolStore';
 import { levelProgress, rankTitle } from '../utils/notoriety';
 import theme from '../theme';
-import { ObolCount } from './ObolCount';
+import { NotorietyLadderModal } from './NotorietyLadderModal';
 
 export function NotorietyBar() {
   const xp = useNotorietyStore(s => s.xp);
-  const obols = useObolStore(s => s.balance);
   const progress = levelProgress(xp);
+  const [ladderVisible, setLadderVisible] = useState(false);
 
   return (
-    <View style={styles.panel}>
+    <TouchableOpacity style={styles.panel} onPress={() => setLadderVisible(true)} activeOpacity={0.8}>
       <View style={styles.topRow}>
         <View>
           <Text style={styles.rank}>{rankTitle(progress.level).toUpperCase()}</Text>
           <Text style={styles.level}>Notoriety level {progress.level}</Text>
         </View>
-        <ObolCount count={obols} />
+        <Text style={styles.ladderLink}>Ladder ›</Text>
       </View>
       <View style={styles.track}>
         <View style={[styles.fill, { width: `${Math.round(progress.fraction * 100)}%` }]} />
@@ -26,7 +25,8 @@ export function NotorietyBar() {
       <Text style={styles.xpText}>
         {progress.xpIntoLevel} / {progress.xpForNextLevel} XP to level {progress.level + 1}
       </Text>
-    </View>
+      <NotorietyLadderModal visible={ladderVisible} onClose={() => setLadderVisible(false)} />
+    </TouchableOpacity>
   );
 }
 
@@ -57,6 +57,11 @@ const styles = StyleSheet.create({
     color: theme.colors.textMuted,
     fontSize: theme.fontSizes.s,
     fontWeight: theme.fontWeights.medium,
+  },
+  ladderLink: {
+    color: theme.colors.greenPastel,
+    fontSize: theme.fontSizes.md,
+    fontWeight: theme.fontWeights.bold,
   },
   track: {
     height: theme.spacing.sm,

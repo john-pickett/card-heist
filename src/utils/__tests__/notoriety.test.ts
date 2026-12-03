@@ -14,6 +14,7 @@ import {
   levelForXp,
   levelProgress,
   locationsUnlockedAt,
+  notorietyLadder,
   NotorietyInput,
   OBOLS_PER_LEVEL,
   OBOLS_PER_UNLOCK_LEVEL,
@@ -256,5 +257,38 @@ describe('rewards', () => {
   test('previewNotorietyGain works from raw XP', () => {
     expect(previewNotorietyGain(600, 100)).toEqual({ fromLevel: 3, toLevel: 4, obols: 2, unlockedLocationIds: ['jewelry'] });
     expect(previewNotorietyGain(0, 50).toLevel).toBe(1);
+  });
+});
+
+describe('notorietyLadder', () => {
+  test('runs to level 20 for a new player, one rung per level', () => {
+    const ladder = notorietyLadder(1);
+    expect(ladder.map(r => r.level)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(ladder[0]).toMatchObject({ reached: true, current: true, milestones: [] });
+  });
+
+  test('extends one level past the current level beyond 20', () => {
+    expect(notorietyLadder(23).at(-1)!.level).toBe(24);
+  });
+
+  test('hides milestones until the level is reached', () => {
+    const level4 = notorietyLadder(3)[3];
+    expect(level4.reached).toBe(false);
+    expect(level4.milestones).toEqual([
+      { kind: 'rank', revealed: false, label: null },
+      { kind: 'location', revealed: false, label: null },
+    ]);
+  });
+
+  test('reveals rank and location once reached', () => {
+    const level8 = notorietyLadder(9)[7];
+    expect(level8.milestones).toEqual([
+      { kind: 'rank', revealed: true, label: 'Known Face' },
+      { kind: 'location', revealed: true, label: 'The Golden Meridian' },
+    ]);
+  });
+
+  test('plain levels carry no milestones', () => {
+    expect(notorietyLadder(1)[4].milestones).toEqual([]);
   });
 });
