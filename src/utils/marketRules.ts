@@ -44,5 +44,5 @@ function poolOf(id: LocationId): GameVariantId[] {
 // The one location an item is made for; null for items that work at the Bank or in several places
 export function itemHomeLocation(item: Pick<MarketItemDefinition, 'variants'>): LocationId | null {
   const homes = LOCATIONS.filter(l => l.id !== 'mint' && item.variants.some(v => poolOf(l.id).includes(v))).map(l => l.id);
-  return homes.length === 1 && homes[0] !== 'bank' ? homes[0] : null;
+  return homes.length === 1 ? homes[0] : null;
 }

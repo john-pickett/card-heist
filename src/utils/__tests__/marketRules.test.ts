@@ -19,8 +19,8 @@ describe('marketRules', () => {
     expect(itemWorksIn(item('inside-tip'), 'showroom')).toBe(false);
   });
 
-  test('home location: none for Bank or shared items, Jewelry for its own', () => {
-    expect(itemHomeLocation(item('inside-tip'))).toBeNull();
+  test('home location: none for shared items, else the one location it works at', () => {
+    expect(itemHomeLocation(item('inside-tip'))).toBe('bank');
     expect(itemHomeLocation(item('false-alarm'))).toBeNull();
     expect(itemHomeLocation(item('penlight'))).toBe('jewelry');
   });
