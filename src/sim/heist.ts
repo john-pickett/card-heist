@@ -3,13 +3,24 @@ import { MARKET_ITEMS } from '../data/marketItems';
 import { useCrewStore } from '../store/crewStore';
 import { useEscapeStore } from '../store/escapeStore';
 import { useInventoryStore } from '../store/inventoryStore';
+import { useObolStore } from '../store/obolStore';
 import { useReckoningStore } from '../store/vaultStore';
 import { useSneakInStore } from '../store/sneakInStore';
 import { CrewMemberId } from '../types/crew';
 import { HeistRecord } from '../types/history';
 import { LocationId, RunConfig } from '../types/location';
 import { MarketAct } from '../types/market';
+import { SecondChanceState } from '../types/secondChance';
 import { computeAct1Payout, computeAct2Payout, computeHeistPayout } from '../utils/heistPayout';
+import {
+  applyBuyout,
+  applyRetry,
+  BUYOUT_OBOL_COST,
+  heistEscaped,
+  NO_SECOND_CHANCE,
+  RETRY_OBOL_COST,
+  secondChanceOptions,
+} from '../utils/secondChance';
 import { Act1BotResult, playAct1 } from './act1Bot';
 import { Act2BotResult, playAct2 } from './act2Bot';
 import { Act3BotResult, playAct3 } from './act3Bot';
@@ -34,7 +45,9 @@ export interface HeistResult {
     bishopApplied: boolean;
     vaults: { target: number; sum: number; result: 'exact' | 'busted' | 'under' }[];
   };
-  act3: Act3BotResult;
+  act3: Act3BotResult; // first escape attempt, so escape-rate stats stay comparable
+  retryAct3: Act3BotResult | null;
+  secondChance: SecondChanceState;
   totalScore: number;
   payoutGold: number;
   jinxApplied: boolean;
@@ -48,6 +61,14 @@ function ownedPerks(act: MarketAct): string[] {
     item => item.type === 'perk' && item.act === act && items.some(e => e.itemId === item.id && e.quantity > 0),
   ).map(item => item.id);
 }
+
+export interface ObolPolicy {
+  retry: boolean;
+  // Buy out only when the haul is at least this big; null never buys out
+  buyoutMinScore: number | null;
+}
+
+export const NO_OBOL_POLICY: ObolPolicy = { retry: false, buyoutMinScore: null };
 
 function unbuilt(act: string, variant: string): never {
   throw new Error(`Sim has no bot for ${act} variant: ${variant}`);
@@ -68,8 +89,9 @@ export function runHeist(params: {
   seed: number;
   clock: SimClock;
   locationId?: LocationId;
+  obolPolicy?: ObolPolicy;
 }): HeistResult {
-  const { profile, crew, seed, clock, locationId = 'bank' } = params;
+  const { profile, crew, seed, clock, locationId = 'bank', obolPolicy = NO_OBOL_POLICY } = params;
   // Own RNG stream so rolling the run never shifts the per-act seeds
   const run = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)));
   if (run.act1 !== 'sneak-in') unbuilt('Act 1', run.act1);
@@ -111,12 +133,35 @@ export function runHeist(params: {
     useEscapeStore.getState().initGame();
     return playAct3(profile.act3);
   });
+  const totalScore = act1Pay.timingBonus + act2Pay.score;
+
+  let secondChance = NO_SECOND_CHANCE;
+  let retryAct3: Act3BotResult | null = null;
+  const obols = () => useObolStore.getState().balance;
+  if (!act3Bot.won && obolPolicy.retry && secondChanceOptions(secondChance, obols()).canRetry) {
+    useObolStore.getState().spendObols(RETRY_OBOL_COST);
+    secondChance = applyRetry(secondChance);
+    retryAct3 = withSeed(deriveSeed(seed, 4), () => {
+      useEscapeStore.getState().initGame();
+      return playAct3(profile.act3);
+    });
+  }
+  const escapeWon = retryAct3 ? retryAct3.won : act3Bot.won;
+  if (
+    !escapeWon
+    && obolPolicy.buyoutMinScore !== null
+    && totalScore >= obolPolicy.buyoutMinScore
+    && secondChanceOptions(secondChance, obols()).canBuyout
+  ) {
+    useObolStore.getState().spendObols(BUYOUT_OBOL_COST);
+    secondChance = applyBuyout(secondChance);
+  }
+  const won = heistEscaped(escapeWon, secondChance);
   const escape = useEscapeStore.getState();
 
-  const totalScore = act1Pay.timingBonus + act2Pay.score;
   const { payoutGold, jinxApplied } = computeHeistPayout({
     totalScore,
-    won: act3Bot.won,
+    won,
     jinxActive: crew.includes('jinx'),
   });
 
@@ -125,7 +170,7 @@ export function runHeist(params: {
     date: new Date(clock.now()).toISOString(),
     locationId: run.locationId,
     variants: { act1: run.act1, act2: run.act2, act3: run.act3 },
-    won: act3Bot.won,
+    won,
     totalGold: payoutGold,
     act1: {
       variant: run.act1,
@@ -152,7 +197,7 @@ export function runHeist(params: {
     },
     act3: {
       variant: run.act3,
-      won: act3Bot.won,
+      won: escapeWon,
       jinxApplied,
       playerMelds: escape.playerMelds,
       playerSets: escape.playerSets,
@@ -161,7 +206,9 @@ export function runHeist(params: {
       policeMelds: escape.policeMelds,
       policeCardsDrawn: escape.policeCardsDrawn,
       turnsPlayed: escape.turnsPlayed,
+      alertMoves: escape.alertMoves,
     },
+    ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
     durationMs: clock.now() - act1Start,
   };
 
@@ -171,7 +218,7 @@ export function runHeist(params: {
     run,
     crew,
     perksSelected: [...act1Perks, ...act2Perks],
-    toolsUsed: [...act1Bot.toolsUsed, ...act2Bot.toolsUsed, ...act3Bot.toolsUsed],
+    toolsUsed: [...act1Bot.toolsUsed, ...act2Bot.toolsUsed, ...act3Bot.toolsUsed, ...(retryAct3?.toolsUsed ?? [])],
     act1: {
       ...act1Bot,
       elapsedMs: act1Pay.elapsedMs,
@@ -190,10 +237,12 @@ export function runHeist(params: {
       vaults: act2Pay.vaultResults.map(v => ({ target: v.target, sum: v.sum, result: v.result })),
     },
     act3: act3Bot,
+    retryAct3,
+    secondChance,
     totalScore,
     payoutGold,
     jinxApplied,
-    won: act3Bot.won,
+    won,
     record,
   };
 }

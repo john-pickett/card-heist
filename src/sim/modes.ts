@@ -17,7 +17,8 @@ import { useSettingsStore } from '../store/settingsStore';
 import { CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
 import { SimClock } from './clock';
-import { HeistResult, runHeist } from './heist';
+import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../utils/secondChance';
+import { HeistResult, ObolPolicy, runHeist } from './heist';
 import { SkillProfile } from './profiles';
 import { deriveSeed } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
@@ -51,7 +52,7 @@ const PREMIUM_TIERS = [
   { id: 'tier2', goldUnlock: PREMIUM_UNLOCK_TIER_2 },
 ];
 
-export function resetAccount(inventory: Record<string, number> = {}): void {
+export function resetAccount(inventory: Record<string, number> = {}, obols = 0): void {
   useInventoryStore.setState({
     items: Object.entries(inventory)
       .filter(([, q]) => q > 0)
@@ -60,6 +61,7 @@ export function resetAccount(inventory: Record<string, number> = {}): void {
   useHistoryStore.setState({ records: [], lifetimeGold: 0, spentGold: 0, unlockedPremiumTiers: [] });
   useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false });
   useObolStore.getState().resetObols();
+  if (obols > 0) useObolStore.getState().grantObols(obols, 'story');
   useCrewStore.setState({
     unlockedIds: [],
     consecutiveHeists: {},
@@ -79,6 +81,8 @@ export function resetAccount(inventory: Record<string, number> = {}): void {
 export interface Loadout {
   crew: CrewMemberId[];
   inventory: Record<string, number>;
+  obols?: number;
+  obolPolicy?: ObolPolicy;
 }
 
 export function runFresh(params: {
@@ -92,8 +96,10 @@ export function runFresh(params: {
   const { profile, runs, seed, clock, loadout = { crew: [], inventory: {} }, locationId } = params;
   const results: HeistResult[] = [];
   for (let i = 0; i < runs; i++) {
-    resetAccount(loadout.inventory);
-    results.push(runHeist({ profile, crew: loadout.crew, seed: deriveSeed(seed, i), clock, locationId }));
+    resetAccount(loadout.inventory, loadout.obols);
+    results.push(
+      runHeist({ profile, crew: loadout.crew, seed: deriveSeed(seed, i), clock, locationId, obolPolicy: loadout.obolPolicy }),
+    );
   }
   return results;
 }
@@ -102,7 +108,7 @@ export function runFresh(params: {
 
 export interface RoiEntry {
   id: string;
-  kind: 'item' | 'crew';
+  kind: 'item' | 'crew' | 'obol';
   cost: number;
   useRate: number;
   goldDeltaPerHeist: number;
@@ -171,6 +177,32 @@ export function runRoi(params: {
     });
   }
 
+  // Gold per Obol: each heist starts with just enough Obols for one use of the option
+  const obolOptions: { id: string; obols: number; policy: ObolPolicy }[] = [
+    { id: 'slip-the-cuffs', obols: RETRY_OBOL_COST, policy: { retry: true, buyoutMinScore: null } },
+    { id: 'pay-the-ferryman', obols: BUYOUT_OBOL_COST, policy: { retry: false, buyoutMinScore: 0 } },
+  ];
+  for (const option of obolOptions) {
+    const results = runFresh({
+      profile, runs, seed, clock, locationId,
+      loadout: { crew: [], inventory: {}, obols: option.obols, obolPolicy: option.policy },
+    });
+    const spent = results.reduce((sum, r) => sum + r.secondChance.obolsSpent, 0);
+    const delta = mean(results.map(r => r.payoutGold)) - basePayout;
+    const useRate = results.filter(r => r.secondChance.obolsSpent > 0).length / runs;
+    entries.push({
+      id: option.id,
+      kind: 'obol',
+      cost: option.obols,
+      useRate,
+      goldDeltaPerHeist: delta,
+      winRateDelta: rate(results.map(r => r.won)) - baseWin,
+      goldPerUse: useRate > 0 ? delta / useRate : null,
+      netPerUse: spent > 0 ? (delta * runs) / spent : null,
+      paybackHeists: null,
+    });
+  }
+
   return { skill: profile.level, runs, baselinePayout: basePayout, baselineWinRate: baseWin, entries };
 }
 
@@ -180,12 +212,17 @@ export interface ShopPolicy {
   consumableBudgetFraction: number;
   itemPriority: string[];
   crewPriority: CrewMemberId[];
+  obolPolicy: ObolPolicy;
 }
+
+// Retry whenever possible; save up for buyouts on big hauls
+export const DEFAULT_OBOL_POLICY: ObolPolicy = { retry: true, buyoutMinScore: 2_000 };
 
 export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   consumableBudgetFraction: 0.25,
   itemPriority: DEFAULT_ITEM_PRIORITY,
   crewPriority: DEFAULT_CREW_PRIORITY,
+  obolPolicy: DEFAULT_OBOL_POLICY,
 };
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'hideout' | 'firstCrew' | 'allCrew';
@@ -202,6 +239,7 @@ export interface CampaignResult {
   xp: number[];
   levels: number[];
   obolsEarned: number[];
+  secondChance: { losses: number; covered: number; retries: number; retryEscapes: number; buyouts: number; obolsSpent: number };
 }
 
 // Notoriety levels that unlock a location, e.g. { level: 4, label: 'L4 jewelry' }
@@ -311,11 +349,21 @@ export function runCampaign(params: {
     xp: [],
     levels: [],
     obolsEarned: [],
+    secondChance: { losses: 0, covered: 0, retries: 0, retryEscapes: 0, buyouts: 0, obolsSpent: 0 },
   };
 
   for (let h = 0; h < heists; h++) {
     shop(policy, campaign, h + 1);
-    const result = runHeist({ profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock, locationId });
+    const result = runHeist({
+      profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock, locationId, obolPolicy: policy.obolPolicy,
+    });
+    const sc = campaign.secondChance;
+    if (!result.act3.won) sc.losses++;
+    if (result.secondChance.retried) sc.retries++;
+    if (result.retryAct3?.won) sc.retryEscapes++;
+    if (result.secondChance.boughtOut) sc.buyouts++;
+    sc.obolsSpent += result.secondChance.obolsSpent;
+    if (result.secondChance.obolsSpent > 0) sc.covered++;
     useHistoryStore.getState().recordHeist(result.record);
     useCrewStore.getState().recordHeistEnd();
     const xpGain = computeHeistNotoriety(result.record).total;
@@ -339,6 +387,12 @@ export interface ProgressionSummary {
   payoutByPhase: { heists: string; payout: Dist; winRate: number }[];
   lifetimeGoldAt: Record<string, Dist>;
   xpPerHeist: Dist;
+  secondChance: {
+    lossesCovered: number;
+    retryEscapeRate: number;
+    buyoutsPer100: number;
+    obolsSpentPerCampaign: number;
+  };
   notorietyUnlocks: { label: string; reachedRate: number; heist: Dist | null }[];
   levelAt: Record<string, Dist>;
   obolsEarnedAt: Record<string, Dist>;
@@ -412,6 +466,18 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     payoutByPhase,
     lifetimeGoldAt,
     xpPerHeist: dist(campaigns.flatMap(c => c.xp)),
+    secondChance: (() => {
+      const sum = (f: (c: CampaignResult) => number) => campaigns.reduce((s, c) => s + f(c), 0);
+      const losses = sum(c => c.secondChance.losses);
+      const retries = sum(c => c.secondChance.retries);
+      const buyouts = sum(c => c.secondChance.buyouts);
+      return {
+        lossesCovered: losses > 0 ? sum(c => c.secondChance.covered) / losses : 0,
+        retryEscapeRate: retries > 0 ? sum(c => c.secondChance.retryEscapes) / retries : 0,
+        buyoutsPer100: (buyouts / (campaigns.length * heists)) * 100,
+        obolsSpentPerCampaign: sum(c => c.secondChance.obolsSpent) / campaigns.length,
+      };
+    })(),
     notorietyUnlocks,
     levelAt,
     obolsEarnedAt,

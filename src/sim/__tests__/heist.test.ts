@@ -6,6 +6,7 @@ import { SKILL_PROFILES } from '../profiles';
 import { mulberry32 } from '../rng';
 import { computeHeistPayout } from '../../utils/heistPayout';
 import { levelForXp, rewardsForLevels } from '../../utils/notoriety';
+import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../../utils/secondChance';
 import { useNotorietyStore } from '../../store/notorietyStore';
 import { useObolStore } from '../../store/obolStore';
 
@@ -70,6 +71,58 @@ describe('runHeist', () => {
     );
   });
 
+  test('without an Obol policy, Obols are never spent', () => {
+    resetAccount({}, 10);
+    const losses = runFresh({ profile: SKILL_PROFILES.novice, runs: 40, seed: 3, clock, loadout: { crew: [], inventory: {}, obols: 10 } })
+      .filter(r => !r.won);
+    expect(losses.length).toBeGreaterThan(0);
+    expect(losses.every(r => r.secondChance.obolsSpent === 0)).toBe(true);
+  });
+
+  test('retry policy spends the retry cost per capture and replays the escape', () => {
+    const results = runFresh({
+      profile: SKILL_PROFILES.novice, runs: 40, seed: 3, clock,
+      loadout: { crew: [], inventory: {}, obols: RETRY_OBOL_COST, obolPolicy: { retry: true, buyoutMinScore: null } },
+    });
+    const caught = results.filter(r => !r.act3.won);
+    expect(caught.length).toBeGreaterThan(0);
+    for (const r of caught) {
+      expect(r.secondChance).toEqual({ retried: true, boughtOut: false, obolsSpent: RETRY_OBOL_COST });
+      expect(r.retryAct3).not.toBeNull();
+      expect(r.won).toBe(r.retryAct3!.won);
+      expect(r.record.secondChance).toEqual(r.secondChance);
+    }
+    expect(results.filter(r => r.act3.won).every(r => r.retryAct3 === null && r.record.secondChance === undefined)).toBe(true);
+  });
+
+  test('buyout pays the full haul and counts as escaped', () => {
+    const results = runFresh({
+      profile: SKILL_PROFILES.novice, runs: 40, seed: 3, clock,
+      loadout: { crew: [], inventory: {}, obols: 5, obolPolicy: { retry: false, buyoutMinScore: 0 } },
+    });
+    const bought = results.filter(r => r.secondChance.boughtOut);
+    expect(bought.length).toBeGreaterThan(0);
+    for (const r of bought) {
+      expect(r.won).toBe(true);
+      expect(r.payoutGold).toBe(r.totalScore);
+      expect(r.record.won).toBe(true);
+      expect(r.record.act3?.won).toBe(false);
+    }
+  });
+
+  test('buyout respects the minimum haul', () => {
+    const results = runFresh({
+      profile: SKILL_PROFILES.novice, runs: 40, seed: 3, clock,
+      loadout: { crew: [], inventory: {}, obols: 5, obolPolicy: { retry: false, buyoutMinScore: 1_000_000 } },
+    });
+    expect(results.some(r => r.secondChance.boughtOut)).toBe(false);
+  });
+
+  test('records carry alert moves from the escape', () => {
+    const r = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock });
+    expect(typeof r.record.act3?.alertMoves).toBe('number');
+  });
+
   test('Act 2 perks are consumed by initGame, bonus cut only when it pays out', () => {
     resetAccount({ 'fuzzy-math': 1, 'bonus-cut': 1 });
     const r = runHeist({ profile: SKILL_PROFILES.expert, crew: [], seed: 3, clock });
@@ -121,6 +174,20 @@ describe('modes', () => {
     resetAccount();
     expect(useNotorietyStore.getState().xp).toBe(0);
     expect(useObolStore.getState().balance).toBe(0);
+  });
+
+  test('campaign Obol tracking stays consistent', () => {
+    const c = runCampaign({ profile: SKILL_PROFILES.novice, heists: 40, seed: 4, clock });
+    const sc = c.secondChance;
+    expect(sc.retries).toBeLessThanOrEqual(sc.losses);
+    expect(sc.covered).toBeLessThanOrEqual(sc.losses);
+    expect(sc.obolsSpent).toBe(RETRY_OBOL_COST * sc.retries + BUYOUT_OBOL_COST * sc.buyouts);
+    expect(useObolStore.getState().spentTotal).toBe(sc.obolsSpent);
+  });
+
+  test('roi includes both Obol options', () => {
+    const report = runRoi({ profile: SKILL_PROFILES.novice, runs: 10, seed: 1, clock });
+    expect(report.entries.filter(e => e.kind === 'obol').map(e => e.id)).toEqual(['slip-the-cuffs', 'pay-the-ferryman']);
   });
 
   test('roi lists every modeled item and crew member', () => {

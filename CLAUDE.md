@@ -101,6 +101,14 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Existing saves are backfilled once from history after the history, notoriety and Obol stores hydrate (App.tsx)
 - Obols are never bought with gold. Grant through `grantObols(amount, source)` and spend through `spendObols` (returns false if short)
 
+### Second Chance (Act 3)
+
+- When the escape is lost and the player can afford an option, App shows `SecondChanceScreen` (`act3-second-chance` flow) before Game Over
+- Slip the cuffs (2 Obols, once per heist) replays Act 3 from a fresh deal and keeps the Act 1 and 2 loot. Pay the ferryman (5 Obols) counts as escaped and pays 100%
+- Rules live in `src/utils/secondChance.ts`, shared by App and the sim. The heist's `won` = escaped or bought out; `act3.won` is the escape game itself
+- A bought escape earns full base Notoriety but never the clean-escape bonus
+- Players with too few Obols skip straight to Game Over until the Obol store exists
+
 ### Screens
 
 - `HomeScreen` — Start heist, access hideout
@@ -216,6 +224,7 @@ export default function MyScreen({ onComplete }: Props) {
 - Gold math is shared with the app via `src/utils/heistPayout.ts` — change payouts there, never inline in `App.tsx`
 - Each act is reseeded independently per heist so ROI comparisons stay paired
 - `--location <id>` runs heists at a location (default `bank`); unbuilt locations are refused
+- Obol spending follows an `ObolPolicy`: none in `fresh`, retry + buy out hauls of 2,000+ in `progression`; `roi` reports gold per Obol for each option
 - A new act variant needs a bot (`playActN(profile)` driving its store) wired into `src/sim/heist.ts`
 - Output JSON goes to `sim-results/` (gitignored)
 

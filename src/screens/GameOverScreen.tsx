@@ -8,6 +8,7 @@ import { CrewMemberId } from '../types/crew';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
+import { SecondChanceState } from '../types/secondChance';
 import theme from '../theme';
 
 type Act2VaultResult = {
@@ -31,6 +32,7 @@ interface Props {
   totalScore: number;
   totalGoldWon: number;
   won: boolean;
+  secondChance: SecondChanceState;
   jinxApplied?: boolean;
   act1Record: Act1Record | null;
   act1Gold: number;
@@ -79,6 +81,7 @@ export function GameOverScreen({
   totalScore,
   totalGoldWon,
   won,
+  secondChance,
   jinxApplied,
   act1Record,
   act1Gold,
@@ -127,12 +130,16 @@ export function GameOverScreen({
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={[styles.heading, won ? styles.headingGold : styles.headingRed]}>
-          {won ? 'ESCAPED! 🏁' : 'CAUGHT! 🚨'}
+          {secondChance.boughtOut ? 'PAID THE FERRYMAN' : won ? 'ESCAPED! 🏁' : 'CAUGHT! 🚨'}
         </Text>
         <Text style={styles.subheading}>
-          {won
-            ? 'You slipped past the police and kept the full haul.'
-            : 'The police got too close. You dropped bags to get away with part of the haul.'}
+          {secondChance.boughtOut
+            ? 'Five Obols and one phone call. The cuffs came off and the haul walked out with you.'
+            : won && secondChance.retried
+              ? 'You slipped the cuffs and made it out on the second run.'
+              : won
+                ? 'You slipped past the police and kept the full haul.'
+                : 'The police got too close. You dropped bags to get away with part of the haul.'}
         </Text>
 
         <View style={styles.payoutPanel}>
@@ -229,8 +236,16 @@ export function GameOverScreen({
           <Text style={styles.sectionTitle}>🏃 Act Three: Escape</Text>
           <View style={styles.statRow}>
             <Text style={styles.statLabel}>Escaped successfully</Text>
-            <Text style={styles.statValue}>{won ? '✅ Yes' : '❌ No'}</Text>
+            <Text style={styles.statValue}>{secondChance.boughtOut ? '🪙 Bought out' : won ? '✅ Yes' : '❌ No'}</Text>
           </View>
+          {secondChance.obolsSpent > 0 && (
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Obols spent</Text>
+              <Text style={styles.statValue}>
+                {secondChance.obolsSpent} ({[secondChance.retried && 'slipped the cuffs', secondChance.boughtOut && 'paid the ferryman'].filter(Boolean).join(', ')})
+              </Text>
+            </View>
+          )}
           {!won && jinxApplied && (
             <View style={styles.statRow}>
               <Text style={styles.statLabel}>Jinx</Text>

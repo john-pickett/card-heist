@@ -51,7 +51,8 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
   }
 
   let cleanEscape = 0;
-  if (heist.won && heist.act3) {
+  // A bought escape counts as a win but never as clean
+  if (heist.won && heist.act3?.won) {
     switch (heist.act3.variant) {
       case 'escape':
         if (heist.act3.alertMoves === 0) cleanEscape = CLEAN_ESCAPE_XP;

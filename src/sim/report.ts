@@ -86,9 +86,22 @@ export function formatRoi(report: RoiReport): string {
       e.paybackHeists === null ? 'never' : num(e.paybackHeists, 1),
       signed(e.winRateDelta * 100, 1) + 'pt',
     ]);
+  const obols = report.entries
+    .filter(e => e.kind === 'obol')
+    .map(e => [
+      e.id,
+      num(e.cost),
+      pct(e.useRate),
+      signed(e.goldDeltaPerHeist),
+      e.goldPerUse === null ? '—' : signed(e.goldPerUse),
+      e.netPerUse === null ? '—' : signed(e.netPerUse),
+      signed(e.winRateDelta * 100, 1) + 'pt',
+    ]);
   return [
     header,
     table(['item', 'cost', 'used', 'Δgold/heist', 'gold/use', 'net/use', 'Δwin'], items),
+    '',
+    table(['obol option', 'obols', 'used', 'Δgold/heist', 'gold/use', 'gold/obol', 'Δwin'], obols),
     '',
     table(['crew', 'cost', 'Δgold/heist', 'payback (heists)', 'Δwin'], crew),
   ].join('\n');
@@ -158,6 +171,19 @@ export function formatProgression(summaries: ProgressionSummary[]): string {
         c,
         ...summaries.map(s => `L${num(s.levelAt[c].p50)} · ${num(s.obolsEarnedAt[c].p50)}`),
       ]),
+    ),
+  );
+
+  out.push(
+    '\nSecond Chance (Obol policy: retry when possible, buy out hauls of 2,000+)',
+    table(
+      ['', ...summaries.map(s => s.skill)],
+      [
+        ['captures that used Obols', ...summaries.map(s => pct(s.secondChance.lossesCovered))],
+        ['retries that escaped', ...summaries.map(s => pct(s.secondChance.retryEscapeRate))],
+        ['buyouts per 100 heists', ...summaries.map(s => num(s.secondChance.buyoutsPer100, 1))],
+        ['Obols spent per campaign', ...summaries.map(s => num(s.secondChance.obolsSpentPerCampaign, 1))],
+      ],
     ),
   );
 

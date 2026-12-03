@@ -27,6 +27,7 @@ import { DevelopmentScreen } from './src/screens/DevelopmentScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SneakInScreen } from './src/screens/SneakInScreen';
 import { CallingCardScreen } from './src/screens/CallingCardScreen';
+import { SecondChanceScreen } from './src/screens/SecondChanceScreen';
 import { crewMembers } from './src/data/crew';
 import { BANK_RUN, buildRunConfig } from './src/data/locations';
 import { RunConfig } from './src/types/location';
@@ -63,12 +64,25 @@ import {
   computeAct2Payout,
   computeHeistPayout,
   getBaseAct1Bonus,
+  JINX_LOSS_PAYOUT_RATE,
+  LOSS_PAYOUT_RATE,
 } from './src/utils/heistPayout';
 import { computeHeistNotoriety, previewNotorietyGain } from './src/utils/notoriety';
+import {
+  applyBuyout,
+  applyRetry,
+  BUYOUT_OBOL_COST,
+  heistEscaped,
+  NO_SECOND_CHANCE,
+  RETRY_OBOL_COST,
+  secondChanceOptions,
+  shouldOfferSecondChance,
+} from './src/utils/secondChance';
+import { SecondChanceState } from './src/types/secondChance';
 import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
-type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-gameover';
+type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover';
 type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
 type UsedBuff = {
   itemId: string;
@@ -238,6 +252,7 @@ export default function App() {
   const [devLaunchAct, setDevLaunchAct] = useState<DevLaunchTarget>(null);
   const [devSummaryData, setDevSummaryData] = useState<DevSummaryData | null>(null);
   const [act3Won, setAct3Won] = useState<boolean | null>(null);
+  const [secondChance, setSecondChance] = useState<SecondChanceState>(NO_SECOND_CHANCE);
   const [act2VaultResults, setAct2VaultResults] = useState<Act2VaultResult[]>([]);
   const [heistStartInventory, setHeistStartInventory] = useState<Record<string, number> | null>(null);
   const [perkModalConfig, setPerkModalConfig] = useState<{
@@ -253,6 +268,7 @@ export default function App() {
   const hasEscapedBefore = useHistoryStore(s => s.records.some(r => r.won));
   const notorietyXp = useNotorietyStore(s => s.xp);
   const callingCardSeen = useNotorietyStore(s => s.callingCardSeen);
+  const obolBalance = useObolStore(s => s.balance);
   const claimCallingCard = useNotorietyStore(s => s.claimCallingCard);
   const [progressStoresHydrated, setProgressStoresHydrated] = useState(false);
 
@@ -636,6 +652,22 @@ export default function App() {
 
   const handleAct3GameOver = (won: boolean) => {
     setAct3Won(won);
+    const offer = !won && shouldOfferSecondChance(secondChance, useObolStore.getState().balance);
+    setGameFlow(offer ? 'act3-second-chance' : 'act3-gameover');
+  };
+
+  const handleSlipTheCuffs = () => {
+    if (!secondChanceOptions(secondChance, useObolStore.getState().balance).canRetry) return;
+    if (!useObolStore.getState().spendObols(RETRY_OBOL_COST)) return;
+    setSecondChance(applyRetry(secondChance));
+    setAct3Won(null);
+    startAct3();
+  };
+
+  const handlePayTheFerryman = () => {
+    if (!secondChanceOptions(secondChance, useObolStore.getState().balance).canBuyout) return;
+    if (!useObolStore.getState().spendObols(BUYOUT_OBOL_COST)) return;
+    setSecondChance(applyBuyout(secondChance));
     setGameFlow('act3-gameover');
   };
 
@@ -658,7 +690,8 @@ export default function App() {
 
   const recordCurrentHeist = () => {
     if (!campaignStartTime || !act1Record || !act2Record) return;
-    const won = useEscapeStore.getState().phase === 'won';
+    const escapeWon = useEscapeStore.getState().phase === 'won';
+    const won = heistEscaped(escapeWon, secondChance);
     const { payoutGold, jinxApplied } = computeHeistPayout({
       totalScore,
       won,
@@ -674,7 +707,8 @@ export default function App() {
       totalGold: payoutGold,
       act1: act1Record,
       act2: act2Record,
-      act3: buildAct3Record(won, jinxApplied),
+      act3: buildAct3Record(escapeWon, jinxApplied),
+      ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
       durationMs: Date.now() - campaignStartTime,
     };
     useHistoryStore.getState().recordHeist(record);
@@ -689,6 +723,7 @@ export default function App() {
     setAct1Record(null);
     setAct2Record(null);
     setAct3Won(null);
+    setSecondChance(NO_SECOND_CHANCE);
     setAct2VaultResults([]);
     setHeistStartInventory(null);
     setDevSummaryData(null);
@@ -779,14 +814,30 @@ export default function App() {
             onDismissTutorial={() => dismissTutorial('act3')}
           />
         );
+      case 'act3-second-chance': {
+        const jinxOnLoss = activeHeistCrew.includes('jinx');
+        return (
+          <SecondChanceScreen
+            totalScore={totalScore}
+            takeFallGold={computeHeistPayout({ totalScore, won: false, jinxActive: jinxOnLoss }).payoutGold}
+            takeFallRateLabel={`${Math.round((jinxOnLoss ? JINX_LOSS_PAYOUT_RATE : LOSS_PAYOUT_RATE) * 100)}% kept${jinxOnLoss ? ' with Jinx' : ''}`}
+            obolBalance={obolBalance}
+            options={secondChanceOptions(secondChance, obolBalance)}
+            onRetry={handleSlipTheCuffs}
+            onBuyout={handlePayTheFerryman}
+            onTakeFall={() => setGameFlow('act3-gameover')}
+          />
+        );
+      }
       case 'act3-gameover':
         const summaryCrewIds = devSummaryData?.crewIds ?? activeHeistCrew;
-        const jinxApplied = devSummaryData?.jinxApplied ?? (!(act3Won ?? false) && activeHeistCrew.includes('jinx'));
-        const totalGoldWon = computeHeistPayout({ totalScore, won: act3Won ?? false, jinxActive: jinxApplied }).payoutGold;
+        const heistWon = heistEscaped(!!act3Won, secondChance);
+        const jinxApplied = devSummaryData?.jinxApplied ?? (!heistWon && activeHeistCrew.includes('jinx'));
+        const totalGoldWon = computeHeistPayout({ totalScore, won: heistWon, jinxActive: jinxApplied }).payoutGold;
         const notorietyBreakdown = act1Record && act2Record
           ? computeHeistNotoriety({
             locationId: runConfigRef.current.locationId,
-            won: !!act3Won,
+            won: heistWon,
             act1: act1Record,
             act2: act2Record,
             act3: buildAct3Record(!!act3Won, jinxApplied),
@@ -795,7 +846,8 @@ export default function App() {
         return (
           <GameOverScreen
             totalScore={totalScore}
-            won={!!act3Won}
+            won={heistWon}
+            secondChance={secondChance}
             totalGoldWon={totalGoldWon}
             jinxApplied={jinxApplied}
             runNumber={currentRunNumber}

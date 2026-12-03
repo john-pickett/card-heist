@@ -1,4 +1,5 @@
 import { ActVariants, LocationId } from './location';
+import { SecondChanceState } from './secondChance';
 
 export interface SneakInRecord {
   variant: 'sneak-in';
@@ -63,5 +64,6 @@ export interface HeistRecord {
   act1: Act1Record;
   act2: Act2Record;
   act3: Act3Record | null; // null if lost before act 3
+  secondChance?: SecondChanceState; // absent when no Obols were spent
   durationMs: number;
 }

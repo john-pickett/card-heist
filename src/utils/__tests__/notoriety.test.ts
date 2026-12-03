@@ -94,6 +94,13 @@ describe('computeHeistNotoriety', () => {
     expect(computeHeistNotoriety({ ...clean, won: false }).cleanEscape).toBe(0);
   });
 
+  test('a bought escape gets the full base but no clean bonus', () => {
+    const bought = heist({ act3: { ...heist().act3!, won: false, alertMoves: 0 } });
+    const r = computeHeistNotoriety(bought);
+    expect(r.base).toBe(100);
+    expect(r.cleanEscape).toBe(0);
+  });
+
   test('legacy records without alertMoves never get the clean bonus', () => {
     const { alertMoves: _a, ...legacyAct3 } = heist().act3!;
     expect(computeHeistNotoriety(heist({ act3: legacyAct3 })).cleanEscape).toBe(0);
