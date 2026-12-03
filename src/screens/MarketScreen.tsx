@@ -14,10 +14,9 @@ import { useInventoryStore } from '../store/inventoryStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { getLocation } from '../data/locations';
-import { MarketItemDefinition } from '../types/market';
+import { MarketItemCard } from '../components/MarketItemCard';
 import {
   blackMarketOpen,
-  itemHomeLocation,
   itemInMarket,
   itemMatchesLocations,
   marketFilterLocations,
@@ -26,16 +25,6 @@ import {
 import { LocationId } from '../types/location';
 import { levelForXp, xpForLevel } from '../utils/notoriety';
 import theme from '../theme';
-
-function LocationTag({ item }: { item: MarketItemDefinition }) {
-  const home = itemHomeLocation(item);
-  if (!home) return null;
-  return (
-    <Text style={[styles.locationTag, { color: theme.locationAccents[home] }]}>
-      {getLocation(home).name.toUpperCase()}
-    </Text>
-  );
-}
 
 export function MarketScreen() {
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
@@ -183,49 +172,14 @@ export function MarketScreen() {
                   <Text style={styles.sectionTitle}>{section.act}</Text>
                   {section.items.map(item => {
                     const canAfford = item.cost !== null && availableGold >= item.cost;
-                    const disabled = item.cost === null || !canAfford;
-                    const owned = getOwnedQuantity(item.id);
                     return (
-                      <View key={item.id} style={styles.itemCard}>
-                        <View style={styles.itemHeader}>
-                          <View style={styles.itemHeaderLeft}>
-                            <Text style={styles.itemIcon}>{item.icon}</Text>
-                            <View style={styles.itemTitleWrap}>
-                              <Text style={styles.itemTitle}>{item.title}</Text>
-                              <LocationTag item={item} />
-                              <Text style={styles.itemCost}>
-                                {item.cost === null ? 'Cost: TBD' : `${item.cost} Gold`}
-                              </Text>
-                            </View>
-                          </View>
-                          <View style={styles.buyColumn}>
-                            <TouchableOpacity
-                              style={[styles.buyButton, disabled && styles.buyButtonDisabled]}
-                              onPress={() => item.cost !== null && handleBuy(item.id, item.cost)}
-                              disabled={disabled}
-                              activeOpacity={0.7}
-                            >
-                              <Text style={[styles.buyButtonText, disabled && styles.buyButtonTextDisabled]}>
-                                BUY
-                              </Text>
-                            </TouchableOpacity>
-                          </View>
-                        </View>
-                        <View style={styles.itemBody}>
-                          <View style={styles.itemTextWrap}>
-                            <Text style={styles.itemFlavor}>{item.flavor}</Text>
-                            <Text style={styles.itemEffect}>{item.effect}</Text>
-                          </View>
-                          <View style={styles.itemMeta}>
-                            <Text style={[styles.typeBadge, item.type === 'tool' ? styles.typeBadgeTool : styles.typeBadgePerk]}>
-                              {item.type === 'tool' ? 'TOOL' : 'PERK'}
-                            </Text>
-                            {owned > 0 && (
-                              <Text style={styles.ownedLabel}>Qty: {owned}</Text>
-                            )}
-                          </View>
-                        </View>
-                      </View>
+                      <MarketItemCard
+                        key={item.id}
+                        item={item}
+                        owned={getOwnedQuantity(item.id)}
+                        canBuy={canAfford}
+                        onBuy={() => item.cost !== null && handleBuy(item.id, item.cost)}
+                      />
                     );
                   })}
                 </View>
@@ -275,49 +229,14 @@ export function MarketScreen() {
                         <Text style={styles.actGroupTitle}>{act}</Text>
                         {items.map(item => {
                           const canAfford = tierUnlocked && item.cost !== null && availableGold >= item.cost;
-                          const disabled = !tierUnlocked || item.cost === null || !canAfford;
-                          const owned = getOwnedQuantity(item.id);
                           return (
-                            <View key={item.id} style={styles.itemCard}>
-                              <View style={styles.itemHeader}>
-                                <View style={styles.itemHeaderLeft}>
-                                  <Text style={styles.itemIcon}>{item.icon}</Text>
-                                  <View style={styles.itemTitleWrap}>
-                                    <Text style={styles.itemTitle}>{item.title}</Text>
-                                    <LocationTag item={item} />
-                                    <Text style={styles.itemCost}>
-                                      {item.cost === null ? 'Cost: TBD' : `${item.cost} Gold`}
-                                    </Text>
-                                  </View>
-                                </View>
-                                <View style={styles.buyColumn}>
-                                  <TouchableOpacity
-                                    style={[styles.buyButton, disabled && styles.buyButtonDisabled]}
-                                    onPress={() => item.cost !== null && handleBuy(item.id, item.cost)}
-                                    disabled={disabled}
-                                    activeOpacity={0.7}
-                                  >
-                                    <Text style={[styles.buyButtonText, disabled && styles.buyButtonTextDisabled]}>
-                                      BUY
-                                    </Text>
-                                  </TouchableOpacity>
-                                </View>
-                              </View>
-                              <View style={styles.itemBody}>
-                                <View style={styles.itemTextWrap}>
-                                  <Text style={styles.itemFlavor}>{item.flavor}</Text>
-                                  <Text style={styles.itemEffect}>{item.effect}</Text>
-                                </View>
-                                <View style={styles.itemMeta}>
-                                  <Text style={[styles.typeBadge, item.type === 'tool' ? styles.typeBadgeTool : styles.typeBadgePerk]}>
-                                    {item.type === 'tool' ? 'TOOL' : 'PERK'}
-                                  </Text>
-                                  {owned > 0 && (
-                                    <Text style={styles.ownedLabel}>Qty: {owned}</Text>
-                                  )}
-                                </View>
-                              </View>
-                            </View>
+                            <MarketItemCard
+                              key={item.id}
+                              item={item}
+                              owned={getOwnedQuantity(item.id)}
+                              canBuy={canAfford}
+                              onBuy={() => item.cost !== null && handleBuy(item.id, item.cost)}
+                            />
                           );
                         })}
                       </View>
@@ -334,11 +253,6 @@ export function MarketScreen() {
 }
 
 const styles = StyleSheet.create({
-  locationTag: {
-    fontSize: theme.fontSizes.xs,
-    fontWeight: theme.fontWeights.bold,
-    letterSpacing: 1,
-  },
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,
@@ -418,23 +332,6 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.base,
     fontWeight: theme.fontWeights.black,
     letterSpacing: 0.5,
-  },
-  typeBadge: {
-    fontSize: theme.fontSizes.s,
-    fontWeight: theme.fontWeights.black,
-    letterSpacing: 0.8,
-    paddingHorizontal: theme.spacing.xs,
-    paddingVertical: theme.spacing.two,
-    borderRadius: theme.radii.xs,
-    overflow: 'hidden',
-  },
-  typeBadgeTool: {
-    color: theme.colors.successTeal,
-    backgroundColor: 'rgba(26,188,156,0.12)',
-  },
-  typeBadgePerk: {
-    color: theme.colors.gold,
-    backgroundColor: 'rgba(244,208,63,0.12)',
   },
   tabRow: {
     flexDirection: 'row',
@@ -537,105 +434,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.fontWeights.black,
     textTransform: 'uppercase',
     letterSpacing: 1.2,
-  },
-  itemCard: {
-    width: '100%',
-    backgroundColor: theme.colors.bgOverlaySoft,
-    borderRadius: theme.radii.lg,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderSubtle,
-    paddingVertical: theme.spacing.lg,
-    paddingHorizontal: theme.spacing.lg,
-    gap: theme.spacing.sm,
-  },
-  itemHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  itemHeaderLeft: {
-    flex: 4,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
-  },
-  itemIcon: {
-    fontSize: theme.fontSizes.xxl2,
-  },
-  itemTitleWrap: {
-    flex: 1,
-    gap: theme.spacing.two,
-  },
-  itemTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSizes.basePlus,
-    fontWeight: theme.fontWeights.heavy,
-  },
-  itemCost: {
-    color: theme.colors.gold,
-    fontSize: theme.fontSizes.m,
-    fontWeight: theme.fontWeights.bold,
-    letterSpacing: 0.4,
-  },
-  itemFlavor: {
-    color: theme.colors.text75,
-    fontSize: theme.fontSizes.md,
-    fontStyle: 'italic',
-  },
-  itemEffect: {
-    color: theme.colors.text85,
-    fontSize: theme.fontSizes.m,
-    lineHeight: 19,
-  },
-  buyColumn: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  itemBody: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: theme.spacing.sm,
-  },
-  itemTextWrap: {
-    flex: 4,
-    gap: theme.spacing.xs,
-  },
-  itemMeta: {
-    flex: 1,
-    alignItems: 'center',
-    textAlign: 'center',
-    gap: theme.spacing.three,
-    paddingTop: theme.spacing.two,
-  },
-  ownedLabel: {
-    color: theme.colors.textSoft,
-    fontSize: theme.fontSizes.s,
-    fontWeight: theme.fontWeights.bold,
-    letterSpacing: 0.2,
-  },
-  buyButton: {
-    backgroundColor: theme.colors.gold,
-    borderRadius: theme.radii.md,
-    paddingVertical: theme.spacing.six,
-    paddingHorizontal: theme.spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minWidth: 52,
-  },
-  buyButtonDisabled: {
-    backgroundColor: theme.colors.bgOverlaySoft,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderSubtle,
-  },
-  buyButtonText: {
-    color: theme.colors.bgDeep,
-    fontSize: theme.fontSizes.sm,
-    fontWeight: theme.fontWeights.black,
-    letterSpacing: 1,
-    textAlign: 'center',
-  },
-  buyButtonTextDisabled: {
-    color: theme.colors.textDisabled,
   },
   // Premium explainer
   premiumExplainer: {

@@ -81,7 +81,7 @@ export const useMyStore = create<StoreState>()(
 Navigation lives in `App.tsx` as a state machine with a `screen` prop. No React Navigation library — just conditional rendering with `useState`. Game flow:
 
 ```
-home → [job-board] → [location-intro] → act1 → act1bridge → act2 → act2bridge → act3 → [second-chance] → gameover → home
+home → [job-board] → [location-intro] → [gear-up] → act1 → act1bridge → act2 → act2bridge → act3 → [second-chance] → gameover → home
                          ↗
              (hideout, market, settings tabs; history lives in the Hideout's Ledger)
 ```
@@ -142,6 +142,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `LedgerScreen` — Notoriety bar, lifetime stats, Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
 - `CrewIntroScreen` — A crew member's story, shown once per Hideout visit until seen
 - `MarketScreen` — Buy perks; premium tiers open by Notoriety level
+- `GearUpScreen` — Pre-heist shop after the location is picked: items on sale that work in this run's games (`heistShopItems` in `marketRules.ts`). Skipped when nothing qualifies (e.g. Black Market not open yet)
 - `HideoutCrewScreen` — Purchase/manage crew members
 - `HistoryScreen` — Past heist records and lifetime stats (opened from the Ledger)
 - `DevelopmentScreen` — Dev tools to launch individual acts, reset data

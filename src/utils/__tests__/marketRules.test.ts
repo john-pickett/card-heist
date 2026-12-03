@@ -1,6 +1,7 @@
 import { MARKET_ITEMS } from '../../data/marketItems';
 import {
   blackMarketOpen,
+  heistShopItems,
   itemForSale,
   itemHomeLocation,
   itemInMarket,
@@ -72,5 +73,44 @@ describe('marketRules', () => {
     expect(itemForSale(item('inside-tip'), 1)).toBe(true);
     expect(itemForSale(item('penlight'), 3)).toBe(false);
     expect(itemForSale(item('penlight'), 4)).toBe(true);
+  });
+
+  describe('heistShopItems', () => {
+    const bankRun = { act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' } as const;
+    const jewelryRun = { act1: 'showroom', act2: 'jewel-cases', act3: 'rooftop-run' } as const;
+    const ids = (items: { id: string }[]) => items.map(i => i.id);
+
+    test('nothing before the Black Market opens', () => {
+      expect(heistShopItems(MARKET_ITEMS, bankRun, 2)).toEqual([]);
+    });
+
+    test('a legacy entry opens it early', () => {
+      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 2, true))).toContain('inside-tip');
+    });
+
+    test('only items that work in one of the run\'s games', () => {
+      const bank = ids(heistShopItems(MARKET_ITEMS, bankRun, 10));
+      expect(bank).toEqual(expect.arrayContaining(['inside-tip', 'false-alarm', 'burn-evidence', 'false-trail']));
+      expect(bank).not.toContain('penlight');
+      expect(bank).not.toContain('loupe');
+
+      const jewelry = ids(heistShopItems(MARKET_ITEMS, jewelryRun, 10));
+      expect(jewelry).toEqual(expect.arrayContaining(['penlight', 'loupe', 'false-alarm', 'false-trail']));
+      expect(jewelry).not.toContain('inside-tip');
+      expect(jewelry).not.toContain('burn-evidence');
+    });
+
+    test('premium tiers stay hidden until their level', () => {
+      const atL3 = ids(heistShopItems(MARKET_ITEMS, bankRun, 3));
+      expect(atL3).toContain('time-freeze');
+      expect(atL3).not.toContain('offshore-account');
+      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 5))).toContain('offshore-account');
+      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 3, false, ['tier2']))).toContain('offshore-account');
+    });
+
+    test('items without a price are left out', () => {
+      const unpriced = { ...item('inside-tip'), id: 'unpriced', cost: null };
+      expect(heistShopItems([unpriced], bankRun, 10)).toEqual([]);
+    });
   });
 });

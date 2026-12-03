@@ -38,9 +38,10 @@ import { CallingCardScreen } from './src/screens/CallingCardScreen';
 import { SecondChanceScreen } from './src/screens/SecondChanceScreen';
 import { JobBoardScreen } from './src/screens/JobBoardScreen';
 import { LocationIntroScreen } from './src/screens/LocationIntroScreen';
+import { GearUpScreen } from './src/screens/GearUpScreen';
 import { crewMembers } from './src/data/crew';
 import { crewWorksAt } from './src/utils/crewRules';
-import { itemWorksIn } from './src/utils/marketRules';
+import { heistShopItems, itemWorksIn } from './src/utils/marketRules';
 import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from './src/data/locations';
 import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
@@ -98,7 +99,7 @@ import { recentPayouts, tipPayout } from './src/utils/tips';
 import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
-type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro' | 'practice-result';
+type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro' | 'gear-up' | 'practice-result';
 type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
 type UsedBuff = {
   itemId: string;
@@ -481,6 +482,24 @@ export default function App() {
       !!LOCATION_STORIES[locationId] && !useNotorietyStore.getState().locationIntrosSeen.includes(locationId);
     if (hasUnseenIntro) {
       setGameFlow('location-intro');
+    } else {
+      offerGearOrLaunch();
+    }
+  };
+
+  function gearForRun(): MarketItemDefinition[] {
+    return heistShopItems(
+      MARKET_ITEMS,
+      runConfigRef.current,
+      levelForXp(useNotorietyStore.getState().xp),
+      useSettingsStore.getState().blackMarketIntroSeen,
+      useHistoryStore.getState().unlockedPremiumTiers,
+    );
+  }
+
+  const offerGearOrLaunch = () => {
+    if (gearForRun().length > 0) {
+      setGameFlow('gear-up');
     } else {
       launchHeist();
     }
@@ -1076,11 +1095,19 @@ export default function App() {
             story={story}
             onContinue={() => {
               useNotorietyStore.getState().markLocationIntroSeen(location.id);
-              launchHeist();
+              offerGearOrLaunch();
             }}
           />
         );
       }
+      case 'gear-up':
+        return (
+          <GearUpScreen
+            location={getLocation(runConfigRef.current.locationId)}
+            items={gearForRun()}
+            onContinue={launchHeist}
+          />
+        );
       case 'act3-second-chance': {
         const jinxOnLoss = activeHeistCrew.includes('jinx');
         return (

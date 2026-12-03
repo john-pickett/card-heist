@@ -1,7 +1,7 @@
 import { getLocation, LOCATIONS, openLocations } from '../data/locations';
 import { BLACK_MARKET_LEVEL, MARKET_TIER_LEVELS } from '../data/marketItems';
 import { GameVariantId, MarketItemDefinition, MarketTierId } from '../types/market';
-import { LocationId } from '../types/location';
+import { ActVariants, LocationId } from '../types/location';
 
 export function playableVariants(notorietyLevel: number): Set<GameVariantId> {
   const out = new Set<GameVariantId>();
@@ -56,4 +56,21 @@ export function itemMatchesLocations(item: Pick<MarketItemDefinition, 'variants'
 export function itemHomeLocation(item: Pick<MarketItemDefinition, 'variants'>): LocationId | null {
   const homes = LOCATIONS.filter(l => l.id !== 'mint' && item.variants.some(v => poolOf(l.id).includes(v))).map(l => l.id);
   return homes.length === 1 ? homes[0] : null;
+}
+
+// Items on sale today that work in one of this run's games, for the pre-heist shop
+export function heistShopItems(
+  items: MarketItemDefinition[],
+  run: ActVariants,
+  notorietyLevel: number,
+  legacyEntryPaid = false,
+  legacyUnlockedTiers: string[] = [],
+): MarketItemDefinition[] {
+  if (!blackMarketOpen(notorietyLevel, legacyEntryPaid)) return [];
+  const runVariants: GameVariantId[] = [run.act1, run.act2, run.act3];
+  return items.filter(
+    item => item.cost !== null
+      && itemForSale(item, notorietyLevel, legacyUnlockedTiers)
+      && item.variants.some(v => runVariants.includes(v)),
+  );
 }
