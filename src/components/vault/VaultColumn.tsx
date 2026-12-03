@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Vault, VaultCard } from '../../types/vault';
 import theme from '../../theme';
+import { exactMultiplier, isInExactZone } from '../../utils/vaultRules';
 
 const SUIT_SYMBOL: Record<string, string> = {
   spades: '♠',
@@ -149,7 +150,8 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
     ref,
   ) => {
     const isTerminal = vault.isBusted || vault.isStood;
-    const isExact = !vault.isBusted && vault.sum === vault.target;
+    const isExact = !vault.isBusted
+      && isInExactZone(vault.sum, vault.target, { fuzzyMathActive: !!fuzzyMathActive, deadlockActive: !!deadlockActive });
     const isDeadlockCracked = !!deadlockActive && !vault.isBusted && vault.isStood
       && vault.sum >= vault.target - 3 && vault.sum <= vault.target;
 
@@ -197,7 +199,7 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
         {/* Sum badge */}
         <View style={styles.sumRow}>
           <Text style={[styles.sumText, { color: sumColor }]}>{vault.sum}</Text>
-          {isExact && <Text style={styles.exactBadge}>×2</Text>}
+          {isExact && <Text style={styles.exactBadge}>×{exactMultiplier(!!deadlockActive)}</Text>}
         </View>
 
         {/* Cards */}
@@ -299,8 +301,8 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
         )}
         {vault.isStood && !vault.isBusted && isExact && (
           <View style={[styles.overlay, styles.exactOverlay]}>
-            <Text style={styles.exactOverlayLabel}>EXACT ×2</Text>
-            <Text style={styles.exactOverlayScore}>{vault.sum * 2}</Text>
+            <Text style={styles.exactOverlayLabel}>EXACT ×{exactMultiplier(!!deadlockActive)}</Text>
+            <Text style={styles.exactOverlayScore}>{vault.sum * exactMultiplier(!!deadlockActive)}</Text>
           </View>
         )}
         {vault.isStood && !vault.isBusted && !isExact && (

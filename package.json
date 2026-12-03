@@ -12,6 +12,7 @@
     "web": "expo start --web",
     "test": "jest",
     "test:watch": "jest --watch",
+    "sim": "ts-node -P tsconfig.sim.json scripts/sim/run.ts",
     "build:ios": "npm run bump && eas build --platform ios --local",
     "build:android": "eas build --platform android --local",
     "build:ios:cloud": "npm run bump && eas build --platform ios",

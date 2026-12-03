@@ -25,6 +25,8 @@ import { useReckoningStore } from '../vaultStore';
 import { Vault } from '../../types/vault';
 import { Rank, Suit } from '../../types/card';
 
+import { isInExactZone as isExactZone } from '../../utils/vaultRules';
+
 function makeCard(rank: Rank, id: string, suit: Suit = 'spades') {
   return { rank, suit, id: `${rank}-${suit}-${id}` };
 }
@@ -57,10 +59,8 @@ function resetStore(overrides: Partial<ReturnType<typeof useReckoningStore.getSt
   });
 }
 
-// Mirrors the isInExactZone helper from vaultStore.ts.
-function isInExactZone(sum: number, target: number, deadlockActive: boolean): boolean {
-  const lower = deadlockActive ? target - 3 : target;
-  return sum >= lower && sum <= target;
+function isInExactZone(sum: number, target: number, deadlockActive: boolean, fuzzyMathActive = false): boolean {
+  return isExactZone(sum, target, { deadlockActive, fuzzyMathActive });
 }
 
 describe('Deadlock Danny crew bonus — isInExactZone logic', () => {
@@ -231,9 +231,9 @@ describe('Deadlock Danny crew bonus — store behavior', () => {
     expect(state.busts).toBe(1);
   });
 
-  test('finalScore uses ×2 for Danny-zone vault (sum in zone, deck empty triggers end)', () => {
+  test('finalScore uses ×3 for Danny-zone vault (sum in zone, deck empty triggers end)', () => {
     // Vault 0 target=21: cards [9,8] = 17, assign a 2 → sum=19 (in Danny zone [18,21])
-    // All other vaults stood, deck empty → checkGameEnd fires → finalScore = 19*20 = 380
+    // All other vaults stood, deck empty → checkGameEnd fires → finalScore = 19*30 = 570
     const vault0: Vault = {
       id: 0,
       target: 21,
@@ -258,35 +258,26 @@ describe('Deadlock Danny crew bonus — store behavior', () => {
     });
     useReckoningStore.getState().assignCard(0); // 17 + 2 = 19, in Danny zone → auto-stand + exact
     const state = useReckoningStore.getState();
-    // vault 0: sum=19 in [18,21] → exact → 19*20 = 380
+    // vault 0: sum=19 in [18,21] → exact, Deadlock pays ×3 → 19*30 = 570
     // vault 1: sum=0, stood → 0
     // vault 2: sum=0, stood → 0
-    expect(state.finalScore).toBe(380);
+    expect(state.finalScore).toBe(570);
   });
 
-  test('finalScore uses ×2 for Danny-zone vault when sum is below target', () => {
-    // Vault target=21, sum=19 (in Danny zone [18,21]): score = 19*20 = 380
-    const vault0: Vault = { id: 0, target: 21, cards: [], sum: 19, isStood: true, isBusted: false, targetRevealed: true };
+  test('finalScore uses ×3 for Danny-zone vault when sum is below target', () => {
+    // Vault target=21, sum=19 (in Danny zone [18,21]): score = 19*30 = 570
+    const vault0: Vault = { id: 0, target: 21, cards: [], sum: 19, isStood: false, isBusted: false, targetRevealed: true };
     const vault1: Vault = { id: 1, target: 18, cards: [], sum: 0, isStood: true, isBusted: false, targetRevealed: true };
     const vault2: Vault = { id: 2, target: 13, cards: [], sum: 0, isStood: true, isBusted: false, targetRevealed: true };
-    // Trigger game end: all vaults stood, empty deck
     resetStore({
       phase: 'dealing',
       deck: [],
       vaults: [vault0, vault1, vault2],
       deadlockActive: true,
     });
-    // Can't directly call checkGameEnd — trigger via flipCard (deck empty)
-    // Actually: deck is empty, so when flipCard is called, nothing happens.
-    // Use a different trigger: manually call assignCard with a bogus card that results in end state
-    // Cleanest: patch finalScore by testing through the store's internal checkGameEnd
-    // We can't directly call checkGameEnd, so test via initGame+assigned cards.
-    // Instead, verify through the standalonefunction by testing the score calc inline:
-    // Score: isInExactZone(19, 21, true) = true → 19 * 2 * 10 = 380
-    const isExact = isInExactZone(19, 21, true);
-    const score = isExact ? 19 * 2 * 10 : 19 * 10;
-    expect(isExact).toBe(true);
-    expect(score).toBe(380);
+    // Standing the last open vault ends the game and scores it.
+    useReckoningStore.getState().standVault(0);
+    expect(useReckoningStore.getState().finalScore).toBe(570);
   });
 
   test('finalScore uses ×1 for sum below Danny zone', () => {
@@ -315,13 +306,11 @@ describe('Deadlock Danny crew bonus — store behavior', () => {
     expect(useReckoningStore.getState().deadlockActive).toBe(false);
   });
 
-  test('Danny and fuzzy-math coexist: sum in (target, target+3] is not exact and not busted', () => {
-    // target=18, fuzzy: bust threshold = 21, Danny zone = [15, 18]
-    // sum=20: not busted (20 ≤ 21), not exact (20 > 18)
-    const isBustedWithFuzzy = 20 > 18 + 3; // false
-    const isExactWithDanny = isInExactZone(20, 18, true); // false: 20 > 18
-    expect(isBustedWithFuzzy).toBe(false);
-    expect(isExactWithDanny).toBe(false);
+  test('Danny and fuzzy-math coexist: exact zone spans target-3 to target+3', () => {
+    // target=18: Danny zone [15, 18] + Fuzzy overshoot [19, 21]
+    expect(isInExactZone(15, 18, true, true)).toBe(true);
+    expect(isInExactZone(20, 18, true, true)).toBe(true);
+    expect(isInExactZone(14, 18, true, true)).toBe(false);
   });
 
   test('Danny and fuzzy-math coexist: sum in Danny zone is exact', () => {

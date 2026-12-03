@@ -3,6 +3,7 @@ import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Rank } from '../types/card';
 import { useInventoryStore } from './inventoryStore';
 import { useCrewStore } from './crewStore';
+import { bustThreshold, isInExactZone, vaultGold } from '../utils/vaultRules';
 import {
   AceValue,
   PendingAce,
@@ -22,22 +23,6 @@ function cardValue(rank: Rank, aceValue?: AceValue): number {
 
 function computeSum(cards: VaultCard[]): number {
   return cards.reduce((total, vc) => total + cardValue(vc.card.rank, vc.aceValue), 0);
-}
-
-function effectiveTarget(target: number, fuzzyMathActive: boolean): number {
-  return target + (fuzzyMathActive ? 3 : 0);
-}
-
-function isInExactZone(sum: number, target: number, deadlockActive: boolean): boolean {
-  const lower = deadlockActive ? target - 3 : target;
-  return sum >= lower && sum <= target;
-}
-
-function vaultScore(vault: Vault, allInActive: boolean, deadlockActive: boolean): number {
-  if (vault.isBusted) return 0;
-  const multiplier = allInActive ? 2 : 1;
-  if (isInExactZone(vault.sum, vault.target, deadlockActive)) return vault.sum * 2 * 10 * multiplier;
-  return vault.sum * 10 * multiplier;
 }
 
 function isTerminal(vault: Vault): boolean {
@@ -206,9 +191,9 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
 
     const newCards = [...vault.cards, vaultCard];
     const newSum = computeSum(newCards);
-    const threshold = effectiveTarget(vault.target, fuzzyMathActive);
+    const threshold = bustThreshold(vault.target, fuzzyMathActive);
     const isBusted = newSum > threshold;
-    const isExactHit = !isBusted && isInExactZone(newSum, vault.target, deadlockActive);
+    const isExactHit = !isBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
 
     const updatedVault: Vault = {
       ...vault,
@@ -247,9 +232,9 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
 
     const newCards = [...vault.cards, vaultCard];
     const newSum = computeSum(newCards);
-    const threshold = effectiveTarget(vault.target, fuzzyMathActive);
+    const threshold = bustThreshold(vault.target, fuzzyMathActive);
     const isBusted = newSum > threshold;
-    const isExactHit = !isBusted && isInExactZone(newSum, vault.target, deadlockActive);
+    const isExactHit = !isBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
 
     const updatedVault: Vault = {
       ...vault,
@@ -315,15 +300,15 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
 
     const newFromCards = fromVault.cards.filter((vc) => vc.instanceId !== instanceId);
     const newFromSum = computeSum(newFromCards);
-    const fromThreshold = effectiveTarget(fromVault.target, fuzzyMathActive);
+    const fromThreshold = bustThreshold(fromVault.target, fuzzyMathActive);
     const newFromBusted = newFromSum > fromThreshold;
-    const newFromExactHit = !newFromBusted && isInExactZone(newFromSum, fromVault.target, deadlockActive);
+    const newFromExactHit = !newFromBusted && isInExactZone(newFromSum, fromVault.target, { fuzzyMathActive, deadlockActive });
 
     const newToCards = [...toVault.cards, movingCardEntry];
     const newToSum = computeSum(newToCards);
-    const toThreshold = effectiveTarget(toVault.target, fuzzyMathActive);
+    const toThreshold = bustThreshold(toVault.target, fuzzyMathActive);
     const toIsBusted = newToSum > toThreshold;
-    const toIsExactHit = !toIsBusted && isInExactZone(newToSum, toVault.target, deadlockActive);
+    const toIsExactHit = !toIsBusted && isInExactZone(newToSum, toVault.target, { fuzzyMathActive, deadlockActive });
 
     const updatedFromVault: Vault = {
       ...fromVault,
@@ -381,9 +366,9 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
 
     const newCards = vault.cards.filter((vc) => vc.instanceId !== instanceId);
     const newSum = computeSum(newCards);
-    const threshold = effectiveTarget(vault.target, fuzzyMathActive);
+    const threshold = bustThreshold(vault.target, fuzzyMathActive);
     const newBusted = newSum > threshold;
-    const newExactHit = !newBusted && isInExactZone(newSum, vault.target, deadlockActive);
+    const newExactHit = !newBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
 
     const updatedVault: Vault = {
       ...vault,
@@ -438,9 +423,9 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       i === cardIdx ? { ...c, aceValue: next } : c
     );
     const newSum = computeSum(newCards);
-    const threshold = effectiveTarget(vault.target, fuzzyMathActive);
+    const threshold = bustThreshold(vault.target, fuzzyMathActive);
     const isBusted = newSum > threshold;
-    const isStood = !isBusted && isInExactZone(newSum, vault.target, deadlockActive);
+    const isStood = !isBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
 
     const newVaults = vaults.map((v) =>
       v.id === vaultId ? { ...v, cards: newCards, sum: newSum, isBusted, isStood } : v
@@ -456,12 +441,12 @@ function checkGameEnd(
   set: (partial: Partial<ReckoningStore>) => void,
   vaults: Vault[]
 ) {
-  const { deck, allInActive, deadlockActive } = get();
+  const { deck, fuzzyMathActive, deadlockActive } = get();
   const allTerminal = vaults.every(isTerminal);
   const deckEmpty = deck.length === 0;
 
   if (allTerminal || deckEmpty) {
-    const finalScore = vaults.reduce((sum, v) => sum + vaultScore(v, allInActive, deadlockActive), 0);
+    const finalScore = vaults.reduce((sum, v) => sum + vaultGold(v, { fuzzyMathActive, deadlockActive }), 0);
     set({ phase: 'done', finalScore });
   }
 }

@@ -987,7 +987,7 @@ describe('vaultStore', () => {
 
     // ── assignCard with fuzzyMathActive ───────────────────────────────────
 
-    test('assignCard: sum at target+1 is not busted in grace zone', () => {
+    test('assignCard: sum at target+1 counts as exact and auto-stands', () => {
       // vault target=13, sum=9, assign 5 → sum=14 (target+1)
       const v0 = makeVault(0, 13);
       v0.cards = [{ card: makeCard('9', 'c9'), instanceId: 'iid-9' }];
@@ -1005,7 +1005,8 @@ describe('vaultStore', () => {
       const state = useReckoningStore.getState();
       expect(state.vaults[0].sum).toBe(14);
       expect(state.vaults[0].isBusted).toBe(false);
-      expect(state.vaults[0].isStood).toBe(false);
+      expect(state.vaults[0].isStood).toBe(true);
+      expect(state.exactHits).toBe(1);
     });
 
     test('assignCard: sum at target+3 is not busted (grace zone upper bound)', () => {
@@ -1233,13 +1234,12 @@ describe('vaultStore', () => {
 
     // ── checkGameEnd interaction ───────────────────────────────────────────
 
-    test('grace zone vault is not terminal — game does not end when other vaults are terminal', () => {
-      // v0 in grace zone (not terminal), v1 and v2 stood → not all terminal → game continues
+    test('standing the last open vault ends the game', () => {
       const v0 = makeVault(0, 13);
-      v0.sum = 14; // target+1, grace (not stood, not busted)
+      v0.sum = 11;
       v0.cards = [
         { card: makeCard('9', 'c9ge'), instanceId: 'iid-9ge' },
-        { card: makeCard('5', 'c5ge'), instanceId: 'iid-5ge' },
+        { card: makeCard('2', 'c2ge'), instanceId: 'iid-2ge' },
       ];
       const v1 = makeVault(1, 18);
       v1.isStood = true;
@@ -1254,15 +1254,13 @@ describe('vaultStore', () => {
         fuzzyMathActive: true,
       });
 
-      // Stand v0 from grace zone → now all terminal → game ends
       useReckoningStore.getState().standVault(0);
       const state = useReckoningStore.getState();
       expect(state.vaults[0].isStood).toBe(true);
       expect(state.phase).toBe('done');
     });
 
-    test('grace zone vault is not terminal before standing — game keeps going', () => {
-      // After assignCard lands in grace zone, phase returns to dealing (not done)
+    test('landing in the overshoot zone scores as exact', () => {
       const v0 = makeVault(0, 13);
       v0.cards = [{ card: makeCard('9', 'c9gr'), instanceId: 'iid-9gr' }];
       v0.sum = 9;
@@ -1281,13 +1279,13 @@ describe('vaultStore', () => {
         fuzzyMathActive: true,
       });
 
-      useReckoningStore.getState().assignCard(0); // v0 sum=14, grace, not terminal
+      useReckoningStore.getState().assignCard(0);
       const state = useReckoningStore.getState();
-      // deck empty but v0 not terminal → game still ends (deck-empty condition)
-      // Actually deck is empty after assign, so checkGameEnd fires → done
-      // Let me verify v0 is NOT busted though
       expect(state.vaults[0].sum).toBe(14);
-      expect(state.vaults[0].isBusted).toBe(false);
+      expect(state.vaults[0].isStood).toBe(true);
+      // v0 exact: 14*20=280, v1: 15*10=150, v2: 19*10=190
+      expect(state.phase).toBe('done');
+      expect(state.finalScore).toBe(620);
     });
 
     test('initGame with fuzzy-math in inventory but not selected → fuzzyMathActive false, item not consumed', () => {
@@ -1475,7 +1473,7 @@ describe('vaultStore', () => {
       expect(state.offshoreAccountActive).toBe(true);
     });
 
-    test('standVault with allInActive: non-exact finalScore doubles', () => {
+    test('standVault with allInActive: score is not multiplied (only targets double)', () => {
       const v0 = makeVault(0, 26);
       v0.sum = 20; v0.isStood = true;
       const v1 = makeVault(1, 36);
@@ -1492,11 +1490,11 @@ describe('vaultStore', () => {
       useReckoningStore.getState().standVault(2);
       const state = useReckoningStore.getState();
       expect(state.phase).toBe('done');
-      // non-exact: (20 + 30 + 25) * 10 * 2 = 75 * 20 = 1500
-      expect(state.finalScore).toBe(1500);
+      // non-exact: (20 + 30 + 25) * 10 = 750
+      expect(state.finalScore).toBe(750);
     });
 
-    test('assignCard with allInActive: exact-hit score is sum × 2 × 10 × 2', () => {
+    test('assignCard with allInActive: non-exact vaults score sum × 10', () => {
       const v0 = makeVault(0, 26);
       v0.cards = [{ card: makeCard('K', 'cK'), instanceId: 'iid-K' }];
       v0.sum = 10;
@@ -1517,11 +1515,11 @@ describe('vaultStore', () => {
       useReckoningStore.getState().assignCard(0);
       const state = useReckoningStore.getState();
       expect(state.phase).toBe('done');
-      // v0: 20*10*2=400, v1: 30*10*2=600, v2: 35*10*2=700 → 1700
-      expect(state.finalScore).toBe(1700);
+      // v0: 20*10=200, v1: 30*10=300, v2: 35*10=350 → 850
+      expect(state.finalScore).toBe(850);
     });
 
-    test('allInActive: exact hit vault scores sum × 2 × 10 × 2', () => {
+    test('allInActive: exact hit vault scores sum × 2 × 10', () => {
       const v0 = makeVault(0, 26);
       // [6, K] → computeSum = 16; assign K → 26 exact hit
       v0.cards = [
@@ -1547,8 +1545,8 @@ describe('vaultStore', () => {
       const state = useReckoningStore.getState();
       expect(state.vaults[0].sum).toBe(26);
       expect(state.vaults[0].isStood).toBe(true);
-      // v0 exact: 26*2*10*2=1040, v1: 30*10*2=600, v2: 35*10*2=700 → 2340
-      expect(state.finalScore).toBe(2340);
+      // v0 exact: 26*2*10=520, v1: 30*10=300, v2: 35*10=350 → 1170
+      expect(state.finalScore).toBe(1170);
     });
 
     test('allInActive: busted vault still scores 0', () => {
@@ -1569,8 +1567,8 @@ describe('vaultStore', () => {
       useReckoningStore.getState().standVault(2);
       const state = useReckoningStore.getState();
       expect(state.phase).toBe('done');
-      // v0 busted: 0, v1: 30*10*2=600, v2: 35*10*2=700 → 1300
-      expect(state.finalScore).toBe(1300);
+      // v0 busted: 0, v1: 30*10=300, v2: 35*10=350 → 650
+      expect(state.finalScore).toBe(650);
     });
 
     test('allInActive + fuzzyMathActive: bust threshold = doubled target + 3', () => {

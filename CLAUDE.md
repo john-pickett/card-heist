@@ -26,7 +26,8 @@ src/
 ├── screens/        # One file per screen
 ├── components/     # Reusable components, organized in subdirectories (vault/, etc.)
 ├── data/           # Static data: deck, crew, marketItems, balances
-├── utils/          # Pure utility functions (subsetSum, escapeSimulation)
+├── utils/          # Pure utility functions (subsetSum, escapeSimulation, heistPayout)
+├── sim/            # Playthrough bot: per-act bots, skill profiles, run modes (see Playthrough Bot)
 ├── hooks/          # Custom hooks (useCardSound)
 ├── constants/      # Game balance constants (escapeBalance, tutorials)
 └── theme.ts        # Design tokens (colors, spacing, font sizes, radii)
@@ -109,10 +110,12 @@ home → act1 → act1bridge → act2 → act2bridge → act3 → gameover → h
 - Deck flips one card at a time; player assigns to one of 4 vaults
 - Vaults bust if sum exceeds target; stand to lock a vault
 - Aces can be 1 or 11 (prompt appears in `ace` phase)
-- `fuzzy-math` perk: ±3 grace zone for "exact" scoring
+- `fuzzy-math` perk: bust line moves to target+3, and landing up to 3 over still counts as exact
 - `offshore-account` perk: adds 4th vault with target 42
-- `all-in` perk: doubles all vault targets and values
-- Score: sum of vault melds × 10, exact hits = 2×
+- `all-in` perk: doubles all vault targets (no extra score multiplier)
+- Score: vault sum × 10, exact hits = 2× (3× with Deadlock, whose exact zone also extends to target−3)
+- Bishop: the highest-paying exact vault pays 4×
+- Exact-zone and vault gold rules live in `src/utils/vaultRules.ts` — store, UI, payout and sim all use it
 
 ### Act 3 — Escape
 - Player and police start on a 7-step path; player at 6, police at 7, exit at 1
@@ -183,6 +186,17 @@ export default function MyScreen({ onComplete }: Props) {
 - Functions/variables: camelCase (`cardValue`, `computeSum`)
 - Constants: UPPER_SNAKE_CASE (`TOTAL_TIME_MS`, `ESCAPE_PATH_LENGTH`)
 - Files: camelCase for stores/utils, PascalCase for components/screens
+
+## Playthrough Bot
+
+`npm run sim -- --help`. A headless bot drives the real stores to measure difficulty and the gold economy (entry: `scripts/sim/run.ts`; engine: `src/sim/`).
+
+- Modes: `fresh` (no perks/crew), `roi` (paired same-seed runs per item/crew), `progression` (fresh account + shopping policy), `all`
+- Skill levels live in `src/sim/profiles.ts`; Act 1 timings are estimates — calibrate before trusting Act 1 gold
+- Gold math is shared with the app via `src/utils/heistPayout.ts` — change payouts there, never inline in `App.tsx`
+- Each act is reseeded independently per heist so ROI comparisons stay paired
+- A new act variant needs a bot (`playActN(profile)` driving its store) wired into `src/sim/heist.ts`
+- Output JSON goes to `sim-results/` (gitignored)
 
 ## Persistence
 

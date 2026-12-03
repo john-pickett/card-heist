@@ -1,0 +1,89 @@
+import { useInventoryStore } from '../../store/inventoryStore';
+import { installSimClock, SimClock } from '../clock';
+import { runHeist } from '../heist';
+import { resetAccount, runCampaign, runFresh, runRoi } from '../modes';
+import { SKILL_PROFILES } from '../profiles';
+import { mulberry32 } from '../rng';
+import { computeHeistPayout } from '../../utils/heistPayout';
+
+let clock: SimClock;
+
+beforeEach(() => {
+  clock = installSimClock();
+  resetAccount();
+});
+
+afterEach(() => {
+  clock.restore();
+});
+
+const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
+
+describe('rng', () => {
+  test('mulberry32 is deterministic per seed', () => {
+    const a = mulberry32(42);
+    const b = mulberry32(42);
+    expect([a(), a(), a()]).toEqual([b(), b(), b()]);
+  });
+});
+
+describe('runHeist', () => {
+  test('payout matches the shared payout util and the record', () => {
+    const r = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock });
+    expect(r.totalScore).toBe(r.act1.gold + r.act2.gold);
+    expect(r.payoutGold).toBe(computeHeistPayout({ totalScore: r.totalScore, won: r.won, jinxActive: false }).payoutGold);
+    expect(r.record.totalGold).toBe(r.payoutGold);
+  });
+
+  test('same seed gives the same heist', () => {
+    const a = runHeist({ profile: SKILL_PROFILES.novice, crew: [], seed: 99, clock });
+    resetAccount();
+    const b = runHeist({ profile: SKILL_PROFILES.novice, crew: [], seed: 99, clock });
+    expect(b.payoutGold).toBe(a.payoutGold);
+    expect(b.act2.vaults).toEqual(a.act2.vaults);
+    expect(b.act1.elapsedMs).toBe(a.act1.elapsedMs);
+  });
+
+  test('Act 2 perks are consumed by initGame, bonus cut only when it pays out', () => {
+    resetAccount({ 'fuzzy-math': 1, 'bonus-cut': 1 });
+    const r = runHeist({ profile: SKILL_PROFILES.expert, crew: [], seed: 3, clock });
+    const items = useInventoryStore.getState().items;
+    expect(items.find(i => i.itemId === 'fuzzy-math')).toBeUndefined();
+    expect(r.perksSelected).toEqual(['bonus-cut', 'fuzzy-math']);
+    expect(items.some(i => i.itemId === 'bonus-cut')).toBe(r.act1.gold === 0);
+  });
+});
+
+describe('skill ordering', () => {
+  test('expert out-earns average, which out-earns novice', () => {
+    const payout = (level: 'novice' | 'average' | 'expert') =>
+      mean(runFresh({ profile: SKILL_PROFILES[level], runs: 150, seed: 11, clock }).map(r => r.payoutGold));
+    const novice = payout('novice');
+    const average = payout('average');
+    const expert = payout('expert');
+    expect(average).toBeGreaterThan(novice);
+    expect(expert).toBeGreaterThan(average);
+  });
+
+  test('expert always finishes Act 1 in time', () => {
+    const results = runFresh({ profile: SKILL_PROFILES.expert, runs: 100, seed: 2, clock });
+    expect(results.every(r => r.act1.completed)).toBe(true);
+  });
+});
+
+describe('modes', () => {
+  test('campaign respects the market heist gate and never overspends', () => {
+    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 20, seed: 1, clock });
+    expect(c.milestones.marketEntry).not.toBeNull();
+    expect(c.milestones.marketEntry!).toBeGreaterThan(5);
+    expect(c.bankedGold.every(g => g >= 0)).toBe(true);
+    expect(c.lifetimeGold[19]).toBe(c.payouts.reduce((s, v) => s + v, 0));
+  });
+
+  test('roi lists every modeled item and crew member', () => {
+    const report = runRoi({ profile: SKILL_PROFILES.average, runs: 5, seed: 1, clock });
+    expect(report.entries.some(e => e.id === 'all-in')).toBe(true);
+    expect(report.entries.some(e => e.id === 'inside-switch')).toBe(false);
+    expect(report.entries.filter(e => e.kind === 'crew')).toHaveLength(6);
+  });
+});

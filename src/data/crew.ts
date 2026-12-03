@@ -27,10 +27,10 @@ export const crewMembers: CrewMember[] = [
         id: 'bishop',
         fullName: 'The Bishop',
         nickname: 'Bishop',
-        flavorText: 'Every move counts. Make the first one matter.',
+        flavorText: 'Every move counts. Make the big one matter.',
         bio: 'Rumored to be a disgraced chess grandmaster turned safecracker, The Bishop never wastes a move. His real name appears in no database, but three unsolved jobs across Vienna all share one signature: a single bishop chess piece left on the empty vault floor.',
-        effect: 'If the first break goes his way, Bishop turns momentum into profit.',
-        summary: 'First perfect vault crack hits 4x',
+        effect: 'When the biggest vault cracks clean, Bishop turns it into a fortune.',
+        summary: 'Biggest perfect vault crack hits 4x',
         cost: __DEV__ ? 1 : 7500, // 7500
         imageSource: require('../../assets/images/crew/bishop.png')
     },
@@ -41,7 +41,7 @@ export const crewMembers: CrewMember[] = [
         flavorText: 'He doesn\'t beat the lock. He convinces it.',
         bio: 'Danny failed out of an engineering PhD after his thesis — a theoretical exploit for commercial vault mechanisms — went missing under mysterious circumstances. The patent that appeared six months later belonged to someone else. Danny found a more direct way to put his research to use.',
         effect: 'Locks tend to give him more room for error than they should.',
-        summary: 'Increased perfect crack margin',
+        summary: 'Wider perfect crack margin; perfect cracks pay 3x',
         cost: __DEV__ ? 1 : 7500, // 7500
         imageSource: require('../../assets/images/crew/danny.png')
     },

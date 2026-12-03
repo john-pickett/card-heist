@@ -1,12 +1,10 @@
 /**
- * Tests for the Bishop crew bonus logic from handleCrackTheVaultsEnd (App.tsx).
+ * Tests for the Bishop crew bonus (computeAct2Payout in utils/heistPayout).
  *
- * The Bishop is a passive crew member. When active on a heist, the first vault
- * that cracks perfectly (sum === target) pays out 4× its normal gold. If no
- * vault hits exactly, Bishop has no effect. Does not consume any inventory item.
- *
- * firstExactVaultId is tracked in vaultStore and identifies which vault gets
- * the multiplier. allIn doubles the score bonus just like it does base scores.
+ * The Bishop is a passive crew member. When active on a heist, the
+ * highest-paying vault that cracks perfectly pays out 4× its normal gold.
+ * If no vault hits exactly, Bishop has no effect. Does not consume any
+ * inventory item.
  */
 
 jest.mock('@react-native-async-storage/async-storage', () => ({
@@ -22,6 +20,7 @@ import { useCrewStore } from '../crewStore';
 import { useInventoryStore } from '../inventoryStore';
 import { useReckoningStore } from '../vaultStore';
 import { Vault } from '../../types/vault';
+import { computeAct2Payout } from '../../utils/heistPayout';
 import { Rank, Suit } from '../../types/card';
 
 function makeCard(rank: Rank, id: string, suit: Suit = 'spades') {
@@ -63,22 +62,10 @@ function resetStore(overrides: Partial<ReturnType<typeof useReckoningStore.getSt
   });
 }
 
-// Mirrors the bishop block inside handleCrackTheVaultsEnd in App.tsx.
-// Returns { gold, bishopBonus } for the first exact vault found.
-function applyBishopBonus(
-  baseExactGold: number,
-  allInActive: boolean,
-  firstExactVaultId: number | null
-): { gold: number; totalScoreBonus: number } {
+function bishopPayout(vaults: Vault[]) {
   const bishopActive = useCrewStore.getState().activeHeistCrew.includes('bishop');
-  if (!bishopActive || firstExactVaultId === null) {
-    return { gold: baseExactGold, totalScoreBonus: 0 };
-  }
-  const allInMult = allInActive ? 2 : 1;
-  return {
-    gold: baseExactGold * 4,
-    totalScoreBonus: baseExactGold * allInMult * 3,
-  };
+  const finalScore = vaults.reduce((sum, v) => sum + (v.isStood && v.sum === v.target ? v.sum * 20 : v.sum * 10), 0);
+  return computeAct2Payout({ vaults, finalScore, fuzzyMathActive: false, deadlockActive: false, bishopActive });
 }
 
 describe('Bishop crew bonus', () => {
@@ -88,65 +75,59 @@ describe('Bishop crew bonus', () => {
     resetStore();
   });
 
-  test('multiplies first exact vault gold by 4 when Bishop is in activeHeistCrew', () => {
+  test('multiplies the exact vault gold by 4 when Bishop is in activeHeistCrew', () => {
     useCrewStore.setState({ activeHeistCrew: ['bishop'] });
-    resetStore({ firstExactVaultId: 0 });
-    const { gold } = applyBishopBonus(420, false, 0);
-    expect(gold).toBe(1680); // 420 * 4
+    const payout = bishopPayout([makeVault(0, 21, 21, true), makeVault(1, 18, 10), makeVault(2, 13, 5)]);
+    expect(payout.vaultResults[0].gold).toBe(1680); // 420 * 4
+    expect(payout.score).toBe(420 + 100 + 50 + 420 * 3);
+  });
+
+  test('picks the highest-paying exact vault, not the first one cracked', () => {
+    useCrewStore.setState({ activeHeistCrew: ['bishop'] });
+    const payout = bishopPayout([makeVault(0, 13, 13, true), makeVault(1, 18, 18, true), makeVault(2, 21, 21, true)]);
+    expect(payout.vaultResults.map(v => v.bishopApplied)).toEqual([false, false, true]);
+    expect(payout.vaultResults[2].gold).toBe(420 * 4);
   });
 
   test('does not apply when Bishop is not in activeHeistCrew', () => {
-    useCrewStore.setState({ activeHeistCrew: [] });
-    resetStore({ firstExactVaultId: 0 });
-    const { gold, totalScoreBonus } = applyBishopBonus(420, false, 0);
-    expect(gold).toBe(420);
-    expect(totalScoreBonus).toBe(0);
+    const payout = bishopPayout([makeVault(0, 21, 21, true)]);
+    expect(payout.bishopApplied).toBe(false);
+    expect(payout.vaultResults[0].gold).toBe(420);
+    expect(payout.score).toBe(420);
   });
 
   test('does not apply when activeHeistCrew has others but not Bishop', () => {
     useCrewStore.setState({ activeHeistCrew: ['knuckles', 'tico'] });
-    resetStore({ firstExactVaultId: 1 });
-    const { gold, totalScoreBonus } = applyBishopBonus(360, false, 1);
-    expect(gold).toBe(360);
-    expect(totalScoreBonus).toBe(0);
+    const payout = bishopPayout([makeVault(0, 18, 18, true)]);
+    expect(payout.bishopApplied).toBe(false);
+    expect(payout.score).toBe(360);
   });
 
-  test('does not apply when firstExactVaultId is null (no perfect crack)', () => {
+  test('does not apply when no vault cracks perfectly', () => {
     useCrewStore.setState({ activeHeistCrew: ['bishop'] });
-    resetStore({ firstExactVaultId: null });
-    const { gold, totalScoreBonus } = applyBishopBonus(200, false, null);
-    expect(gold).toBe(200);
-    expect(totalScoreBonus).toBe(0);
+    const payout = bishopPayout([makeVault(0, 13, 10), makeVault(1, 18, 15)]);
+    expect(payout.bishopApplied).toBe(false);
+    expect(payout.score).toBe(250);
   });
 
-  test('totalScoreBonus accounts for allIn multiplier', () => {
+  test('All In does not multiply the Bishop bonus', () => {
     useCrewStore.setState({ activeHeistCrew: ['bishop'] });
-    resetStore({ firstExactVaultId: 2, allInActive: true });
-    const { gold, totalScoreBonus } = applyBishopBonus(420, true, 2);
-    expect(gold).toBe(1680);          // display gold doesn't double for allIn (matches existing behavior)
-    expect(totalScoreBonus).toBe(2520); // 420 * 2 (allIn) * 3 (extra multiplier)
-  });
-
-  test('totalScoreBonus without allIn is baseGold * 3', () => {
-    useCrewStore.setState({ activeHeistCrew: ['bishop'] });
-    resetStore({ firstExactVaultId: 1 });
-    const { totalScoreBonus } = applyBishopBonus(360, false, 1);
-    expect(totalScoreBonus).toBe(1080); // 360 * 3
+    resetStore({ allInActive: true });
+    const payout = bishopPayout([makeVault(0, 42, 42, true)]);
+    expect(payout.score).toBe(840 * 4);
   });
 
   test('does not consume any inventory items when Bishop applies', () => {
     useCrewStore.setState({ activeHeistCrew: ['bishop'] });
     useInventoryStore.setState({ items: [{ itemId: 'inside-switch', quantity: 1 }] });
-    resetStore({ firstExactVaultId: 0 });
-    applyBishopBonus(420, false, 0);
+    bishopPayout([makeVault(0, 21, 21, true)]);
     expect(useInventoryStore.getState().items).toEqual([{ itemId: 'inside-switch', quantity: 1 }]);
   });
 
   test('applies when Bishop is active alongside other crew members', () => {
     useCrewStore.setState({ activeHeistCrew: ['knuckles', 'bishop', 'tico'] });
-    resetStore({ firstExactVaultId: 0 });
-    const { gold } = applyBishopBonus(260, false, 0);
-    expect(gold).toBe(1040); // 260 * 4
+    const payout = bishopPayout([makeVault(0, 13, 13, true)]);
+    expect(payout.vaultResults[0].gold).toBe(1040); // 260 * 4
   });
 
   test('vaultStore tracks firstExactVaultId — set on first exact hit via assignCard', () => {

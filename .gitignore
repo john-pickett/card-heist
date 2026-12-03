@@ -54,3 +54,6 @@ credentials.json
 
 # screenshots
 screenshots/
+
+# Playthrough bot output
+sim-results/

@@ -1,0 +1,370 @@
+import { crewMembers } from '../data/crew';
+import {
+  BLACK_MARKET_ENTRY_FEE,
+  HIDEOUT_PRICE,
+  MARKET_ITEMS,
+  MARKET_UNLOCK_HEISTS,
+  PREMIUM_UNLOCK_TIER_1,
+  PREMIUM_UNLOCK_TIER_2,
+} from '../data/marketItems';
+import { isCrewAvailable, useCrewStore } from '../store/crewStore';
+import { useHistoryStore } from '../store/historyStore';
+import { useInventoryStore } from '../store/inventoryStore';
+import { useSettingsStore } from '../store/settingsStore';
+import { CrewMemberId } from '../types/crew';
+import { SimClock } from './clock';
+import { HeistResult, runHeist } from './heist';
+import { SkillProfile } from './profiles';
+import { deriveSeed } from './rng';
+import { dist, Dist, rate } from './stats';
+
+// The Act 2 bots never use Inside Switch, so the shopper never buys it.
+export const UNMODELED_ITEMS = ['inside-switch'];
+
+export const DEFAULT_ITEM_PRIORITY = [
+  'bonus-cut',
+  'all-in',
+  'offshore-account',
+  'fuzzy-math',
+  'smoke-bomb',
+  'false-trail',
+  'ex-machina',
+  'burn-evidence',
+  'double-agent',
+  'false-alarm',
+  'time-freeze',
+  'peek-blueprint',
+  'inside-tip',
+  'quick-fingers',
+];
+
+export const DEFAULT_CREW_PRIORITY: CrewMemberId[] = ['bishop', 'tico', 'fingers', 'deadlock', 'jinx', 'knuckles'];
+
+const MAX_CREW = 2;
+const PREMIUM_TIERS = [
+  { id: 'tier1', goldUnlock: PREMIUM_UNLOCK_TIER_1 },
+  { id: 'tier2', goldUnlock: PREMIUM_UNLOCK_TIER_2 },
+];
+
+export function resetAccount(inventory: Record<string, number> = {}): void {
+  useInventoryStore.setState({
+    items: Object.entries(inventory)
+      .filter(([, q]) => q > 0)
+      .map(([itemId, quantity]) => ({ itemId, quantity })),
+  });
+  useHistoryStore.setState({ records: [], lifetimeGold: 0, spentGold: 0, unlockedPremiumTiers: [] });
+  useCrewStore.setState({
+    unlockedIds: [],
+    consecutiveHeists: {},
+    restHeistsRemaining: {},
+    lastHeistCrew: [],
+    activeHeistCrew: [],
+  });
+  useSettingsStore.setState({
+    blackMarketIntroSeen: false,
+    blackMarketUnlockedStorySeen: false,
+    hideoutPurchased: false,
+  });
+}
+
+// ─── Fresh mode ──────────────────────────────────────────────────────────────
+
+export interface Loadout {
+  crew: CrewMemberId[];
+  inventory: Record<string, number>;
+}
+
+export function runFresh(params: {
+  profile: SkillProfile;
+  runs: number;
+  seed: number;
+  clock: SimClock;
+  loadout?: Loadout;
+}): HeistResult[] {
+  const { profile, runs, seed, clock, loadout = { crew: [], inventory: {} } } = params;
+  const results: HeistResult[] = [];
+  for (let i = 0; i < runs; i++) {
+    resetAccount(loadout.inventory);
+    results.push(runHeist({ profile, crew: loadout.crew, seed: deriveSeed(seed, i), clock }));
+  }
+  return results;
+}
+
+// ─── ROI mode ────────────────────────────────────────────────────────────────
+
+export interface RoiEntry {
+  id: string;
+  kind: 'item' | 'crew';
+  cost: number;
+  useRate: number;
+  goldDeltaPerHeist: number;
+  winRateDelta: number;
+  goldPerUse: number | null;
+  netPerUse: number | null;
+  paybackHeists: number | null;
+}
+
+export interface RoiReport {
+  skill: string;
+  runs: number;
+  baselinePayout: number;
+  baselineWinRate: number;
+  entries: RoiEntry[];
+}
+
+const mean = (xs: number[]) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : 0);
+
+export function runRoi(params: { profile: SkillProfile; runs: number; seed: number; clock: SimClock }): RoiReport {
+  const { profile, runs, seed, clock } = params;
+  const baseline = runFresh({ profile, runs, seed, clock });
+  const basePayout = mean(baseline.map(r => r.payoutGold));
+  const baseWin = rate(baseline.map(r => r.won));
+  const entries: RoiEntry[] = [];
+
+  for (const item of MARKET_ITEMS) {
+    if (UNMODELED_ITEMS.includes(item.id) || item.cost === null) continue;
+    const results = runFresh({ profile, runs, seed, clock, loadout: { crew: [], inventory: { [item.id]: 1 } } });
+    const used = results.filter(r => r.toolsUsed.includes(item.id) || r.perksSelected.includes(item.id));
+    const useRate = used.length / runs;
+    const delta = mean(results.map(r => r.payoutGold)) - basePayout;
+    const goldPerUse = useRate > 0 ? delta / useRate : null;
+    entries.push({
+      id: item.id,
+      kind: 'item',
+      cost: item.cost,
+      useRate,
+      goldDeltaPerHeist: delta,
+      winRateDelta: rate(results.map(r => r.won)) - baseWin,
+      goldPerUse,
+      netPerUse: goldPerUse === null ? null : goldPerUse - item.cost,
+      paybackHeists: null,
+    });
+  }
+
+  for (const member of crewMembers) {
+    const results = runFresh({ profile, runs, seed, clock, loadout: { crew: [member.id], inventory: {} } });
+    const delta = mean(results.map(r => r.payoutGold)) - basePayout;
+    entries.push({
+      id: member.id,
+      kind: 'crew',
+      cost: member.cost,
+      useRate: 1,
+      goldDeltaPerHeist: delta,
+      winRateDelta: rate(results.map(r => r.won)) - baseWin,
+      goldPerUse: delta,
+      netPerUse: null,
+      paybackHeists: delta > 0 ? member.cost / delta : null,
+    });
+  }
+
+  return { skill: profile.level, runs, baselinePayout: basePayout, baselineWinRate: baseWin, entries };
+}
+
+// ─── Progression mode ────────────────────────────────────────────────────────
+
+export interface ShopPolicy {
+  consumableBudgetFraction: number;
+  itemPriority: string[];
+  crewPriority: CrewMemberId[];
+}
+
+export const DEFAULT_SHOP_POLICY: ShopPolicy = {
+  consumableBudgetFraction: 0.25,
+  itemPriority: DEFAULT_ITEM_PRIORITY,
+  crewPriority: DEFAULT_CREW_PRIORITY,
+};
+
+export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'hideout' | 'firstCrew' | 'allCrew';
+export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'hideout', 'firstCrew', 'allCrew'];
+
+export interface CampaignResult {
+  payouts: number[];
+  wins: boolean[];
+  lifetimeGold: number[];
+  bankedGold: number[];
+  milestones: Record<Milestone, number | null>;
+  spend: { fees: number; consumables: number; crew: number; hideout: number };
+  itemsBought: Record<string, number>;
+}
+
+const availableGold = () => {
+  const h = useHistoryStore.getState();
+  return h.lifetimeGold - h.spentGold;
+};
+
+function spend(amount: number): void {
+  useHistoryStore.getState().spendGold(amount);
+}
+
+function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number): void {
+  const hit = (m: Milestone) => {
+    if (campaign.milestones[m] === null) campaign.milestones[m] = heistIndex;
+  };
+  const settings = useSettingsStore.getState();
+  const history = useHistoryStore.getState();
+  const heistCount = history.records.length;
+
+  if (!settings.blackMarketIntroSeen && heistCount >= MARKET_UNLOCK_HEISTS && availableGold() >= BLACK_MARKET_ENTRY_FEE) {
+    spend(BLACK_MARKET_ENTRY_FEE);
+    campaign.spend.fees += BLACK_MARKET_ENTRY_FEE;
+    settings.setBlackMarketIntroSeen(true);
+    hit('marketEntry');
+  }
+  const marketOpen = useSettingsStore.getState().blackMarketIntroSeen;
+
+  if (marketOpen) {
+    for (const tier of PREMIUM_TIERS) {
+      if (useHistoryStore.getState().spentGold >= tier.goldUnlock) {
+        useHistoryStore.getState().unlockPremiumTier(tier.id);
+        hit(tier.id as Milestone);
+      }
+    }
+  }
+
+  if (!useSettingsStore.getState().hideoutPurchased) {
+    if (availableGold() >= HIDEOUT_PRICE) {
+      spend(HIDEOUT_PRICE);
+      campaign.spend.hideout += HIDEOUT_PRICE;
+      useSettingsStore.getState().setHideoutPurchased(true);
+      hit('hideout');
+    }
+  }
+  if (useSettingsStore.getState().hideoutPurchased) {
+    for (const id of policy.crewPriority) {
+      const crew = useCrewStore.getState();
+      if (crew.unlockedIds.includes(id)) continue;
+      const cost = crewMembers.find(m => m.id === id)!.cost;
+      if (availableGold() < cost) break;
+      spend(cost);
+      campaign.spend.crew += cost;
+      crew.purchaseCrew(id);
+      hit('firstCrew');
+      if (useCrewStore.getState().unlockedIds.length === crewMembers.length) hit('allCrew');
+    }
+  }
+
+  if (!marketOpen) return;
+  let budget = Math.floor(availableGold() * policy.consumableBudgetFraction);
+  const unlockedTiers = useHistoryStore.getState().unlockedPremiumTiers;
+  for (const id of policy.itemPriority) {
+    const item = MARKET_ITEMS.find(i => i.id === id);
+    if (!item || item.cost === null) continue;
+    if (item.premiumTierId && !unlockedTiers.includes(item.premiumTierId)) continue;
+    const owned = useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
+    if (owned || item.cost > budget) continue;
+    spend(item.cost);
+    budget -= item.cost;
+    campaign.spend.consumables += item.cost;
+    campaign.itemsBought[id] = (campaign.itemsBought[id] ?? 0) + 1;
+    useInventoryStore.getState().addItem(id);
+  }
+}
+
+function pickCrew(policy: ShopPolicy): CrewMemberId[] {
+  const { unlockedIds, consecutiveHeists } = useCrewStore.getState();
+  return policy.crewPriority
+    .filter(id => isCrewAvailable(id, unlockedIds, consecutiveHeists))
+    .slice(0, MAX_CREW);
+}
+
+export function runCampaign(params: {
+  profile: SkillProfile;
+  heists: number;
+  seed: number;
+  clock: SimClock;
+  policy?: ShopPolicy;
+}): CampaignResult {
+  const { profile, heists, seed, clock, policy = DEFAULT_SHOP_POLICY } = params;
+  resetAccount();
+  const campaign: CampaignResult = {
+    payouts: [],
+    wins: [],
+    lifetimeGold: [],
+    bankedGold: [],
+    milestones: { marketEntry: null, tier1: null, tier2: null, hideout: null, firstCrew: null, allCrew: null },
+    spend: { fees: 0, consumables: 0, crew: 0, hideout: 0 },
+    itemsBought: {},
+  };
+
+  for (let h = 0; h < heists; h++) {
+    shop(policy, campaign, h + 1);
+    const result = runHeist({ profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock });
+    useHistoryStore.getState().recordHeist(result.record);
+    useCrewStore.getState().recordHeistEnd();
+    campaign.payouts.push(result.payoutGold);
+    campaign.wins.push(result.won);
+    campaign.lifetimeGold.push(useHistoryStore.getState().lifetimeGold);
+    campaign.bankedGold.push(availableGold());
+  }
+  return campaign;
+}
+
+export interface ProgressionSummary {
+  skill: string;
+  campaigns: number;
+  heistsPerCampaign: number;
+  milestones: Record<Milestone, { reachedRate: number; heist: Dist | null }>;
+  payoutByPhase: { heists: string; payout: Dist; winRate: number }[];
+  lifetimeGoldAt: Record<string, Dist>;
+  spendShare: { fees: number; consumables: number; crew: number; hideout: number };
+  itemsBoughtPerCampaign: Record<string, number>;
+}
+
+function phaseRanges(heists: number): [number, number][] {
+  const edges = [0, 10, 25, 50, 100, 200, 500].filter(e => e < heists);
+  return edges.map((start, i) => [start, i + 1 < edges.length ? edges[i + 1] : heists]);
+}
+
+export function summarizeProgression(skill: string, heists: number, campaigns: CampaignResult[]): ProgressionSummary {
+  const milestones = {} as ProgressionSummary['milestones'];
+  for (const m of MILESTONES) {
+    const reached = campaigns.map(c => c.milestones[m]).filter((v): v is number => v !== null);
+    milestones[m] = { reachedRate: reached.length / campaigns.length, heist: reached.length ? dist(reached) : null };
+  }
+
+  const payoutByPhase = phaseRanges(heists).map(([start, end]) => {
+    const payouts = campaigns.flatMap(c => c.payouts.slice(start, end));
+    const wins = campaigns.flatMap(c => c.wins.slice(start, end));
+    return { heists: `${start + 1}-${end}`, payout: dist(payouts), winRate: rate(wins) };
+  });
+
+  const lifetimeGoldAt: Record<string, Dist> = {};
+  for (const checkpoint of [10, 25, 50, 100, 200, 500]) {
+    if (checkpoint > heists) continue;
+    lifetimeGoldAt[String(checkpoint)] = dist(campaigns.map(c => c.lifetimeGold[checkpoint - 1]));
+  }
+
+  const totals = { fees: 0, consumables: 0, crew: 0, hideout: 0 };
+  for (const c of campaigns) {
+    totals.fees += c.spend.fees;
+    totals.consumables += c.spend.consumables;
+    totals.crew += c.spend.crew;
+    totals.hideout += c.spend.hideout;
+  }
+  const spentAll = totals.fees + totals.consumables + totals.crew + totals.hideout || 1;
+  const spendShare = {
+    fees: totals.fees / spentAll,
+    consumables: totals.consumables / spentAll,
+    crew: totals.crew / spentAll,
+    hideout: totals.hideout / spentAll,
+  };
+
+  const itemsBoughtPerCampaign: Record<string, number> = {};
+  for (const c of campaigns) {
+    for (const [id, q] of Object.entries(c.itemsBought)) {
+      itemsBoughtPerCampaign[id] = (itemsBoughtPerCampaign[id] ?? 0) + q / campaigns.length;
+    }
+  }
+
+  return {
+    skill,
+    campaigns: campaigns.length,
+    heistsPerCampaign: heists,
+    milestones,
+    payoutByPhase,
+    lifetimeGoldAt,
+    spendShare,
+    itemsBoughtPerCampaign,
+  };
+}
+

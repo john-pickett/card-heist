@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "customConditions": null
+  },
+  "ts-node": {
+    "transpileOnly": true
+  },
+  "include": ["scripts/sim/**/*.ts", "src/**/*.ts"]
+}

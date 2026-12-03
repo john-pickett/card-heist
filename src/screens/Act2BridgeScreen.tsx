@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { Act2Record, Act2VaultResult } from '../types/history';
 import { CrewMemberId } from '../types/crew';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
+import { exactMultiplier } from '../utils/vaultRules';
 import theme from '../theme';
 
 interface Props {
@@ -52,7 +53,7 @@ export function Act2BridgeScreen({
                 <View style={styles.vaultRowRight}>
                   {vr.result === 'exact' && !vr.bishopApplied && (
                     <View style={[styles.resultBadge, styles.resultBadgeExact]}>
-                      <Text style={styles.resultBadgeTextExact}>EXACT ×2</Text>
+                      <Text style={styles.resultBadgeTextExact}>EXACT ×{exactMultiplier(!!act2Record?.deadlockActive)}</Text>
                     </View>
                   )}
                   {vr.bishopApplied && (
@@ -104,7 +105,7 @@ export function Act2BridgeScreen({
               <View style={styles.buffRow}>
                 <Text style={styles.buffIcon}>🃏</Text>
                 <Text style={styles.buffLabel}>All In</Text>
-                <Text style={styles.buffDesc}>Double value for each vault</Text>
+                <Text style={styles.buffDesc}>Double target for each vault</Text>
               </View>
             )}
             {act2Record?.offshoreAccountActive && (
@@ -118,7 +119,7 @@ export function Act2BridgeScreen({
               <View style={styles.buffRow}>
                 <Text style={styles.buffIcon}>🧮</Text>
                 <Text style={styles.buffLabel}>Fuzzy Math</Text>
-                <Text style={styles.buffDesc}>+3 bust grace zone</Text>
+                <Text style={styles.buffDesc}>Up to 3 over still counts as exact</Text>
               </View>
             )}
           </View>

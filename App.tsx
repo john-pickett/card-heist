@@ -53,6 +53,12 @@ import {
 } from './src/constants/tutorials';
 import { Act1Record, Act2Record, Act2VaultResult, Act3Record, HeistRecord } from './src/types/history';
 import { InventoryEntry } from './src/store/inventoryStore';
+import {
+  computeAct1Payout,
+  computeAct2Payout,
+  computeHeistPayout,
+  getBaseAct1Bonus,
+} from './src/utils/heistPayout';
 import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
@@ -97,17 +103,6 @@ function shuffle<T>(items: T[]): T[] {
 
 function sampleSize<T>(items: T[], count: number): T[] {
   return shuffle(items).slice(0, Math.max(0, Math.min(count, items.length)));
-}
-
-function getBaseAct1Bonus(elapsedMs: number | null, timedOut: boolean): number {
-  if (timedOut || elapsedMs === null) return 0;
-  const elapsedSec = Math.floor(elapsedMs / 1000);
-  if (elapsedSec <= 15) return 500;
-  if (elapsedSec <= 30) return 400;
-  if (elapsedSec <= 60) return 250;
-  if (elapsedSec <= 90) return 150;
-  if (elapsedSec <= 120) return 100;
-  return 0;
 }
 
 function buildRandomAct1Record(): Act1Record {
@@ -499,29 +494,15 @@ export default function App() {
   const handleSneakInEnd = () => {
     const state = useSneakInStore.getState();
     const timedOut = state.phase === 'timeout';
-    let elapsedMs: number | null = null;
-    let timingBonus = 0;
-    if (!timedOut && state.startTime && state.endTime) {
-      elapsedMs = state.endTime - state.startTime;
-      const elapsedSec = Math.floor(elapsedMs / 1000);
-      timingBonus =
-        elapsedSec <= 15 ? 500 :
-        elapsedSec <= 30 ? 400 :
-        elapsedSec <= 60 ? 250 :
-        elapsedSec <= 90 ? 150 :
-        elapsedSec <= 120 ? 100 : 0;
-    }
-    const baseBonus = timingBonus;
-    const inv = useInventoryStore.getState();
-    const bonusCutApplied = timingBonus > 0 && useSneakInStore.getState().bonusCutActive;
+    const { elapsedMs, baseBonus, timingBonus, bonusCutApplied, ticoApplied } = computeAct1Payout({
+      startTime: state.startTime,
+      endTime: state.endTime,
+      timedOut,
+      bonusCutActive: state.bonusCutActive,
+      ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
+    });
     if (bonusCutApplied) {
-      timingBonus *= 2;
-      inv.removeItem('bonus-cut');
-    }
-    const activeCrewIds = useCrewStore.getState().activeHeistCrew;
-    const ticoApplied = timingBonus > 0 && activeCrewIds.includes('tico');
-    if (ticoApplied) {
-      timingBonus = Math.round(timingBonus * 1.5);
+      useInventoryStore.getState().removeItem('bonus-cut');
     }
     setAct1TimeBonus(timingBonus);
     setAct1Record({ elapsedMs, timedOut, baseBonus, timingBonus, bonusCutApplied, ticoApplied, totalMoves: state.totalMoves });
@@ -540,41 +521,13 @@ export default function App() {
 
   const handleCrackTheVaultsEnd = () => {
     const state = useReckoningStore.getState();
-    const score = state.finalScore ?? 0;
-
-    const activeCrewIds = useCrewStore.getState().activeHeistCrew;
-    const bishopActive = activeCrewIds.includes('bishop');
-    const allInMult = state.allInActive ? 2 : 1;
-    let bishopBonus = 0;
-    let bishopApplied = false;
-
-    const vaultBreakdown: Act2VaultResult[] = state.vaults.map(vault => {
-      const isExact = state.deadlockActive
-        ? vault.sum >= vault.target - 3 && vault.sum <= vault.target
-        : vault.sum === vault.target;
-      const result = vault.isBusted ? 'busted' : isExact ? 'exact' : 'under';
-      const baseGold = vault.isBusted ? 0 : isExact ? vault.sum * 2 * 10 : vault.sum * 10;
-      let gold = baseGold;
-      let vaultBishopApplied = false;
-
-      if (bishopActive && !bishopApplied && result === 'exact' && vault.id === state.firstExactVaultId) {
-        gold = baseGold * 4;
-        bishopBonus = baseGold * allInMult * 3;
-        bishopApplied = true;
-        vaultBishopApplied = true;
-      }
-
-      return {
-        id: vault.id + 1,
-        target: vault.target,
-        sum: vault.sum,
-        result,
-        gold,
-        bishopApplied: vaultBishopApplied,
-      };
+    const { score: finalAct2Score, vaultResults: vaultBreakdown, bishopApplied } = computeAct2Payout({
+      vaults: state.vaults,
+      finalScore: state.finalScore,
+      fuzzyMathActive: state.fuzzyMathActive,
+      deadlockActive: state.deadlockActive,
+      bishopActive: useCrewStore.getState().activeHeistCrew.includes('bishop'),
     });
-
-    const finalAct2Score = score + bishopBonus;
     setAct2Score(finalAct2Score);
     setAct2VaultResults(vaultBreakdown);
     setAct2Record({
@@ -628,8 +581,11 @@ export default function App() {
     if (!campaignStartTime || !act1Record || !act2Record) return;
     const escapeState = useEscapeStore.getState();
     const won = escapeState.phase === 'won';
-    const jinxApplied = !won && useCrewStore.getState().activeHeistCrew.includes('jinx');
-    const payoutGold = won ? totalScore : Math.round(totalScore * (jinxApplied ? 0.80 : 0.33));
+    const { payoutGold, jinxApplied } = computeHeistPayout({
+      totalScore,
+      won,
+      jinxActive: useCrewStore.getState().activeHeistCrew.includes('jinx'),
+    });
     const act3: Act3Record = {
       won,
       jinxApplied,
@@ -752,7 +708,7 @@ export default function App() {
       case 'act3-gameover':
         const summaryCrewIds = devSummaryData?.crewIds ?? activeHeistCrew;
         const jinxApplied = devSummaryData?.jinxApplied ?? (!(act3Won ?? false) && activeHeistCrew.includes('jinx'));
-        const totalGoldWon = (act3Won ?? false) ? totalScore : Math.round(totalScore * (jinxApplied ? 0.80 : 0.33));
+        const totalGoldWon = computeHeistPayout({ totalScore, won: act3Won ?? false, jinxActive: jinxApplied }).payoutGold;
         return (
           <GameOverScreen
             totalScore={totalScore}
