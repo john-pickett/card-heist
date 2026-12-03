@@ -200,6 +200,16 @@ describe('computeStats', () => {
     expect(stats.act3.mostMelds).toBe(4);
     expect(stats.act3.mostCardsDrawn).toBe(9);
   });
+  test('refundGold gives back spent gold without going below zero', () => {
+    useHistoryStore.setState({ spentGold: 500 });
+    useHistoryStore.getState().refundGold(300);
+    expect(useHistoryStore.getState().spentGold).toBe(200);
+    useHistoryStore.getState().refundGold(1000);
+    expect(useHistoryStore.getState().spentGold).toBe(0);
+    useHistoryStore.getState().refundGold(-50);
+    expect(useHistoryStore.getState().spentGold).toBe(0);
+  });
+
   describe('migrateHistoryState', () => {
     function legacyRecord(withAct3: boolean) {
       const { locationId: _l, variants: _v, act1, act2, act3, ...rest } = makeRecord();

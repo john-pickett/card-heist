@@ -30,6 +30,8 @@ type UsedBuff = {
 interface Props {
   runNumber: number;
   totalScore: number;
+  payoutMultiplier: number;
+  entryFee: number;
   totalGoldWon: number;
   won: boolean;
   secondChance: SecondChanceState;
@@ -79,6 +81,8 @@ function act2GoldMedal(gold: number): string {
 export function GameOverScreen({
   runNumber,
   totalScore,
+  payoutMultiplier,
+  entryFee,
   totalGoldWon,
   won,
   secondChance,
@@ -182,6 +186,22 @@ export function GameOverScreen({
               <Text style={styles.statLabel}>Total</Text>
               <Text style={styles.statGold}>+{notoriety.breakdown.total} XP</Text>
             </View>
+          </View>
+        )}
+        {(payoutMultiplier !== 1 || entryFee > 0) && (
+          <View style={styles.section}>
+            {payoutMultiplier !== 1 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Location payout</Text>
+                <Text style={styles.statValue}>×{payoutMultiplier}</Text>
+              </View>
+            )}
+            {entryFee > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Crew expenses (paid up front)</Text>
+                <Text style={styles.statValue}>−{entryFee} gold</Text>
+              </View>
+            )}
           </View>
         )}
         <TouchableOpacity style={styles.copyButton} onPress={shareResults}>

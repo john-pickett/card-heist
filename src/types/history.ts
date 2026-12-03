@@ -65,5 +65,6 @@ export interface HeistRecord {
   act2: Act2Record;
   act3: Act3Record | null; // null if lost before act 3
   secondChance?: SecondChanceState; // absent when no Obols were spent
+  entryFee?: number; // gold paid to start; absent on free (Bank) heists
   durationMs: number;
 }

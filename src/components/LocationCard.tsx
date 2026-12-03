@@ -1,0 +1,141 @@
+import React from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { VARIANT_NAMES } from '../data/locations';
+import { HeistLocation, LocationStatus } from '../types/location';
+import { rankTitle } from '../utils/notoriety';
+import theme from '../theme';
+
+interface Props {
+  location: HeistLocation;
+  status: LocationStatus;
+  canAfford: boolean;
+  onPress?: () => void;
+}
+
+const MAX_RISK = 5;
+
+function gamesLine(location: HeistLocation): string {
+  const { act1, act2, act3 } = location.variantPool;
+  if (act1.length > 1 || act2.length > 1 || act3.length > 1) return 'Every job rolls three games from every location';
+  return [act1[0], act2[0], act3[0]].map(v => VARIANT_NAMES[v]).join(' · ');
+}
+
+export function LocationCard({ location, status, canAfford, onPress }: Props) {
+  const accent = theme.locationAccents[location.id];
+  const selectable = status === 'open' && canAfford && !!onPress;
+  const risk = '★'.repeat(location.riskStars) + '☆'.repeat(MAX_RISK - location.riskStars);
+
+  const statusLine =
+    status === 'locked'
+      ? `Unlocks at Notoriety ${location.notorietyLevel} · ${rankTitle(location.notorietyLevel)}`
+      : status === 'coming-soon'
+        ? 'Scouted. The crew is still planning this one.'
+        : !canAfford
+          ? `Need ${location.entryFee.toLocaleString()} gold for crew expenses`
+          : null;
+
+  return (
+    <TouchableOpacity
+      style={[styles.card, { borderLeftColor: accent }, status !== 'open' && styles.cardDim]}
+      onPress={onPress}
+      disabled={!selectable}
+      activeOpacity={0.85}
+    >
+      <View style={styles.header}>
+        <Text style={[styles.name, status === 'locked' && styles.textLocked]}>
+          {status === 'locked' ? '🔒 ' : ''}{location.name}
+        </Text>
+        <Text style={[styles.risk, { color: accent }]}>{risk}</Text>
+      </View>
+      {status !== 'locked' && <Text style={styles.tagline}>{location.tagline}</Text>}
+      {status !== 'locked' && <Text style={styles.games}>{gamesLine(location)}</Text>}
+
+      <View style={styles.statsRow}>
+        <View style={styles.stat}>
+          <Text style={styles.statLabel}>Payout</Text>
+          <Text style={styles.statValue}>×{location.payoutMultiplier}</Text>
+        </View>
+        <View style={styles.stat}>
+          <Text style={styles.statLabel}>Crew expenses</Text>
+          <Text style={styles.statValue}>
+            {location.entryFee === 0 ? 'Free' : `${location.entryFee.toLocaleString()} gold`}
+          </Text>
+        </View>
+      </View>
+
+      {statusLine && <Text style={styles.statusLine}>{statusLine}</Text>}
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: {
+    width: '100%',
+    backgroundColor: theme.colors.bgPanel,
+    borderRadius: theme.radii.lg,
+    borderWidth: theme.borderWidths.thin,
+    borderColor: theme.colors.borderFaint,
+    borderLeftWidth: theme.spacing.five,
+    paddingVertical: theme.spacing.md,
+    paddingHorizontal: theme.spacing.lg,
+    marginBottom: theme.spacing.md,
+  },
+  cardDim: {
+    backgroundColor: theme.colors.bgOverlaySoft,
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  name: {
+    flex: 1,
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.basePlus,
+    fontWeight: theme.fontWeights.heavy,
+  },
+  textLocked: {
+    color: theme.colors.textDim,
+  },
+  risk: {
+    fontSize: theme.fontSizes.m,
+    letterSpacing: 1,
+    marginLeft: theme.spacing.sm,
+  },
+  tagline: {
+    color: theme.colors.text78,
+    fontSize: theme.fontSizes.md,
+    lineHeight: 18,
+    marginTop: theme.spacing.xs,
+  },
+  games: {
+    color: theme.colors.greenPastel,
+    fontSize: theme.fontSizes.s,
+    fontWeight: theme.fontWeights.bold,
+    marginTop: theme.spacing.six,
+  },
+  statsRow: {
+    flexDirection: 'row',
+    marginTop: theme.spacing.ten,
+  },
+  stat: {
+    marginRight: theme.spacing.xxl,
+  },
+  statLabel: {
+    color: theme.colors.textSoft,
+    fontSize: theme.fontSizes.sm,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  statValue: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSizes.base,
+    fontWeight: theme.fontWeights.heavy,
+  },
+  statusLine: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.s,
+    fontWeight: theme.fontWeights.bold,
+    marginTop: theme.spacing.sm,
+  },
+});

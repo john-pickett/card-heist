@@ -63,6 +63,13 @@ const theme = {
     obolIron: '#1c1c1c',
     xpTrack: 'rgba(0,0,0,0.3)',
   },
+  locationAccents: {
+    bank: '#40916c',
+    jewelry: '#5dade2',
+    casino: '#c0392b',
+    museum: '#a569bd',
+    mint: '#d4af37',
+  },
   radii: {
     xs: 4,
     r5: 5,

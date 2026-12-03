@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { HeistRecord } from '../types/history';
+import { LocationId } from '../types/location';
 import { LevelUpReward } from '../types/notoriety';
 import {
   CALLING_CARD_OBOLS,
@@ -17,9 +18,11 @@ interface NotorietyStore {
   rewardedLevel: number;
   backfilled: boolean;
   callingCardSeen: boolean;
+  locationIntrosSeen: LocationId[];
   awardXp: (amount: number) => LevelUpReward;
   backfillFromHistory: (records: HeistRecord[]) => void;
   claimCallingCard: () => void;
+  markLocationIntroSeen: (id: LocationId) => void;
   resetNotoriety: () => void;
 }
 
@@ -30,6 +33,7 @@ export const useNotorietyStore = create<NotorietyStore>()(
       rewardedLevel: 1,
       backfilled: false,
       callingCardSeen: false,
+      locationIntrosSeen: [],
       awardXp: (amount) => {
         const { xp, rewardedLevel } = get();
         const gain = Math.max(0, Math.round(amount));
@@ -51,7 +55,11 @@ export const useNotorietyStore = create<NotorietyStore>()(
         set({ callingCardSeen: true });
         useObolStore.getState().grantObols(CALLING_CARD_OBOLS, 'story');
       },
-      resetNotoriety: () => set({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false }),
+      markLocationIntroSeen: (id) => {
+        if (get().locationIntrosSeen.includes(id)) return;
+        set({ locationIntrosSeen: [...get().locationIntrosSeen, id] });
+      },
+      resetNotoriety: () => set({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, locationIntrosSeen: [] }),
     }),
     { name: 'card-heist:notoriety-v1', storage: createJSONStorage(() => AsyncStorage) },
   ),

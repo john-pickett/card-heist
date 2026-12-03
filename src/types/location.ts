@@ -14,12 +14,16 @@ export interface RunConfig extends ActVariants {
   locationId: LocationId;
 }
 
+export type LocationStatus = 'open' | 'locked' | 'coming-soon';
+
 export interface HeistLocation {
   id: LocationId;
   name: string;
   notorietyLevel: number;
   entryFee: number;
   payoutMultiplier: number;
+  riskStars: number;
+  tagline: string;
   // One entry = fixed game for that act; several = rolled per heist (The Mint)
   variantPool: {
     act1: Act1VariantId[];

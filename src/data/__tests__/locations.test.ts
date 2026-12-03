@@ -9,6 +9,8 @@ import {
   isLocationPlayable,
   LOCATION_IDS,
   LOCATIONS,
+  locationStatus,
+  openLocations,
 } from '../locations';
 
 describe('locations', () => {
@@ -48,8 +50,30 @@ describe('locations', () => {
     expect(() => getLocation('moon' as never)).toThrow(/Unknown location/);
   });
 
-  test('only the Bank and the Mint (which rolls from built games) are playable for now', () => {
-    expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank', 'mint']);
+  test('only the Bank is playable until new games are built', () => {
+    expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank']);
+  });
+
+  test('the Mint stays closed until every game exists', () => {
+    expect(isLocationPlayable('mint')).toBe(false);
+    expect(() => buildRunConfig('mint')).toThrow(/not playable/);
+  });
+
+  test('locationStatus: locked below the level, coming soon until built, else open', () => {
+    expect(locationStatus('bank', 1)).toBe('open');
+    expect(locationStatus('jewelry', 3)).toBe('locked');
+    expect(locationStatus('jewelry', 4)).toBe('coming-soon');
+    expect(locationStatus('mint', 19)).toBe('locked');
+    expect(locationStatus('mint', 25)).toBe('coming-soon');
+  });
+
+  test('openLocations lists what the player can run', () => {
+    expect(openLocations(1)).toEqual(['bank']);
+    expect(openLocations(30)).toEqual(['bank']);
+  });
+
+  test('risk stars rise with the ladder', () => {
+    expect(LOCATIONS.map(l => l.riskStars)).toEqual([1, 2, 3, 4, 5]);
   });
 
   test('the Bank run uses the original three games', () => {
@@ -61,12 +85,8 @@ describe('locations', () => {
     expect(() => buildRunConfig('jewelry')).toThrow(/not playable/);
   });
 
-  test('a Mint roll only picks built variants', () => {
-    for (const r of [0, 0.25, 0.5, 0.99]) {
-      const run = buildRunConfig('mint', () => r);
-      expect(BUILT_VARIANTS.has(run.act1)).toBe(true);
-      expect(BUILT_VARIANTS.has(run.act2)).toBe(true);
-      expect(BUILT_VARIANTS.has(run.act3)).toBe(true);
-    }
+  test('every built variant is a real variant id', () => {
+    const all = new Set<string>([...ACT1_VARIANTS, ...ACT2_VARIANTS, ...ACT3_VARIANTS]);
+    for (const v of BUILT_VARIANTS) expect(all.has(v)).toBe(true);
   });
 });

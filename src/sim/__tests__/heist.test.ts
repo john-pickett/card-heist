@@ -1,7 +1,8 @@
 import { useInventoryStore } from '../../store/inventoryStore';
 import { installSimClock, SimClock } from '../clock';
 import { runHeist } from '../heist';
-import { resetAccount, runCampaign, runFresh, runRoi } from '../modes';
+import { DEFAULT_SHOP_POLICY, pickLocation, resetAccount, runCampaign, runFresh, runRoi } from '../modes';
+import { useHistoryStore } from '../../store/historyStore';
 import { SKILL_PROFILES } from '../profiles';
 import { mulberry32 } from '../rng';
 import { computeHeistPayout } from '../../utils/heistPayout';
@@ -35,7 +36,8 @@ describe('runHeist', () => {
   test('payout matches the shared payout util and the record', () => {
     const r = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock });
     expect(r.totalScore).toBe(r.act1.gold + r.act2.gold);
-    expect(r.payoutGold).toBe(computeHeistPayout({ totalScore: r.totalScore, won: r.won, jinxActive: false }).payoutGold);
+    expect(r.haul).toBe(r.totalScore);
+    expect(r.payoutGold).toBe(computeHeistPayout({ totalScore: r.haul, won: r.won, jinxActive: false }).payoutGold);
     expect(r.record.totalGold).toBe(r.payoutGold);
   });
 
@@ -188,6 +190,18 @@ describe('modes', () => {
   test('roi includes both Obol options', () => {
     const report = runRoi({ profile: SKILL_PROFILES.novice, runs: 10, seed: 1, clock });
     expect(report.entries.filter(e => e.kind === 'obol').map(e => e.id)).toEqual(['slip-the-cuffs', 'pay-the-ferryman']);
+  });
+
+  test('campaign counts every heist by location, all at the Bank for now', () => {
+    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 15, seed: 6, clock });
+    expect(c.heistsByLocation).toEqual({ bank: 15 });
+    expect(c.spend.locationFees).toBe(0);
+  });
+
+  test('pickLocation stays at the Bank while it is the only open location', () => {
+    useNotorietyStore.setState({ xp: 1_000_000 });
+    useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
+    expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
   });
 
   test('roi lists every modeled item and crew member', () => {

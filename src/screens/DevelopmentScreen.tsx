@@ -142,6 +142,12 @@ export function DevelopmentScreen({ onBack, onResetHeistData, onLaunchAct }: Pro
           >
             <Text style={styles.resetBtnText}>Replay Calling Card</Text>
           </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.jumpBtn}
+            onPress={() => useNotorietyStore.setState({ locationIntrosSeen: [] })}
+          >
+            <Text style={styles.resetBtnText}>Replay Location Intros</Text>
+          </TouchableOpacity>
         </View>
       </View>
 

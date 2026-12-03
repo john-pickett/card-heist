@@ -1,5 +1,5 @@
 import { crewMembers } from '../data/crew';
-import { LOCATIONS } from '../data/locations';
+import { getLocation, LOCATIONS, openLocations } from '../data/locations';
 import {
   BLACK_MARKET_ENTRY_FEE,
   HIDEOUT_PRICE,
@@ -59,7 +59,7 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
       .map(([itemId, quantity]) => ({ itemId, quantity })),
   });
   useHistoryStore.setState({ records: [], lifetimeGold: 0, spentGold: 0, unlockedPremiumTiers: [] });
-  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false });
+  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, locationIntrosSeen: [] });
   useObolStore.getState().resetObols();
   if (obols > 0) useObolStore.getState().grantObols(obols, 'story');
   useCrewStore.setState({
@@ -213,6 +213,8 @@ export interface ShopPolicy {
   itemPriority: string[];
   crewPriority: CrewMemberId[];
   obolPolicy: ObolPolicy;
+  // Climb to the best open location whose fee is at most this share of banked gold
+  maxFeeShare: number;
 }
 
 // Retry whenever possible; save up for buyouts on big hauls
@@ -223,6 +225,7 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   itemPriority: DEFAULT_ITEM_PRIORITY,
   crewPriority: DEFAULT_CREW_PRIORITY,
   obolPolicy: DEFAULT_OBOL_POLICY,
+  maxFeeShare: 0.25,
 };
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'hideout' | 'firstCrew' | 'allCrew';
@@ -234,8 +237,9 @@ export interface CampaignResult {
   lifetimeGold: number[];
   bankedGold: number[];
   milestones: Record<Milestone, number | null>;
-  spend: { fees: number; consumables: number; crew: number; hideout: number };
+  spend: { fees: number; consumables: number; crew: number; hideout: number; locationFees: number };
   itemsBought: Record<string, number>;
+  heistsByLocation: Partial<Record<LocationId, number>>;
   xp: number[];
   levels: number[];
   obolsEarned: number[];
@@ -321,6 +325,14 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
   }
 }
 
+export function pickLocation(policy: ShopPolicy): LocationId {
+  const level = levelForXp(useNotorietyStore.getState().xp);
+  const budget = availableGold() * policy.maxFeeShare;
+  const affordable = openLocations(level).filter(id => getLocation(id).entryFee <= budget);
+  return affordable.reduce((best, id) =>
+    getLocation(id).notorietyLevel > getLocation(best).notorietyLevel ? id : best, 'bank' as LocationId);
+}
+
 function pickCrew(policy: ShopPolicy): CrewMemberId[] {
   const { unlockedIds, consecutiveHeists } = useCrewStore.getState();
   return policy.crewPriority
@@ -344,8 +356,9 @@ export function runCampaign(params: {
     lifetimeGold: [],
     bankedGold: [],
     milestones: { marketEntry: null, tier1: null, tier2: null, hideout: null, firstCrew: null, allCrew: null },
-    spend: { fees: 0, consumables: 0, crew: 0, hideout: 0 },
+    spend: { fees: 0, consumables: 0, crew: 0, hideout: 0, locationFees: 0 },
     itemsBought: {},
+    heistsByLocation: {},
     xp: [],
     levels: [],
     obolsEarned: [],
@@ -354,8 +367,15 @@ export function runCampaign(params: {
 
   for (let h = 0; h < heists; h++) {
     shop(policy, campaign, h + 1);
+    const heistLocation = locationId ?? pickLocation(policy);
+    const fee = getLocation(heistLocation).entryFee;
+    if (fee > 0) {
+      spend(fee);
+      campaign.spend.locationFees += fee;
+    }
+    campaign.heistsByLocation[heistLocation] = (campaign.heistsByLocation[heistLocation] ?? 0) + 1;
     const result = runHeist({
-      profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock, locationId, obolPolicy: policy.obolPolicy,
+      profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy,
     });
     const sc = campaign.secondChance;
     if (!result.act3.won) sc.losses++;
@@ -396,7 +416,8 @@ export interface ProgressionSummary {
   notorietyUnlocks: { label: string; reachedRate: number; heist: Dist | null }[];
   levelAt: Record<string, Dist>;
   obolsEarnedAt: Record<string, Dist>;
-  spendShare: { fees: number; consumables: number; crew: number; hideout: number };
+  spendShare: { fees: number; consumables: number; crew: number; hideout: number; locationFees: number };
+  heistShareByLocation: Partial<Record<LocationId, number>>;
   itemsBoughtPerCampaign: Record<string, number>;
 }
 
@@ -436,19 +457,21 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     return { label, reachedRate: reached.length / campaigns.length, heist: reached.length ? dist(reached) : null };
   });
 
-  const totals = { fees: 0, consumables: 0, crew: 0, hideout: 0 };
+  const totals = { fees: 0, consumables: 0, crew: 0, hideout: 0, locationFees: 0 };
   for (const c of campaigns) {
     totals.fees += c.spend.fees;
     totals.consumables += c.spend.consumables;
     totals.crew += c.spend.crew;
     totals.hideout += c.spend.hideout;
+    totals.locationFees += c.spend.locationFees;
   }
-  const spentAll = totals.fees + totals.consumables + totals.crew + totals.hideout || 1;
+  const spentAll = totals.fees + totals.consumables + totals.crew + totals.hideout + totals.locationFees || 1;
   const spendShare = {
     fees: totals.fees / spentAll,
     consumables: totals.consumables / spentAll,
     crew: totals.crew / spentAll,
     hideout: totals.hideout / spentAll,
+    locationFees: totals.locationFees / spentAll,
   };
 
   const itemsBoughtPerCampaign: Record<string, number> = {};
@@ -482,6 +505,15 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     levelAt,
     obolsEarnedAt,
     spendShare,
+    heistShareByLocation: (() => {
+      const share: Partial<Record<LocationId, number>> = {};
+      for (const c of campaigns) {
+        for (const [id, n] of Object.entries(c.heistsByLocation) as [LocationId, number][]) {
+          share[id] = (share[id] ?? 0) + n / (campaigns.length * heists);
+        }
+      }
+      return share;
+    })(),
     itemsBoughtPerCampaign,
   };
 }

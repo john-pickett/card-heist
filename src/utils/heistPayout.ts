@@ -1,3 +1,5 @@
+import { getLocation } from '../data/locations';
+import { LocationId } from '../types/location';
 import { Act2VaultResult } from '../types/history';
 import { Vault } from '../types/vault';
 import { isInExactZone, vaultGold } from './vaultRules';
@@ -84,6 +86,11 @@ export function computeAct2Payout(params: {
   });
 
   return { score: (finalScore ?? 0) + bishopBonus, vaultResults, bishopApplied: bishopVault !== null };
+}
+
+// The haul a location pays out on: act scores times the location's multiplier
+export function locationHaul(totalScore: number, locationId: LocationId): number {
+  return Math.round(totalScore * getLocation(locationId).payoutMultiplier);
 }
 
 export function computeHeistPayout(params: {

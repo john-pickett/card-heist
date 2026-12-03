@@ -11,7 +11,7 @@ import { HeistRecord } from '../types/history';
 import { LocationId, RunConfig } from '../types/location';
 import { MarketAct } from '../types/market';
 import { SecondChanceState } from '../types/secondChance';
-import { computeAct1Payout, computeAct2Payout, computeHeistPayout } from '../utils/heistPayout';
+import { computeAct1Payout, computeAct2Payout, computeHeistPayout, locationHaul } from '../utils/heistPayout';
 import {
   applyBuyout,
   applyRetry,
@@ -49,6 +49,7 @@ export interface HeistResult {
   retryAct3: Act3BotResult | null;
   secondChance: SecondChanceState;
   totalScore: number;
+  haul: number; // totalScore × the location's payout multiplier
   payoutGold: number;
   jinxApplied: boolean;
   won: boolean;
@@ -134,6 +135,7 @@ export function runHeist(params: {
     return playAct3(profile.act3);
   });
   const totalScore = act1Pay.timingBonus + act2Pay.score;
+  const haul = locationHaul(totalScore, run.locationId);
 
   let secondChance = NO_SECOND_CHANCE;
   let retryAct3: Act3BotResult | null = null;
@@ -150,7 +152,7 @@ export function runHeist(params: {
   if (
     !escapeWon
     && obolPolicy.buyoutMinScore !== null
-    && totalScore >= obolPolicy.buyoutMinScore
+    && haul >= obolPolicy.buyoutMinScore
     && secondChanceOptions(secondChance, obols()).canBuyout
   ) {
     useObolStore.getState().spendObols(BUYOUT_OBOL_COST);
@@ -160,7 +162,7 @@ export function runHeist(params: {
   const escape = useEscapeStore.getState();
 
   const { payoutGold, jinxApplied } = computeHeistPayout({
-    totalScore,
+    totalScore: haul,
     won,
     jinxActive: crew.includes('jinx'),
   });
@@ -240,6 +242,7 @@ export function runHeist(params: {
     retryAct3,
     secondChance,
     totalScore,
+    haul,
     payoutGold,
     jinxApplied,
     won,

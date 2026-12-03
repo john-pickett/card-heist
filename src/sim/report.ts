@@ -187,11 +187,20 @@ export function formatProgression(summaries: ProgressionSummary[]): string {
     ),
   );
 
+  const locationIds = [...new Set(summaries.flatMap(s => Object.keys(s.heistShareByLocation)))] as (keyof ProgressionSummary['heistShareByLocation'])[];
+  out.push(
+    '\nShare of heists by location',
+    table(
+      ['location', ...summaries.map(s => s.skill)],
+      locationIds.map(id => [id, ...summaries.map(s => pct(s.heistShareByLocation[id] ?? 0))]),
+    ),
+  );
+
   out.push(
     '\nWhere the gold went',
     table(
       ['category', ...summaries.map(s => s.skill)],
-      (['fees', 'consumables', 'hideout', 'crew'] as const).map(k => [k, ...summaries.map(s => pct(s.spendShare[k]))]),
+      (['fees', 'locationFees', 'consumables', 'hideout', 'crew'] as const).map(k => [k, ...summaries.map(s => pct(s.spendShare[k]))]),
     ),
   );
   return out.join('\n');

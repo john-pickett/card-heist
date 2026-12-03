@@ -4,6 +4,7 @@ import {
   computeAct2Payout,
   computeHeistPayout,
   getBaseAct1Bonus,
+  locationHaul,
 } from '../heistPayout';
 import { vaultMultiplier } from '../vaultRules';
 
@@ -122,5 +123,24 @@ describe('computeHeistPayout', () => {
   test('a loss pays 33%, or 80% with Jinx', () => {
     expect(computeHeistPayout({ totalScore: 1000, won: false, jinxActive: false })).toEqual({ payoutGold: 330, jinxApplied: false });
     expect(computeHeistPayout({ totalScore: 1000, won: false, jinxActive: true })).toEqual({ payoutGold: 800, jinxApplied: true });
+  });
+});
+
+describe('locationHaul', () => {
+  test('the Bank pays the score as-is', () => {
+    expect(locationHaul(1234, 'bank')).toBe(1234);
+  });
+
+  test('bigger locations multiply the haul, rounded', () => {
+    expect(locationHaul(1000, 'jewelry')).toBe(1600);
+    expect(locationHaul(333, 'jewelry')).toBe(533);
+    expect(locationHaul(1000, 'casino')).toBe(2500);
+    expect(locationHaul(1000, 'museum')).toBe(4000);
+    expect(locationHaul(1000, 'mint')).toBe(6000);
+  });
+
+  test('a caught payout applies the loss rate to the multiplied haul', () => {
+    const haul = locationHaul(1000, 'casino');
+    expect(computeHeistPayout({ totalScore: haul, won: false, jinxActive: false }).payoutGold).toBe(Math.round(2500 * 0.33));
   });
 });

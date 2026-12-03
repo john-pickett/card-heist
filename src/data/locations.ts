@@ -4,12 +4,28 @@ import {
   Act3VariantId,
   HeistLocation,
   LocationId,
+  LocationStatus,
   RunConfig,
 } from '../types/location';
 
 export const ACT1_VARIANTS: Act1VariantId[] = ['sneak-in', 'showroom', 'disguise', 'tripwires'];
 export const ACT2_VARIANTS: Act2VariantId[] = ['crack-the-vaults', 'jewel-cases', 'tumblers', 'combination'];
 export const ACT3_VARIANTS: Act3VariantId[] = ['escape', 'rooftop-run', 'the-chase', 'sewer-tunnels'];
+
+export const VARIANT_NAMES: Record<Act1VariantId | Act2VariantId | Act3VariantId, string> = {
+  'sneak-in': 'Sneak In',
+  showroom: 'The Showroom',
+  disguise: 'The Disguise',
+  tripwires: 'Tripwires',
+  'crack-the-vaults': 'Crack the Vaults',
+  'jewel-cases': 'Jewel Cases',
+  tumblers: 'Tumblers',
+  combination: 'The Combination',
+  escape: 'Escape',
+  'rooftop-run': 'Rooftop Run',
+  'the-chase': 'The Chase',
+  'sewer-tunnels': 'Sewer Tunnels',
+};
 
 export const BUILT_VARIANTS: ReadonlySet<string> = new Set(['sneak-in', 'crack-the-vaults', 'escape']);
 
@@ -20,6 +36,8 @@ export const LOCATIONS: HeistLocation[] = [
     notorietyLevel: 1,
     entryFee: 0,
     payoutMultiplier: 1,
+    riskStars: 1,
+    tagline: 'Where every crew starts. Tellers, time locks and a two-car response.',
     variantPool: { act1: ['sneak-in'], act2: ['crack-the-vaults'], act3: ['escape'] },
   },
   {
@@ -28,6 +46,8 @@ export const LOCATIONS: HeistLocation[] = [
     notorietyLevel: 4,
     entryFee: 300,
     payoutMultiplier: 1.6,
+    riskStars: 2,
+    tagline: 'Glass cases, a back-room safe and a fence who answers to the wrong people.',
     variantPool: { act1: ['showroom'], act2: ['jewel-cases'], act3: ['rooftop-run'] },
   },
   {
@@ -36,6 +56,8 @@ export const LOCATIONS: HeistLocation[] = [
     notorietyLevel: 8,
     entryFee: 1_000,
     payoutMultiplier: 2.5,
+    riskStars: 3,
+    tagline: "Vivian Crane's floor. A thousand cameras and a cage full of markers.",
     variantPool: { act1: ['disguise'], act2: ['tumblers'], act3: ['the-chase'] },
   },
   {
@@ -44,6 +66,8 @@ export const LOCATIONS: HeistLocation[] = [
     notorietyLevel: 13,
     entryFee: 2_500,
     payoutMultiplier: 4,
+    riskStars: 4,
+    tagline: 'Laser grids, old masters and a painting that hides a door.',
     variantPool: { act1: ['tripwires'], act2: ['combination'], act3: ['sewer-tunnels'] },
   },
   {
@@ -52,6 +76,8 @@ export const LOCATIONS: HeistLocation[] = [
     notorietyLevel: 20,
     entryFee: 6_000,
     payoutMultiplier: 6,
+    riskStars: 5,
+    tagline: 'Where the Obols are struck. Nobody sent you. Every job is different.',
     variantPool: { act1: ACT1_VARIANTS, act2: ACT2_VARIANTS, act3: ACT3_VARIANTS },
   },
 ];
@@ -64,26 +90,25 @@ export function getLocation(id: LocationId): HeistLocation {
   return location;
 }
 
-function playablePool<T extends string>(pool: T[]): T[] {
-  return pool.filter(v => BUILT_VARIANTS.has(v));
-}
-
+// Every game a location can roll must exist, so the Mint opens only when all of them do
 export function isLocationPlayable(id: LocationId): boolean {
   const { variantPool } = getLocation(id);
-  return (
-    playablePool(variantPool.act1).length > 0
-    && playablePool(variantPool.act2).length > 0
-    && playablePool(variantPool.act3).length > 0
-  );
+  return [...variantPool.act1, ...variantPool.act2, ...variantPool.act3].every(v => BUILT_VARIANTS.has(v));
+}
+
+export function locationStatus(id: LocationId, notorietyLevel: number): LocationStatus {
+  if (notorietyLevel < getLocation(id).notorietyLevel) return 'locked';
+  return isLocationPlayable(id) ? 'open' : 'coming-soon';
+}
+
+export function openLocations(notorietyLevel: number): LocationId[] {
+  return LOCATION_IDS.filter(id => locationStatus(id, notorietyLevel) === 'open');
 }
 
 export function buildRunConfig(locationId: LocationId, random: () => number = Math.random): RunConfig {
   if (!isLocationPlayable(locationId)) throw new Error(`Location not playable yet: ${locationId}`);
   const { variantPool } = getLocation(locationId);
-  const pick = <T extends string>(pool: T[]): T => {
-    const playable = playablePool(pool);
-    return playable[Math.floor(random() * playable.length)];
-  };
+  const pick = <T extends string>(pool: T[]): T => pool[Math.floor(random() * pool.length)];
   return {
     locationId,
     act1: pick(variantPool.act1),

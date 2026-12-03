@@ -28,9 +28,12 @@ import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SneakInScreen } from './src/screens/SneakInScreen';
 import { CallingCardScreen } from './src/screens/CallingCardScreen';
 import { SecondChanceScreen } from './src/screens/SecondChanceScreen';
+import { JobBoardScreen } from './src/screens/JobBoardScreen';
+import { LocationIntroScreen } from './src/screens/LocationIntroScreen';
 import { crewMembers } from './src/data/crew';
-import { BANK_RUN, buildRunConfig } from './src/data/locations';
-import { RunConfig } from './src/types/location';
+import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from './src/data/locations';
+import { LOCATION_STORIES } from './src/constants/locationStories';
+import { LocationId, RunConfig } from './src/types/location';
 import { useCrewStore } from './src/store/crewStore';
 import { CrewMemberId } from './src/types/crew';
 import { useEscapeStore } from './src/store/escapeStore';
@@ -66,8 +69,9 @@ import {
   getBaseAct1Bonus,
   JINX_LOSS_PAYOUT_RATE,
   LOSS_PAYOUT_RATE,
+  locationHaul,
 } from './src/utils/heistPayout';
-import { computeHeistNotoriety, previewNotorietyGain } from './src/utils/notoriety';
+import { computeHeistNotoriety, levelForXp, previewNotorietyGain } from './src/utils/notoriety';
 import {
   applyBuyout,
   applyRetry,
@@ -82,7 +86,7 @@ import { SecondChanceState } from './src/types/secondChance';
 import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
-type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover';
+type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro';
 type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
 type UsedBuff = {
   itemId: string;
@@ -253,6 +257,7 @@ export default function App() {
   const [devSummaryData, setDevSummaryData] = useState<DevSummaryData | null>(null);
   const [act3Won, setAct3Won] = useState<boolean | null>(null);
   const [secondChance, setSecondChance] = useState<SecondChanceState>(NO_SECOND_CHANCE);
+  const [entryFeePaid, setEntryFeePaid] = useState(0);
   const [act2VaultResults, setAct2VaultResults] = useState<Act2VaultResult[]>([]);
   const [heistStartInventory, setHeistStartInventory] = useState<Record<string, number> | null>(null);
   const [perkModalConfig, setPerkModalConfig] = useState<{
@@ -298,6 +303,7 @@ export default function App() {
 
   const act1Bonus = act1TimeBonus;
   const totalScore = act1Bonus + act2Score;
+  const heistHaul = locationHaul(totalScore, runConfigRef.current.locationId);
   const totalInventoryCount = inventoryItems.reduce((sum, entry) => sum + entry.quantity, 0);
 
   const inventoryRows = inventoryItems
@@ -414,11 +420,37 @@ export default function App() {
   }
 
   const handleStartGame = () => {
+    const level = levelForXp(useNotorietyStore.getState().xp);
+    const anyTargetScouted = LOCATIONS.some(l => l.id !== 'bank' && locationStatus(l.id, level) !== 'locked');
+    if (anyTargetScouted) {
+      setGameFlow('job-board');
+    } else {
+      beginHeistAt('bank');
+    }
+  };
+
+  const beginHeistAt = (locationId: LocationId) => {
+    const location = getLocation(locationId);
+    if (locationStatus(locationId, levelForXp(useNotorietyStore.getState().xp)) !== 'open') return;
+    const history = useHistoryStore.getState();
+    if (history.lifetimeGold - history.spentGold < location.entryFee) return;
+    if (location.entryFee > 0) history.spendGold(location.entryFee);
+    setEntryFeePaid(location.entryFee);
+    runConfigRef.current = buildRunConfig(locationId);
+    const hasUnseenIntro =
+      !!LOCATION_STORIES[locationId] && !useNotorietyStore.getState().locationIntrosSeen.includes(locationId);
+    if (hasUnseenIntro) {
+      setGameFlow('location-intro');
+    } else {
+      launchHeist();
+    }
+  };
+
+  const launchHeist = () => {
     setDevLaunchAct(null);
     setDevSummaryData(null);
     setHeistStartInventory(toInventoryCounts(useInventoryStore.getState().items));
     setCampaignStartTime(Date.now());
-    runConfigRef.current = buildRunConfig('bank');
     if (useCrewStore.getState().unlockedIds.length > 0) {
       setCrewModalVisible(true);
     } else {
@@ -693,7 +725,7 @@ export default function App() {
     const escapeWon = useEscapeStore.getState().phase === 'won';
     const won = heistEscaped(escapeWon, secondChance);
     const { payoutGold, jinxApplied } = computeHeistPayout({
-      totalScore,
+      totalScore: heistHaul,
       won,
       jinxActive: useCrewStore.getState().activeHeistCrew.includes('jinx'),
     });
@@ -709,6 +741,7 @@ export default function App() {
       act2: act2Record,
       act3: buildAct3Record(escapeWon, jinxApplied),
       ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
+      ...(entryFeePaid > 0 ? { entryFee: entryFeePaid } : {}),
       durationMs: Date.now() - campaignStartTime,
     };
     useHistoryStore.getState().recordHeist(record);
@@ -724,6 +757,7 @@ export default function App() {
     setAct2Record(null);
     setAct3Won(null);
     setSecondChance(NO_SECOND_CHANCE);
+    setEntryFeePaid(0);
     setAct2VaultResults([]);
     setHeistStartInventory(null);
     setDevSummaryData(null);
@@ -750,6 +784,8 @@ export default function App() {
   };
 
   const handleCancelActOne = () => {
+    // Walking away before the break-in costs nothing
+    if (entryFeePaid > 0) useHistoryStore.getState().refundGold(entryFeePaid);
     useSneakInStore.getState().initGame();
     useReckoningStore.getState().initGame();
     useEscapeStore.getState().initGame();
@@ -814,12 +850,29 @@ export default function App() {
             onDismissTutorial={() => dismissTutorial('act3')}
           />
         );
+      case 'job-board':
+        return <JobBoardScreen onSelect={beginHeistAt} onBack={() => setGameFlow('home')} />;
+      case 'location-intro': {
+        const location = getLocation(runConfigRef.current.locationId);
+        const story = LOCATION_STORIES[location.id];
+        if (!story) return null;
+        return (
+          <LocationIntroScreen
+            location={location}
+            story={story}
+            onContinue={() => {
+              useNotorietyStore.getState().markLocationIntroSeen(location.id);
+              launchHeist();
+            }}
+          />
+        );
+      }
       case 'act3-second-chance': {
         const jinxOnLoss = activeHeistCrew.includes('jinx');
         return (
           <SecondChanceScreen
-            totalScore={totalScore}
-            takeFallGold={computeHeistPayout({ totalScore, won: false, jinxActive: jinxOnLoss }).payoutGold}
+            totalScore={heistHaul}
+            takeFallGold={computeHeistPayout({ totalScore: heistHaul, won: false, jinxActive: jinxOnLoss }).payoutGold}
             takeFallRateLabel={`${Math.round((jinxOnLoss ? JINX_LOSS_PAYOUT_RATE : LOSS_PAYOUT_RATE) * 100)}% kept${jinxOnLoss ? ' with Jinx' : ''}`}
             obolBalance={obolBalance}
             options={secondChanceOptions(secondChance, obolBalance)}
@@ -833,7 +886,7 @@ export default function App() {
         const summaryCrewIds = devSummaryData?.crewIds ?? activeHeistCrew;
         const heistWon = heistEscaped(!!act3Won, secondChance);
         const jinxApplied = devSummaryData?.jinxApplied ?? (!heistWon && activeHeistCrew.includes('jinx'));
-        const totalGoldWon = computeHeistPayout({ totalScore, won: heistWon, jinxActive: jinxApplied }).payoutGold;
+        const totalGoldWon = computeHeistPayout({ totalScore: heistHaul, won: heistWon, jinxActive: jinxApplied }).payoutGold;
         const notorietyBreakdown = act1Record && act2Record
           ? computeHeistNotoriety({
             locationId: runConfigRef.current.locationId,
@@ -845,7 +898,9 @@ export default function App() {
           : null;
         return (
           <GameOverScreen
-            totalScore={totalScore}
+            totalScore={heistHaul}
+            payoutMultiplier={getLocation(runConfigRef.current.locationId).payoutMultiplier}
+            entryFee={entryFeePaid}
             won={heistWon}
             secondChance={secondChance}
             totalGoldWon={totalGoldWon}

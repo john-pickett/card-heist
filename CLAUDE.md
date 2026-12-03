@@ -79,7 +79,7 @@ export const useMyStore = create<StoreState>()(
 Navigation lives in `App.tsx` as a state machine with a `screen` prop. No React Navigation library — just conditional rendering with `useState`. Game flow:
 
 ```
-home → act1 → act1bridge → act2 → act2bridge → act3 → gameover → home
+home → [job-board] → [location-intro] → act1 → act1bridge → act2 → act2bridge → act3 → [second-chance] → gameover → home
                          ↗
              (hideout, market, history, settings off home)
 ```
@@ -92,6 +92,11 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `BUILT_VARIANTS` lists variants with a store, screen and bot; a location is playable only when every act has one
 - `HeistRecord` carries `locationId` + `variants`, and act records are tagged unions on `variant` — add a member per new variant in `src/types/history.ts`
 - A new variant needs: a case in App's `startActN` and render switch, a sim bot in `src/sim/heist.ts`, and an entry in `BUILT_VARIANTS`
+- `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`. The Mint opens only when all 12 games exist
+- Start Heist goes through the Job Board once any location past the Bank is scouted (level 4+); before that it starts the Bank directly
+- The entry fee ("crew expenses") is paid when the heist starts and refunded only if the player cancels in Act 1
+- Payouts use `locationHaul(totalScore, locationId)` (score × the location's multiplier) before the win/loss rate — in App and the sim
+- First visit to a location shows its story (`src/constants/locationStories.ts`); seen intros live in `notorietyStore.locationIntrosSeen`
 
 ### Notoriety & Obols
 
@@ -224,6 +229,7 @@ export default function MyScreen({ onComplete }: Props) {
 - Gold math is shared with the app via `src/utils/heistPayout.ts` — change payouts there, never inline in `App.tsx`
 - Each act is reseeded independently per heist so ROI comparisons stay paired
 - `--location <id>` runs heists at a location (default `bank`); unbuilt locations are refused
+- Progression campaigns climb to the best open location whose fee is at most 25% of banked gold (`pickLocation`); `--location` pins one instead
 - Obol spending follows an `ObolPolicy`: none in `fresh`, retry + buy out hauls of 2,000+ in `progression`; `roi` reports gold per Obol for each option
 - A new act variant needs a bot (`playActN(profile)` driving its store) wired into `src/sim/heist.ts`
 - Output JSON goes to `sim-results/` (gitignored)
