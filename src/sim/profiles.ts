@@ -25,11 +25,30 @@ export interface Act3Profile {
   missFourChance: number;
 }
 
+export interface ShowroomProfile {
+  flipMs: number;
+  // Chance a revealed card's position is remembered
+  memory: number;
+}
+
+export interface JewelCasesProfile {
+  strategy: 'pairs-only' | 'basic' | 'sharp';
+}
+
+export interface RooftopProfile {
+  strategy: 'random' | 'greedy' | 'sharp';
+  // Chance of not spotting a playable card and drawing instead
+  missChance: number;
+}
+
 export interface SkillProfile {
   level: SkillLevel;
   act1: Act1Profile;
   act2: Act2Profile;
   act3: Act3Profile;
+  showroom: ShowroomProfile;
+  jewelCases: JewelCasesProfile;
+  rooftop: RooftopProfile;
 }
 
 // Timings are estimates of human pace, not measurements. Calibrate them against
@@ -48,6 +67,9 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     },
     act2: { policy: 'best-fit', randomMoveChance: 0.2, standGap: 1, aceAlwaysHigh: true },
     act3: { discardPolicy: 'random', missRunChance: 0.3, missFourChance: 0.5 },
+    showroom: { flipMs: 1_600, memory: 0.45 },
+    jewelCases: { strategy: 'pairs-only' },
+    rooftop: { strategy: 'random', missChance: 0.2 },
   },
   average: {
     level: 'average',
@@ -62,6 +84,9 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     },
     act2: { policy: 'best-fit', randomMoveChance: 0, standGap: 4, aceAlwaysHigh: false },
     act3: { discardPolicy: 'dead-cards', missRunChance: 0.05, missFourChance: 0.25 },
+    showroom: { flipMs: 1_200, memory: 0.7 },
+    jewelCases: { strategy: 'basic' },
+    rooftop: { strategy: 'greedy', missChance: 0.07 },
   },
   expert: {
     level: 'expert',
@@ -76,5 +101,8 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     },
     act2: { policy: 'optimal', randomMoveChance: 0, standGap: 0, aceAlwaysHigh: false },
     act3: { discardPolicy: 'monte-carlo', missRunChance: 0, missFourChance: 0 },
+    showroom: { flipMs: 850, memory: 0.92 },
+    jewelCases: { strategy: 'sharp' },
+    rooftop: { strategy: 'sharp', missChance: 0 },
   },
 };

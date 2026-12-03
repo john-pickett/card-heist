@@ -1,4 +1,11 @@
-import { HeistRecord } from '../../types/history';
+import {
+  CrackTheVaultsRecord,
+  EscapeRecord,
+  JewelCasesRecord,
+  RooftopRecord,
+  ShowroomRecord,
+  SneakInRecord,
+} from '../../types/history';
 import {
   CAUGHT_XP_RATE,
   CLEAN_ESCAPE_XP,
@@ -17,47 +24,83 @@ import {
   xpForLevel,
 } from '../notoriety';
 
+const BANK_ACT1: SneakInRecord = {
+  variant: 'sneak-in',
+  elapsedMs: 45_000,
+  timedOut: false,
+  baseBonus: 250,
+  timingBonus: 250,
+  bonusCutApplied: false,
+  ticoApplied: false,
+  totalMoves: 10,
+};
+
+const BANK_ACT2: CrackTheVaultsRecord = {
+  variant: 'crack-the-vaults',
+  score: 300,
+  exactHits: 0,
+  busts: 1,
+  aceOnes: 0,
+  aceElevens: 0,
+  allInActive: false,
+  offshoreAccountActive: false,
+  fuzzyMathActive: false,
+  deadlockActive: false,
+  bishopApplied: false,
+};
+
+const BANK_ACT3: EscapeRecord = {
+  variant: 'escape',
+  won: true,
+  playerMelds: 3,
+  playerSets: 1,
+  playerRuns: 2,
+  playerCardsDrawn: 6,
+  policeMelds: 0,
+  policeCardsDrawn: 0,
+  turnsPlayed: 6,
+  alertMoves: 1,
+};
+
+const SHOWROOM: ShowroomRecord = {
+  variant: 'showroom',
+  elapsedMs: 60_000,
+  timedOut: false,
+  tripped: false,
+  baseBonus: 250,
+  timingBonus: 250,
+  bonusCutApplied: false,
+  ticoApplied: false,
+  mismatches: 4,
+  totalFlips: 24,
+};
+
+const JEWEL_CASES: JewelCasesRecord = {
+  variant: 'jewel-cases',
+  score: 600,
+  cases: [
+    { hand: 'pair', gold: 150, nearMissPaid: false, bishopApplied: false },
+    { hand: 'two-pair', gold: 300, nearMissPaid: false, bishopApplied: false },
+    { hand: 'flush', gold: 800, nearMissPaid: false, bishopApplied: false },
+  ],
+  pasteSwapActive: false,
+  deadlockActive: false,
+  bishopApplied: false,
+  morrowApplied: false,
+};
+
+const ROOFTOP: RooftopRecord = {
+  variant: 'rooftop-run',
+  won: true,
+  cardsPlayed: 6,
+  cardsDrawn: 2,
+  eightsPlayed: 1,
+  turnsPlayed: 8,
+  alertMoves: 0,
+};
+
 function heist(overrides: Partial<NotorietyInput> = {}): NotorietyInput {
-  return {
-    locationId: 'bank',
-    won: true,
-    act1: {
-      variant: 'sneak-in',
-      elapsedMs: 45_000,
-      timedOut: false,
-      baseBonus: 250,
-      timingBonus: 250,
-      bonusCutApplied: false,
-      ticoApplied: false,
-      totalMoves: 10,
-    },
-    act2: {
-      variant: 'crack-the-vaults',
-      score: 300,
-      exactHits: 0,
-      busts: 1,
-      aceOnes: 0,
-      aceElevens: 0,
-      allInActive: false,
-      offshoreAccountActive: false,
-      fuzzyMathActive: false,
-      deadlockActive: false,
-      bishopApplied: false,
-    },
-    act3: {
-      variant: 'escape',
-      won: true,
-      playerMelds: 3,
-      playerSets: 1,
-      playerRuns: 2,
-      playerCardsDrawn: 6,
-      policeMelds: 0,
-      policeCardsDrawn: 0,
-      turnsPlayed: 6,
-      alertMoves: 1,
-    },
-    ...overrides,
-  } as HeistRecord;
+  return { locationId: 'bank', won: true, act1: BANK_ACT1, act2: BANK_ACT2, act3: BANK_ACT3, ...overrides };
 }
 
 describe('computeHeistNotoriety', () => {
@@ -77,33 +120,54 @@ describe('computeHeistNotoriety', () => {
 
   test('fast break-in bonus at exactly 30s, not after, not on timeout', () => {
     const at = (elapsedMs: number | null, timedOut = false) =>
-      computeHeistNotoriety(heist({ act1: { ...heist().act1, elapsedMs, timedOut } })).fastBreakIn;
+      computeHeistNotoriety(heist({ act1: { ...BANK_ACT1, elapsedMs, timedOut } })).fastBreakIn;
     expect(at(30_000)).toBe(FAST_BREAK_IN_XP);
     expect(at(30_001)).toBe(0);
     expect(at(null, true)).toBe(0);
   });
 
   test('each exact vault adds XP, even when caught', () => {
-    const r = computeHeistNotoriety(heist({ won: false, act2: { ...heist().act2, exactHits: 3 } }));
+    const r = computeHeistNotoriety(heist({ won: false, act2: { ...BANK_ACT2, exactHits: 3 } }));
     expect(r.perfectHits).toBe(3 * PERFECT_HIT_XP);
   });
 
   test('clean escape needs a win with zero alert moves', () => {
-    const clean = heist({ act3: { ...heist().act3!, alertMoves: 0 } });
+    const clean = heist({ act3: { ...BANK_ACT3, alertMoves: 0 } });
     expect(computeHeistNotoriety(clean).cleanEscape).toBe(CLEAN_ESCAPE_XP);
     expect(computeHeistNotoriety({ ...clean, won: false }).cleanEscape).toBe(0);
   });
 
   test('a bought escape gets the full base but no clean bonus', () => {
-    const bought = heist({ act3: { ...heist().act3!, won: false, alertMoves: 0 } });
+    const bought = heist({ act3: { ...BANK_ACT3, won: false, alertMoves: 0 } });
     const r = computeHeistNotoriety(bought);
     expect(r.base).toBe(100);
     expect(r.cleanEscape).toBe(0);
   });
 
   test('legacy records without alertMoves never get the clean bonus', () => {
-    const { alertMoves: _a, ...legacyAct3 } = heist().act3!;
+    const { alertMoves: _a, ...legacyAct3 } = BANK_ACT3;
     expect(computeHeistNotoriety(heist({ act3: legacyAct3 })).cleanEscape).toBe(0);
+  });
+
+  test('Jewelry Store: fast Showroom, strong Jewel Cases hands and a clean Rooftop Run all count', () => {
+    const jewelry = heist({ locationId: 'jewelry', act1: { ...SHOWROOM, elapsedMs: 35_000 }, act2: JEWEL_CASES, act3: ROOFTOP });
+    const r = computeHeistNotoriety(jewelry);
+    expect(r.base).toBe(150);
+    expect(r.fastBreakIn).toBe(FAST_BREAK_IN_XP);
+    expect(r.perfectHits).toBe(2 * PERFECT_HIT_XP);
+    expect(r.cleanEscape).toBe(CLEAN_ESCAPE_XP);
+  });
+
+  test('Showroom fast bonus needs a finish within 40s', () => {
+    const at = (elapsedMs: number | null) =>
+      computeHeistNotoriety(heist({ act1: { ...SHOWROOM, elapsedMs } })).fastBreakIn;
+    expect(at(40_000)).toBe(FAST_BREAK_IN_XP);
+    expect(at(40_001)).toBe(0);
+    expect(at(null)).toBe(0);
+  });
+
+  test('Rooftop Run with an alert move is not clean', () => {
+    expect(computeHeistNotoriety(heist({ act3: { ...ROOFTOP, alertMoves: 1 } })).cleanEscape).toBe(0);
   });
 
   test('no act 3 record means no clean bonus', () => {
@@ -113,9 +177,9 @@ describe('computeHeistNotoriety', () => {
   test('total sums every part', () => {
     const r = computeHeistNotoriety(
       heist({
-        act1: { ...heist().act1, elapsedMs: 10_000 },
-        act2: { ...heist().act2, exactHits: 2 },
-        act3: { ...heist().act3!, alertMoves: 0 },
+        act1: { ...BANK_ACT1, elapsedMs: 10_000 },
+        act2: { ...BANK_ACT2, exactHits: 2 },
+        act3: { ...BANK_ACT3, alertMoves: 0 },
       }),
     );
     expect(r.total).toBe(100 + FAST_BREAK_IN_XP + 2 * PERFECT_HIT_XP + CLEAN_ESCAPE_XP);

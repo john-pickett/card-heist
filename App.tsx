@@ -26,11 +26,19 @@ import { VaultScreen } from './src/screens/VaultScreen';
 import { DevelopmentScreen } from './src/screens/DevelopmentScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SneakInScreen } from './src/screens/SneakInScreen';
+import { ShowroomScreen } from './src/screens/ShowroomScreen';
+import { JewelCasesScreen } from './src/screens/JewelCasesScreen';
+import { RooftopRunScreen } from './src/screens/RooftopRunScreen';
+import { useShowroomStore } from './src/store/showroomStore';
+import { useJewelCasesStore } from './src/store/jewelCasesStore';
+import { useRooftopStore } from './src/store/rooftopStore';
 import { CallingCardScreen } from './src/screens/CallingCardScreen';
 import { SecondChanceScreen } from './src/screens/SecondChanceScreen';
 import { JobBoardScreen } from './src/screens/JobBoardScreen';
 import { LocationIntroScreen } from './src/screens/LocationIntroScreen';
 import { crewMembers } from './src/data/crew';
+import { crewWorksAt } from './src/utils/crewRules';
+import { itemWorksIn } from './src/utils/marketRules';
 import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from './src/data/locations';
 import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
@@ -65,6 +73,8 @@ import { InventoryEntry } from './src/store/inventoryStore';
 import {
   computeAct1Payout,
   computeAct2Payout,
+  computeJewelCasesPayout,
+  computeShowroomPayout,
   computeHeistPayout,
   getBaseAct1Bonus,
   JINX_LOSS_PAYOUT_RATE,
@@ -367,11 +377,9 @@ export default function App() {
           return;
         }
         const parsed = JSON.parse(raw) as Partial<TutorialSeen>;
-        setTutorialsSeen({
-          act1: !!parsed.act1,
-          act2: !!parsed.act2,
-          act3: !!parsed.act3,
-        });
+        const seen = { ...DEFAULT_TUTORIALS };
+        for (const key of Object.keys(DEFAULT_TUTORIALS) as TutorialAct[]) seen[key] = !!parsed[key];
+        setTutorialsSeen(seen);
       } catch {
         setTutorialsSeen(DEFAULT_TUTORIALS);
       } finally {
@@ -412,9 +420,12 @@ export default function App() {
 
   function getActPerksInInventory(act: MarketItemDefinition['act']): MarketItemDefinition[] {
     const inventory = useInventoryStore.getState().items;
+    const config = runConfigRef.current;
+    const variant = act === 'Act One' ? config.act1 : act === 'Act Two' ? config.act2 : config.act3;
     return MARKET_ITEMS.filter(
       item => item.type === 'perk'
         && item.act === act
+        && itemWorksIn(item, variant)
         && inventory.some(e => e.itemId === item.id && e.quantity > 0)
     );
   }
@@ -451,7 +462,9 @@ export default function App() {
     setDevSummaryData(null);
     setHeistStartInventory(toInventoryCounts(useInventoryStore.getState().items));
     setCampaignStartTime(Date.now());
-    if (useCrewStore.getState().unlockedIds.length > 0) {
+    const locationId = runConfigRef.current.locationId;
+    const crewForJob = crewMembers.filter(m => useCrewStore.getState().unlockedIds.includes(m.id) && crewWorksAt(m, locationId));
+    if (crewForJob.length > 0) {
       setCrewModalVisible(true);
     } else {
       proceedAfterCrewSelection();
@@ -463,6 +476,9 @@ export default function App() {
     switch (variant) {
       case 'sneak-in':
         useSneakInStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
+        break;
+      case 'showroom':
+        useShowroomStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
       default:
         throw new Error(`Act 1 variant not built: ${variant}`);
@@ -476,17 +492,23 @@ export default function App() {
       case 'crack-the-vaults':
         useReckoningStore.getState().initGame(perkIds);
         break;
+      case 'jewel-cases':
+        useJewelCasesStore.getState().initGame(perkIds);
+        break;
       default:
         throw new Error(`Act 2 variant not built: ${variant}`);
     }
     setGameFlow('act2');
   };
 
-  const startAct3 = () => {
+  const startAct3 = (perkIds: string[] = []) => {
     const variant = runConfigRef.current.act3;
     switch (variant) {
       case 'escape':
         useEscapeStore.getState().initGame();
+        break;
+      case 'rooftop-run':
+        useRooftopStore.getState().initGame(perkIds);
         break;
       default:
         throw new Error(`Act 3 variant not built: ${variant}`);
@@ -623,6 +645,30 @@ export default function App() {
     setGameFlow('act1-bridge');
   };
 
+  const handleShowroomEnd = () => {
+    const state = useShowroomStore.getState();
+    const timedOut = state.phase === 'timeout';
+    const tripped = state.phase === 'tripped';
+    const payout = computeShowroomPayout({
+      startTime: state.startTime,
+      endTime: state.endTime,
+      failed: timedOut || tripped,
+      bonusCutActive: state.bonusCutActive,
+      ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
+    });
+    if (payout.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
+    setAct1TimeBonus(payout.timingBonus);
+    setAct1Record({
+      variant: 'showroom',
+      ...payout,
+      timedOut,
+      tripped,
+      mismatches: state.mismatches,
+      totalFlips: state.totalFlips,
+    });
+    setGameFlow('act1-bridge');
+  };
+
   const handleContinueToAct2 = () => {
     const perks = getActPerksInInventory('Act Two');
     if (perks.length > 0) {
@@ -659,6 +705,29 @@ export default function App() {
     setGameFlow('act2-bridge');
   };
 
+  const handleJewelCasesEnd = () => {
+    const state = useJewelCasesStore.getState();
+    const crew = useCrewStore.getState().activeHeistCrew;
+    const { score, caseResults, bishopApplied, morrowApplied } = computeJewelCasesPayout({
+      cases: state.cases,
+      bishopActive: crew.includes('bishop'),
+      morrowActive: crew.includes('morrow'),
+    });
+    setAct2Score(score);
+    setAct2VaultResults([]);
+    setAct2Record({
+      variant: 'jewel-cases',
+      score,
+      cases: caseResults,
+      pasteSwapActive: state.pasteSwapActive,
+      secondDrawActive: state.secondDrawActive,
+      deadlockActive: state.deadlockActive,
+      bishopApplied,
+      morrowApplied,
+    });
+    setGameFlow('act2-bridge');
+  };
+
   const handleContinueToAct3 = () => {
     const perks = getActPerksInInventory('Act Three');
     if (perks.length > 0) {
@@ -677,8 +746,7 @@ export default function App() {
     } else if (act === 'act2') {
       startAct2(selectedIds);
     } else if (act === 'act3') {
-      // Wire selectedIds into the Act 3 store when Act Three perks are added
-      startAct3();
+      startAct3(selectedIds);
     }
   };
 
@@ -703,7 +771,25 @@ export default function App() {
     setGameFlow('act3-gameover');
   };
 
+  const act3GameWon = () =>
+    runConfigRef.current.act3 === 'rooftop-run'
+      ? useRooftopStore.getState().phase === 'won'
+      : useEscapeStore.getState().phase === 'won';
+
   const buildAct3Record = (won: boolean, jinxApplied: boolean): Act3Record => {
+    if (runConfigRef.current.act3 === 'rooftop-run') {
+      const rooftop = useRooftopStore.getState();
+      return {
+        variant: 'rooftop-run',
+        won,
+        jinxApplied,
+        cardsPlayed: rooftop.cardsPlayed,
+        cardsDrawn: rooftop.cardsDrawn,
+        eightsPlayed: rooftop.eightsPlayed,
+        turnsPlayed: rooftop.turnsPlayed,
+        alertMoves: rooftop.alertMoves,
+      };
+    }
     const escapeState = useEscapeStore.getState();
     return {
       variant: 'escape',
@@ -722,7 +808,7 @@ export default function App() {
 
   const recordCurrentHeist = () => {
     if (!campaignStartTime || !act1Record || !act2Record) return;
-    const escapeWon = useEscapeStore.getState().phase === 'won';
+    const escapeWon = act3GameWon();
     const won = heistEscaped(escapeWon, secondChance);
     const { payoutGold, jinxApplied } = computeHeistPayout({
       totalScore: heistHaul,
@@ -796,6 +882,16 @@ export default function App() {
   const renderHomeTab = () => {
     switch (gameFlow) {
       case 'act1':
+        if (runConfigRef.current.act1 === 'showroom') {
+          return (
+            <ShowroomScreen
+              onGameEnd={handleShowroomEnd}
+              onCancelHeist={handleCancelActOne}
+              showTutorial={tutorialsReady && !tutorialsSeen.showroom}
+              onDismissTutorial={() => dismissTutorial('showroom')}
+            />
+          );
+        }
         if (runConfigRef.current.act1 !== 'sneak-in') return null;
         return (
           <SneakInScreen
@@ -808,18 +904,29 @@ export default function App() {
       case 'act1-bridge':
         return (
           <Act1BridgeScreen
+            variants={runConfigRef.current}
             elapsedMs={act1Record?.elapsedMs ?? null}
             timedOut={act1Record?.timedOut ?? false}
+            tripped={act1Record?.variant === 'showroom' && act1Record.tripped}
             baseBonus={act1Record?.baseBonus ?? 0}
             timingBonus={act1Record?.timingBonus ?? 0}
             bonusCutApplied={act1Record?.bonusCutApplied ?? false}
             ticoApplied={act1Record?.ticoApplied ?? false}
-            crewIds={activeHeistCrew.filter(id => id === 'knuckles' || id === 'tico')}
+            crewIds={activeHeistCrew.filter(id => id === 'knuckles' || id === 'tico' || id === 'magpie')}
             cumulativeGold={act1Bonus}
             onContinue={handleContinueToAct2}
           />
         );
       case 'act2':
+        if (runConfigRef.current.act2 === 'jewel-cases') {
+          return (
+            <JewelCasesScreen
+              onGameEnd={handleJewelCasesEnd}
+              showTutorial={tutorialsReady && !tutorialsSeen['jewel-cases']}
+              onDismissTutorial={() => dismissTutorial('jewel-cases')}
+            />
+          );
+        }
         if (runConfigRef.current.act2 !== 'crack-the-vaults') return null;
         return (
           <VaultScreen
@@ -836,11 +943,20 @@ export default function App() {
             cumulativeGold={totalScore}
             vaultResults={act2VaultResults}
             act2Record={act2Record}
-            crewIds={activeHeistCrew.filter(id => id === 'bishop' || id === 'deadlock')}
+            crewIds={activeHeistCrew.filter(id => id === 'bishop' || id === 'deadlock' || id === 'morrow')}
             onContinue={handleContinueToAct3}
           />
         );
       case 'act3':
+        if (runConfigRef.current.act3 === 'rooftop-run') {
+          return (
+            <RooftopRunScreen
+              onGameOver={handleAct3GameOver}
+              showTutorial={tutorialsReady && !tutorialsSeen['rooftop-run']}
+              onDismissTutorial={() => dismissTutorial('rooftop-run')}
+            />
+          );
+        }
         if (runConfigRef.current.act3 !== 'escape') return null;
         return (
           <EscapeScreen
@@ -898,6 +1014,7 @@ export default function App() {
           : null;
         return (
           <GameOverScreen
+            variants={runConfigRef.current}
             totalScore={heistHaul}
             payoutMultiplier={getLocation(runConfigRef.current.locationId).payoutMultiplier}
             entryFee={entryFeePaid}
@@ -1079,6 +1196,7 @@ export default function App() {
 
           <CrewSelectionModal
             visible={crewModalVisible}
+            locationId={runConfigRef.current.locationId}
             onApply={handleCrewModalApply}
           />
 

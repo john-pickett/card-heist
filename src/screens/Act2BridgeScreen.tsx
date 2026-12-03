@@ -4,6 +4,10 @@ import { Act2Record, Act2VaultResult } from '../types/history';
 import { CrewMemberId } from '../types/crew';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
 import { BISHOP_MULTIPLIER, exactMultiplier } from '../utils/vaultRules';
+import { POKER_HAND_LABELS } from '../utils/pokerHands';
+import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER } from '../constants/jewelryBalance';
+import { ACT2_DEPARTURE } from '../constants/actCopy';
+import { VARIANT_NAMES } from '../data/locations';
 import theme from '../theme';
 
 interface Props {
@@ -25,8 +29,10 @@ export function Act2BridgeScreen({
   crewIds,
   onContinue,
 }: Props) {
+  const vaultRecord = act2Record?.variant === 'crack-the-vaults' ? act2Record : null;
+  const casesRecord = act2Record?.variant === 'jewel-cases' ? act2Record : null;
   const anyBuffActive =
-    act2Record?.allInActive || act2Record?.offshoreAccountActive || act2Record?.fuzzyMathActive;
+    vaultRecord?.allInActive || vaultRecord?.offshoreAccountActive || vaultRecord?.fuzzyMathActive || casesRecord?.pasteSwapActive || casesRecord?.secondDrawActive;
 
   return (
     <View style={styles.screen}>
@@ -36,10 +42,35 @@ export function Act2BridgeScreen({
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.heading}>ACT 2 COMPLETE</Text>
-        <Text style={styles.subheading}>CRACK THE VAULTS</Text>
+        <Text style={styles.subheading}>{VARIANT_NAMES[act2Record?.variant ?? 'crack-the-vaults'].toUpperCase()}</Text>
 
         {/* Per-vault breakdown */}
-        {vaultResults.length > 0 && (
+        {casesRecord && (
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>CASE RESULTS</Text>
+            {casesRecord.cases.map((c, i) => (
+              <View key={i} style={styles.vaultRow}>
+                <View style={styles.vaultRowLeft}>
+                  <Text style={styles.vaultRowLabel}>Case {i + 1}</Text>
+                  <Text style={styles.vaultRowSub}>
+                    {POKER_HAND_LABELS[c.hand]}
+                    {c.nearMissPaid ? ` · Deadlock pays ${POKER_HAND_LABELS[DEADLOCK_PAYS_AS]}` : ''}
+                  </Text>
+                </View>
+                <View style={styles.vaultRowRight}>
+                  {c.bishopApplied && (
+                    <View style={[styles.resultBadge, styles.resultBadgeBishop]}>
+                      <Text style={styles.resultBadgeTextBishop}>BISHOP ×{JEWEL_BISHOP_MULTIPLIER}</Text>
+                    </View>
+                  )}
+                  <Text style={[styles.vaultGold, c.hand !== 'nothing' && styles.vaultGoldExact]}>+{c.gold}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {vaultRecord && vaultResults.length > 0 && (
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>VAULT RESULTS</Text>
             {vaultResults.map((vr) => (
@@ -53,7 +84,7 @@ export function Act2BridgeScreen({
                 <View style={styles.vaultRowRight}>
                   {vr.result === 'exact' && !vr.bishopApplied && (
                     <View style={[styles.resultBadge, styles.resultBadgeExact]}>
-                      <Text style={styles.resultBadgeTextExact}>EXACT ×{exactMultiplier(!!act2Record?.deadlockActive)}</Text>
+                      <Text style={styles.resultBadgeTextExact}>EXACT ×{exactMultiplier(!!vaultRecord.deadlockActive)}</Text>
                     </View>
                   )}
                   {vr.bishopApplied && (
@@ -89,7 +120,7 @@ export function Act2BridgeScreen({
         <CrewBonusesPanel crewIds={crewIds} />
 
         <View style={styles.storyBox}>
-          <Text style={styles.storyTitle}>The vaults are open.</Text>
+          <Text style={styles.storyTitle}>{ACT2_DEPARTURE[act2Record?.variant ?? 'crack-the-vaults']}</Text>
           <Text style={styles.storyText}>
             Cash is in hand and alarms are waking up the city. You are carrying{' '}
             <Text style={styles.storyGold}>{cumulativeGold} gold</Text> into the final stretch.
@@ -101,21 +132,35 @@ export function Act2BridgeScreen({
         {anyBuffActive && (
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>BUFFS ACTIVE</Text>
-            {act2Record?.allInActive && (
+            {casesRecord?.secondDrawActive && (
+              <View style={styles.buffRow}>
+                <Text style={styles.buffIcon}>🔁</Text>
+                <Text style={styles.buffLabel}>Second Draw</Text>
+                <Text style={styles.buffDesc}>Two draws per case</Text>
+              </View>
+            )}
+            {casesRecord?.pasteSwapActive && (
+              <View style={styles.buffRow}>
+                <Text style={styles.buffIcon}>💎</Text>
+                <Text style={styles.buffLabel}>Paste Swap</Text>
+                <Text style={styles.buffDesc}>Deuces were wild</Text>
+              </View>
+            )}
+            {vaultRecord?.allInActive && (
               <View style={styles.buffRow}>
                 <Text style={styles.buffIcon}>🃏</Text>
                 <Text style={styles.buffLabel}>All In</Text>
                 <Text style={styles.buffDesc}>Double target for each vault</Text>
               </View>
             )}
-            {act2Record?.offshoreAccountActive && (
+            {vaultRecord?.offshoreAccountActive && (
               <View style={styles.buffRow}>
                 <Text style={styles.buffIcon}>🏦</Text>
                 <Text style={styles.buffLabel}>Offshore Account</Text>
                 <Text style={styles.buffDesc}>Unlock a new vault</Text>
               </View>
             )}
-            {act2Record?.fuzzyMathActive && (
+            {vaultRecord?.fuzzyMathActive && (
               <View style={styles.buffRow}>
                 <Text style={styles.buffIcon}>🧮</Text>
                 <Text style={styles.buffLabel}>Fuzzy Math</Text>

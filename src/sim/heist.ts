@@ -6,12 +6,25 @@ import { useInventoryStore } from '../store/inventoryStore';
 import { useObolStore } from '../store/obolStore';
 import { useReckoningStore } from '../store/vaultStore';
 import { useSneakInStore } from '../store/sneakInStore';
+import { useShowroomStore } from '../store/showroomStore';
+import { useJewelCasesStore } from '../store/jewelCasesStore';
+import { useRooftopStore } from '../store/rooftopStore';
+import { PokerHand } from '../types/jewelCases';
+import { handRankIndex } from '../utils/pokerHands';
 import { CrewMemberId } from '../types/crew';
-import { HeistRecord } from '../types/history';
-import { LocationId, RunConfig } from '../types/location';
-import { MarketAct } from '../types/market';
+import { Act1Record, Act2Record, HeistRecord } from '../types/history';
+import { Act1VariantId, Act2VariantId, Act3VariantId, LocationId, RunConfig } from '../types/location';
+import { GameVariantId, MarketAct } from '../types/market';
+import { itemWorksIn } from '../utils/marketRules';
 import { SecondChanceState } from '../types/secondChance';
-import { computeAct1Payout, computeAct2Payout, computeHeistPayout, locationHaul } from '../utils/heistPayout';
+import {
+  computeAct1Payout,
+  computeAct2Payout,
+  computeHeistPayout,
+  computeJewelCasesPayout,
+  computeShowroomPayout,
+  locationHaul,
+} from '../utils/heistPayout';
 import {
   applyBuyout,
   applyRetry,
@@ -24,6 +37,9 @@ import {
 import { Act1BotResult, playAct1 } from './act1Bot';
 import { Act2BotResult, playAct2 } from './act2Bot';
 import { Act3BotResult, playAct3 } from './act3Bot';
+import { playShowroom } from './showroomBot';
+import { playJewelCases } from './jewelCasesBot';
+import { playRooftop } from './rooftopBot';
 import { SimClock } from './clock';
 import { SkillLevel, SkillProfile } from './profiles';
 import { deriveSeed, mulberry32, seedGlobalRandom } from './rng';
@@ -35,7 +51,8 @@ export interface HeistResult {
   crew: CrewMemberId[];
   perksSelected: string[];
   toolsUsed: string[];
-  act1: Act1BotResult & { elapsedMs: number | null; baseBonus: number; gold: number; totalMoves: number };
+  // Showroom maps flips to placements and mismatches to backtracks
+  act1: Act1BotResult & { elapsedMs: number | null; baseBonus: number; gold: number; totalMoves: number; tripped: boolean };
   act2: Act2BotResult & {
     gold: number;
     exactHits: number;
@@ -44,6 +61,8 @@ export interface HeistResult {
     aceElevens: number;
     bishopApplied: boolean;
     vaults: { target: number; sum: number; result: 'exact' | 'busted' | 'under' }[];
+    // Jewel Cases: final hand per case; exactHits counts two pair or better, busts count empty cases
+    hands: PokerHand[];
   };
   act3: Act3BotResult; // first escape attempt, so escape-rate stats stay comparable
   retryAct3: Act3BotResult | null;
@@ -56,10 +75,10 @@ export interface HeistResult {
   record: HeistRecord;
 }
 
-function ownedPerks(act: MarketAct): string[] {
+function ownedPerks(act: MarketAct, variant: GameVariantId): string[] {
   const items = useInventoryStore.getState().items;
   return MARKET_ITEMS.filter(
-    item => item.type === 'perk' && item.act === act && items.some(e => e.itemId === item.id && e.quantity > 0),
+    item => item.type === 'perk' && item.act === act && itemWorksIn(item, variant) && items.some(e => e.itemId === item.id && e.quantity > 0),
   ).map(item => item.id);
 }
 
@@ -84,6 +103,215 @@ function withSeed<T>(seed: number, fn: () => T): T {
   }
 }
 
+type Act1Outcome = { result: HeistResult['act1']; record: Act1Record };
+type Act2Outcome = { result: HeistResult['act2']; record: Act2Record };
+
+function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: CrewMemberId[], perks: string[], clock: SimClock): Act1Outcome {
+  switch (variant) {
+    case 'sneak-in': {
+      useSneakInStore.getState().initGame(crew, perks);
+      const bot = playAct1(profile.act1, clock);
+      const sneak = useSneakInStore.getState();
+      const pay = computeAct1Payout({
+        startTime: sneak.startTime,
+        endTime: sneak.endTime,
+        timedOut: sneak.phase === 'timeout',
+        bonusCutActive: sneak.bonusCutActive,
+        ticoActive: crew.includes('tico'),
+      });
+      if (pay.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
+      return {
+        result: { ...bot, elapsedMs: pay.elapsedMs, baseBonus: pay.baseBonus, gold: pay.timingBonus, totalMoves: sneak.totalMoves, tripped: false },
+        record: {
+          variant,
+          elapsedMs: pay.elapsedMs,
+          timedOut: bot.timedOut,
+          baseBonus: pay.baseBonus,
+          timingBonus: pay.timingBonus,
+          bonusCutApplied: pay.bonusCutApplied,
+          ticoApplied: pay.ticoApplied,
+          totalMoves: sneak.totalMoves,
+        },
+      };
+    }
+    case 'showroom': {
+      useShowroomStore.getState().initGame(crew, perks);
+      const bot = playShowroom(profile.showroom, clock);
+      const room = useShowroomStore.getState();
+      const pay = computeShowroomPayout({
+        startTime: room.startTime,
+        endTime: room.endTime,
+        failed: !bot.completed,
+        bonusCutActive: room.bonusCutActive,
+        ticoActive: crew.includes('tico'),
+      });
+      if (pay.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
+      return {
+        result: {
+          completed: bot.completed,
+          timedOut: bot.timedOut || bot.tripped,
+          tripped: bot.tripped,
+          placements: bot.flips,
+          backtracks: bot.mismatches,
+          toolsUsed: bot.toolsUsed,
+          elapsedMs: pay.elapsedMs,
+          baseBonus: pay.baseBonus,
+          gold: pay.timingBonus,
+          totalMoves: room.totalFlips,
+        },
+        record: {
+          variant,
+          ...pay,
+          timedOut: bot.timedOut,
+          tripped: bot.tripped,
+          mismatches: room.mismatches,
+          totalFlips: room.totalFlips,
+        },
+      };
+    }
+    default:
+      return unbuilt('Act 1', variant);
+  }
+}
+
+function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: CrewMemberId[], perks: string[]): Act2Outcome {
+  switch (variant) {
+    case 'crack-the-vaults': {
+      useReckoningStore.getState().initGame(perks);
+      const bot = playAct2(profile.act2);
+      const vault = useReckoningStore.getState();
+      const pay = computeAct2Payout({
+        vaults: vault.vaults,
+        finalScore: vault.finalScore,
+        fuzzyMathActive: vault.fuzzyMathActive,
+        deadlockActive: vault.deadlockActive,
+        bishopActive: crew.includes('bishop'),
+      });
+      return {
+        result: {
+          ...bot,
+          gold: pay.score,
+          exactHits: vault.exactHits,
+          busts: vault.busts,
+          aceOnes: vault.aceOnes,
+          aceElevens: vault.aceElevens,
+          bishopApplied: pay.bishopApplied,
+          vaults: pay.vaultResults.map(v => ({ target: v.target, sum: v.sum, result: v.result })),
+          hands: [],
+        },
+        record: {
+          variant,
+          score: pay.score,
+          exactHits: vault.exactHits,
+          busts: vault.busts,
+          aceOnes: vault.aceOnes,
+          aceElevens: vault.aceElevens,
+          allInActive: vault.allInActive,
+          offshoreAccountActive: vault.offshoreAccountActive,
+          fuzzyMathActive: vault.fuzzyMathActive,
+          deadlockActive: vault.deadlockActive,
+          bishopApplied: pay.bishopApplied,
+        },
+      };
+    }
+    case 'jewel-cases': {
+      useJewelCasesStore.getState().initGame(perks);
+      const bot = playJewelCases(profile.jewelCases);
+      const state = useJewelCasesStore.getState();
+      const pay = computeJewelCasesPayout({
+        cases: state.cases,
+        bishopActive: crew.includes('bishop'),
+        morrowActive: crew.includes('morrow'),
+      });
+      const hands = pay.caseResults.map(c => c.hand);
+      return {
+        result: {
+          cardsPlaced: bot.draws,
+          manualStands: 0,
+          forcedBusts: 0,
+          toolsUsed: bot.toolsUsed,
+          gold: pay.score,
+          exactHits: hands.filter(h => handRankIndex(h) >= handRankIndex('two-pair')).length,
+          busts: pay.caseResults.filter(c => c.hand === 'nothing' && !c.nearMissPaid).length,
+          aceOnes: 0,
+          aceElevens: 0,
+          bishopApplied: pay.bishopApplied,
+          vaults: [],
+          hands,
+        },
+        record: {
+          variant,
+          score: pay.score,
+          cases: pay.caseResults,
+          pasteSwapActive: state.pasteSwapActive,
+          secondDrawActive: state.secondDrawActive,
+          deadlockActive: state.deadlockActive,
+          bishopApplied: pay.bishopApplied,
+          morrowApplied: pay.morrowApplied,
+        },
+      };
+    }
+    default:
+      return unbuilt('Act 2', variant);
+  }
+}
+
+function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, perks: string[]): Act3BotResult {
+  switch (variant) {
+    case 'escape':
+      useEscapeStore.getState().initGame();
+      return playAct3(profile.act3);
+    case 'rooftop-run': {
+      useRooftopStore.getState().initGame(perks);
+      const bot = playRooftop(profile.rooftop);
+      const roof = useRooftopStore.getState();
+      return {
+        won: bot.won,
+        turns: bot.turns,
+        melds: roof.cardsPlayed,
+        fourCardMelds: 0,
+        discardTurns: bot.draws,
+        cardsDiscarded: 0,
+        toolsUsed: bot.toolsUsed,
+        hitTurnLimit: bot.hitTurnLimit,
+      };
+    }
+    default:
+      return unbuilt('Act 3', variant);
+  }
+}
+
+// Reads the store the act's last game left behind, so it reflects a retry
+function act3Record(variant: Act3VariantId, won: boolean, jinxApplied: boolean): HeistRecord['act3'] {
+  if (variant === 'rooftop-run') {
+    const roof = useRooftopStore.getState();
+    return {
+      variant,
+      won,
+      jinxApplied,
+      cardsPlayed: roof.cardsPlayed,
+      cardsDrawn: roof.cardsDrawn,
+      eightsPlayed: roof.eightsPlayed,
+      turnsPlayed: roof.turnsPlayed,
+      alertMoves: roof.alertMoves,
+    };
+  }
+  const escape = useEscapeStore.getState();
+  return {
+    variant: 'escape',
+    won,
+    jinxApplied,
+    playerMelds: escape.playerMelds,
+    playerSets: escape.playerSets,
+    playerRuns: escape.playerRuns,
+    playerCardsDrawn: escape.playerCardsDrawn,
+    policeMelds: escape.policeMelds,
+    policeCardsDrawn: escape.policeCardsDrawn,
+    turnsPlayed: escape.turnsPlayed,
+    alertMoves: escape.alertMoves,
+  };
+}
+
 export function runHeist(params: {
   profile: SkillProfile;
   crew: CrewMemberId[];
@@ -95,46 +323,18 @@ export function runHeist(params: {
   const { profile, crew, seed, clock, locationId = 'bank', obolPolicy = NO_OBOL_POLICY } = params;
   // Own RNG stream so rolling the run never shifts the per-act seeds
   const run = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)));
-  if (run.act1 !== 'sneak-in') unbuilt('Act 1', run.act1);
-  if (run.act2 !== 'crack-the-vaults') unbuilt('Act 2', run.act2);
-  if (run.act3 !== 'escape') unbuilt('Act 3', run.act3);
   useCrewStore.getState().setActiveHeistCrew(crew);
   const act1Start = clock.now();
 
-  const act1Perks = ownedPerks('Act One');
-  const act1Bot = withSeed(deriveSeed(seed, 1), () => {
-    useSneakInStore.getState().initGame(crew, act1Perks);
-    return playAct1(profile.act1, clock);
-  });
-  const sneak = useSneakInStore.getState();
-  const act1Pay = computeAct1Payout({
-    startTime: sneak.startTime,
-    endTime: sneak.endTime,
-    timedOut: sneak.phase === 'timeout',
-    bonusCutActive: sneak.bonusCutActive,
-    ticoActive: crew.includes('tico'),
-  });
-  if (act1Pay.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
+  const act1Perks = ownedPerks('Act One', run.act1);
+  const act1 = withSeed(deriveSeed(seed, 1), () => playAct1Variant(run.act1, profile, crew, act1Perks, clock));
 
-  const act2Perks = ownedPerks('Act Two');
-  const act2Bot = withSeed(deriveSeed(seed, 2), () => {
-    useReckoningStore.getState().initGame(act2Perks);
-    return playAct2(profile.act2);
-  });
-  const vault = useReckoningStore.getState();
-  const act2Pay = computeAct2Payout({
-    vaults: vault.vaults,
-    finalScore: vault.finalScore,
-    fuzzyMathActive: vault.fuzzyMathActive,
-    deadlockActive: vault.deadlockActive,
-    bishopActive: crew.includes('bishop'),
-  });
+  const act2Perks = ownedPerks('Act Two', run.act2);
+  const act2 = withSeed(deriveSeed(seed, 2), () => playAct2Variant(run.act2, profile, crew, act2Perks));
 
-  const act3Bot = withSeed(deriveSeed(seed, 3), () => {
-    useEscapeStore.getState().initGame();
-    return playAct3(profile.act3);
-  });
-  const totalScore = act1Pay.timingBonus + act2Pay.score;
+  const act3Perks = ownedPerks('Act Three', run.act3);
+  const act3Bot = withSeed(deriveSeed(seed, 3), () => playAct3Variant(run.act3, profile, act3Perks));
+  const totalScore = act1.result.gold + act2.result.gold;
   const haul = locationHaul(totalScore, run.locationId);
 
   let secondChance = NO_SECOND_CHANCE;
@@ -143,10 +343,7 @@ export function runHeist(params: {
   if (!act3Bot.won && obolPolicy.retry && secondChanceOptions(secondChance, obols()).canRetry) {
     useObolStore.getState().spendObols(RETRY_OBOL_COST);
     secondChance = applyRetry(secondChance);
-    retryAct3 = withSeed(deriveSeed(seed, 4), () => {
-      useEscapeStore.getState().initGame();
-      return playAct3(profile.act3);
-    });
+    retryAct3 = withSeed(deriveSeed(seed, 4), () => playAct3Variant(run.act3, profile, []));
   }
   const escapeWon = retryAct3 ? retryAct3.won : act3Bot.won;
   if (
@@ -159,7 +356,6 @@ export function runHeist(params: {
     secondChance = applyBuyout(secondChance);
   }
   const won = heistEscaped(escapeWon, secondChance);
-  const escape = useEscapeStore.getState();
 
   const { payoutGold, jinxApplied } = computeHeistPayout({
     totalScore: haul,
@@ -174,42 +370,9 @@ export function runHeist(params: {
     variants: { act1: run.act1, act2: run.act2, act3: run.act3 },
     won,
     totalGold: payoutGold,
-    act1: {
-      variant: run.act1,
-      elapsedMs: act1Pay.elapsedMs,
-      timedOut: act1Bot.timedOut,
-      baseBonus: act1Pay.baseBonus,
-      timingBonus: act1Pay.timingBonus,
-      bonusCutApplied: act1Pay.bonusCutApplied,
-      ticoApplied: act1Pay.ticoApplied,
-      totalMoves: sneak.totalMoves,
-    },
-    act2: {
-      variant: run.act2,
-      score: act2Pay.score,
-      exactHits: vault.exactHits,
-      busts: vault.busts,
-      aceOnes: vault.aceOnes,
-      aceElevens: vault.aceElevens,
-      allInActive: vault.allInActive,
-      offshoreAccountActive: vault.offshoreAccountActive,
-      fuzzyMathActive: vault.fuzzyMathActive,
-      deadlockActive: vault.deadlockActive,
-      bishopApplied: act2Pay.bishopApplied,
-    },
-    act3: {
-      variant: run.act3,
-      won: escapeWon,
-      jinxApplied,
-      playerMelds: escape.playerMelds,
-      playerSets: escape.playerSets,
-      playerRuns: escape.playerRuns,
-      playerCardsDrawn: escape.playerCardsDrawn,
-      policeMelds: escape.policeMelds,
-      policeCardsDrawn: escape.policeCardsDrawn,
-      turnsPlayed: escape.turnsPlayed,
-      alertMoves: escape.alertMoves,
-    },
+    act1: act1.record,
+    act2: act2.record,
+    act3: act3Record(run.act3, escapeWon, jinxApplied),
     ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
     durationMs: clock.now() - act1Start,
   };
@@ -219,25 +382,10 @@ export function runHeist(params: {
     seed,
     run,
     crew,
-    perksSelected: [...act1Perks, ...act2Perks],
-    toolsUsed: [...act1Bot.toolsUsed, ...act2Bot.toolsUsed, ...act3Bot.toolsUsed, ...(retryAct3?.toolsUsed ?? [])],
-    act1: {
-      ...act1Bot,
-      elapsedMs: act1Pay.elapsedMs,
-      baseBonus: act1Pay.baseBonus,
-      gold: act1Pay.timingBonus,
-      totalMoves: sneak.totalMoves,
-    },
-    act2: {
-      ...act2Bot,
-      gold: act2Pay.score,
-      exactHits: vault.exactHits,
-      busts: vault.busts,
-      aceOnes: vault.aceOnes,
-      aceElevens: vault.aceElevens,
-      bishopApplied: act2Pay.bishopApplied,
-      vaults: act2Pay.vaultResults.map(v => ({ target: v.target, sum: v.sum, result: v.result })),
-    },
+    perksSelected: [...act1Perks, ...act2Perks, ...act3Perks],
+    toolsUsed: [...act1.result.toolsUsed, ...act2.result.toolsUsed, ...act3Bot.toolsUsed, ...(retryAct3?.toolsUsed ?? [])],
+    act1: act1.result,
+    act2: act2.result,
     act3: act3Bot,
     retryAct3,
     secondChance,

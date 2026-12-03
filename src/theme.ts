@@ -63,6 +63,21 @@ const theme = {
     obolIron: '#1c1c1c',
     xpTrack: 'rgba(0,0,0,0.3)',
   },
+  // Act-screen table color per location
+  locationFelt: {
+    bank: '#2d6a4f',
+    jewelry: '#1d3f5e',
+    casino: '#5c1d1d',
+    museum: '#3d2c4f',
+    mint: '#4d4118',
+  },
+  locationPanel: {
+    bank: '#1b4332',
+    jewelry: '#122a40',
+    casino: '#3d1212',
+    museum: '#281c35',
+    mint: '#332b10',
+  },
   locationAccents: {
     bank: '#40916c',
     jewelry: '#5dade2',

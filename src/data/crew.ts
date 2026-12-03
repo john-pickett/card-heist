@@ -67,4 +67,37 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 7500, // 7500
         imageSource: require('../../assets/images/crew/jinx.png')
     },
+    {
+        id: 'magpie',
+        fullName: 'Ines "Magpie" Varga',
+        nickname: 'Magpie',
+        flavorText: 'She never forgets a stone.',
+        bio: 'Ines spent a decade appraising estate jewelry before she started appraising the estates. One glance at a tray and she can tell you where every piece sits, what it is worth and who will miss it.',
+        effect: 'Before the Showroom clock starts, Magpie shows you every card for three seconds.',
+        summary: 'Showroom: a 3-second look at every card',
+        cost: __DEV__ ? 1 : 3500,
+        locationId: 'jewelry',
+    },
+    {
+        id: 'morrow',
+        fullName: 'Fence Morrow',
+        nickname: 'Morrow',
+        flavorText: 'Matched sets move faster.',
+        bio: 'Morrow has moved stolen jewelry through four countries without ever touching a stone himself. He pays a premium for matched sets, and he always has a buyer waiting.',
+        effect: 'At the Jewel Cases, a pair or better pays 1.5x.',
+        summary: 'Jewel Cases: pair or better pays 1.5x',
+        cost: __DEV__ ? 1 : 4500,
+        locationId: 'jewelry',
+    },
+    {
+        id: 'spider',
+        fullName: 'Spider Okafor',
+        nickname: 'Spider',
+        flavorText: 'Every ledge is a shortcut.',
+        bio: 'A former stunt rigger who found the rooftops paid better than the movies. Spider sees routes across the skyline that no patrol car can follow.',
+        effect: 'On the Rooftop Run, a card played on a matching rank covers two steps.',
+        summary: 'Rooftop Run: rank matches move 2 steps',
+        cost: __DEV__ ? 1 : 4500,
+        locationId: 'jewelry',
+    },
 ];

@@ -5,6 +5,11 @@ import { SneakInSolutionModal } from '../components/SneakInSolutionModal';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
 import { useSneakInStore } from '../store/sneakInStore';
 import { CrewMemberId } from '../types/crew';
+import { ActVariants } from '../types/location';
+import { VARIANT_NAMES } from '../data/locations';
+import { ACT1_ARRIVAL, ACT2_PREVIEW, ACT3_PREVIEW } from '../constants/actCopy';
+import { SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
+import { ACT1_BONUS_TIERS } from '../utils/heistPayout';
 
 type TimingGrade = 'excellent' | 'superb' | 'great' | 'solid' | 'notbad' | 'timeout';
 type TimingRating = { grade: TimingGrade; label: string; bonus: number };
@@ -17,14 +22,20 @@ function formatTime(ms: number): string {
   return `${m}:${String(s).padStart(2, '0')}.${t}`;
 }
 
-function getTimingRating(elapsedMs: number, timedOut: boolean): TimingRating {
-  if (timedOut) return { grade: 'timeout',   label: 'Time Ran Out', bonus: 0  };
+const GRADES: { grade: TimingGrade; label: string }[] = [
+  { grade: 'excellent', label: 'Excellent' },
+  { grade: 'superb', label: 'Superb' },
+  { grade: 'great', label: 'Great' },
+  { grade: 'solid', label: 'Solid' },
+  { grade: 'notbad', label: 'Not Bad' },
+];
+
+function getTimingRating(elapsedMs: number, failed: boolean, tripped: boolean, tiers: { maxSec: number; bonus: number }[]): TimingRating {
+  if (tripped) return { grade: 'timeout', label: 'Alarm Tripped', bonus: 0 };
+  if (failed) return { grade: 'timeout', label: 'Time Ran Out', bonus: 0 };
   const s = Math.floor(elapsedMs / 1000);
-  if (s <= 15) return { grade: 'excellent', label: 'Excellent',    bonus: 500 };
-  if (s <= 30) return { grade: 'superb',    label: 'Superb',       bonus: 400 };
-  if (s <= 60) return { grade: 'great',     label: 'Great',        bonus: 250 };
-  if (s <= 90) return { grade: 'solid',     label: 'Solid',        bonus: 150 };
-  return       { grade: 'notbad',    label: 'Not Bad',      bonus: 100 };
+  const idx = Math.max(0, tiers.findIndex(t => s <= t.maxSec));
+  return { ...GRADES[Math.min(idx, GRADES.length - 1)], bonus: tiers[idx].bonus };
 }
 
 const GRADE_COLORS: Record<TimingGrade, string> = {
@@ -39,6 +50,8 @@ const GRADE_COLORS: Record<TimingGrade, string> = {
 interface Props {
   elapsedMs: number | null;
   timedOut: boolean;
+  tripped?: boolean;
+  variants: ActVariants;
   baseBonus: number;
   timingBonus: number;
   bonusCutApplied: boolean;
@@ -48,9 +61,11 @@ interface Props {
   onContinue: () => void;
 }
 
-export function Act1BridgeScreen({ elapsedMs, timedOut, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, onContinue }: Props) {
-  const rating = getTimingRating(elapsedMs ?? 0, timedOut);
-  const solution = useSneakInStore(s => s.solution);
+export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, onContinue }: Props) {
+  const tiers = variants.act1 === 'showroom' ? SHOWROOM_BONUS_TIERS : ACT1_BONUS_TIERS;
+  const rating = getTimingRating(elapsedMs ?? 0, timedOut || tripped, tripped, tiers);
+  const sneakInSolution = useSneakInStore(s => s.solution);
+  const solution = variants.act1 === 'sneak-in' ? sneakInSolution : null;
   const areas = useSneakInStore(s => s.areas);
   const [showSolutionModal, setShowSolutionModal] = useState(false);
 
@@ -62,13 +77,13 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, baseBonus, timingBonus, 
         showsVerticalScrollIndicator={false}
       >
         <Text style={styles.heading}>ACT 1 COMPLETE</Text>
-        <Text style={styles.subheading}>SNEAK IN</Text>
+        <Text style={styles.subheading}>{VARIANT_NAMES[variants.act1].toUpperCase()}</Text>
 
         {/* Performance summary */}
         <View style={styles.perfBlock}>
-          <Text style={styles.perfTimeLabel}>{timedOut ? "TIME'S UP" : 'YOUR TIME'}</Text>
+          <Text style={styles.perfTimeLabel}>{tripped ? 'ALARM TRIPPED' : timedOut ? "TIME'S UP" : 'YOUR TIME'}</Text>
           <Text style={styles.perfTimeValue}>
-            {timedOut ? '—' : formatTime(elapsedMs ?? 0)}
+            {timedOut || tripped ? '—' : formatTime(elapsedMs ?? 0)}
           </Text>
           <Text style={[styles.perfGrade, { color: GRADE_COLORS[rating.grade] }]}>
             {rating.label}
@@ -106,7 +121,7 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, baseBonus, timingBonus, 
         <CrewBonusesPanel crewIds={crewIds} />
 
         <View style={styles.storyBox}>
-          <Text style={styles.storyTitle}>You are inside the bank.</Text>
+          <Text style={styles.storyTitle}>{ACT1_ARRIVAL[variants.act1]}</Text>
           <Text style={styles.storyText}>
             The outer security is down and the crew is moving deeper. You have banked{' '}
             <Text style={styles.storyGold}>{cumulativeGold} gold</Text> so far, and every decision
@@ -123,14 +138,8 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, baseBonus, timingBonus, 
 
         <View style={styles.expectBox}>
           <Text style={styles.expectTitle}>What comes next</Text>
-          <Text style={styles.expectText}>
-            Act 2: Draw and assign cards across three vaults. Match each target exactly to maximize
-            your payout.
-          </Text>
-          <Text style={styles.expectText}>
-            Act 3: Escape with your combined gold. Pick your route and survive the fallout to keep
-            the haul.
-          </Text>
+          <Text style={styles.expectText}>{ACT2_PREVIEW[variants.act2]}</Text>
+          <Text style={styles.expectText}>{ACT3_PREVIEW[variants.act3]}</Text>
         </View>
       </ScrollView>
 

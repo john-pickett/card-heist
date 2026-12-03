@@ -27,7 +27,14 @@ export const VARIANT_NAMES: Record<Act1VariantId | Act2VariantId | Act3VariantId
   'sewer-tunnels': 'Sewer Tunnels',
 };
 
-export const BUILT_VARIANTS: ReadonlySet<string> = new Set(['sneak-in', 'crack-the-vaults', 'escape']);
+export const BUILT_VARIANTS: ReadonlySet<string> = new Set([
+  'sneak-in',
+  'crack-the-vaults',
+  'escape',
+  'showroom',
+  'jewel-cases',
+  'rooftop-run',
+]);
 
 export const LOCATIONS: HeistLocation[] = [
   {

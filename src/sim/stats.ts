@@ -103,7 +103,7 @@ export function summarizeFresh(skill: string, results: HeistResult[]): FreshSumm
       exactHitsPerGame: avg(r => r.act2.exactHits),
       bustsPerGame: avg(r => r.act2.busts),
       forcedBustsPerGame: avg(r => r.act2.forcedBusts),
-      perfectRate: rate(results.map(r => r.act2.vaults.every(v => v.result === 'exact'))),
+      perfectRate: rate(results.map(r => r.act2.vaults.length > 0 && r.act2.vaults.every(v => v.result === 'exact'))),
       zeroBustRate: rate(results.map(r => r.act2.busts === 0)),
     },
     act3: {

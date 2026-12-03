@@ -1,3 +1,4 @@
+import { PokerHand } from './jewelCases';
 import { ActVariants, LocationId } from './location';
 import { SecondChanceState } from './secondChance';
 
@@ -49,10 +50,52 @@ export interface EscapeRecord {
   alertMoves?: number; // absent on records saved before notoriety
 }
 
+export interface ShowroomRecord {
+  variant: 'showroom';
+  elapsedMs: number | null; // null = timeout or tripped alarm
+  timedOut: boolean;
+  tripped: boolean;
+  baseBonus: number;
+  timingBonus: number;
+  bonusCutApplied: boolean;
+  ticoApplied: boolean;
+  mismatches: number;
+  totalFlips: number;
+}
+
+export interface JewelCaseResult {
+  hand: PokerHand;
+  gold: number;
+  nearMissPaid: boolean;
+  bishopApplied: boolean;
+}
+
+export interface JewelCasesRecord {
+  variant: 'jewel-cases';
+  score: number;
+  cases: JewelCaseResult[];
+  pasteSwapActive: boolean;
+  secondDrawActive?: boolean;
+  deadlockActive: boolean;
+  bishopApplied: boolean;
+  morrowApplied: boolean;
+}
+
+export interface RooftopRecord {
+  variant: 'rooftop-run';
+  won: boolean;
+  jinxApplied?: boolean;
+  cardsPlayed: number;
+  cardsDrawn: number;
+  eightsPlayed: number;
+  turnsPlayed: number;
+  alertMoves: number;
+}
+
 // Tagged unions: add a member per new act variant
-export type Act1Record = SneakInRecord;
-export type Act2Record = CrackTheVaultsRecord;
-export type Act3Record = EscapeRecord;
+export type Act1Record = SneakInRecord | ShowroomRecord;
+export type Act2Record = CrackTheVaultsRecord | JewelCasesRecord;
+export type Act3Record = EscapeRecord | RooftopRecord;
 
 export interface HeistRecord {
   id: string;

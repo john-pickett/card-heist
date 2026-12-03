@@ -1,5 +1,6 @@
 import React from 'react';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { CrewPortrait } from './CrewPortrait';
 import { CrewMemberId } from '../types/crew';
 import { crewMembers } from '../data/crew';
 import theme from '../theme';
@@ -20,7 +21,7 @@ export function CrewBonusesPanel({ crewIds }: Props) {
       <Text style={styles.panelTitle}>CREW BONUSES</Text>
       {crew.map(member => (
         <View key={member.id} style={styles.crewRow}>
-          <Image source={member.imageSource} style={styles.crewImage} />
+          <CrewPortrait member={member} style={styles.crewImage} />
           <View style={styles.crewInfo}>
             <Text style={styles.crewName}>{member.fullName}</Text>
             <Text style={styles.crewSummary}>{member.summary}</Text>

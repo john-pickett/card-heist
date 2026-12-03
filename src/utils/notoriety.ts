@@ -1,6 +1,8 @@
+import { SHOWROOM_FAST_MS } from '../constants/jewelryBalance';
 import { LOCATIONS } from '../data/locations';
 import { HeistRecord } from '../types/history';
 import { LocationId } from '../types/location';
+import { handRankIndex } from './pokerHands';
 import { LevelProgress, LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
 
 export const NOTORIETY_BASE_XP: Record<LocationId, number> = {
@@ -41,12 +43,18 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
     case 'sneak-in':
       if (heist.act1.elapsedMs !== null && heist.act1.elapsedMs <= FAST_BREAK_IN_MS) fastBreakIn = FAST_BREAK_IN_XP;
       break;
+    case 'showroom':
+      if (heist.act1.elapsedMs !== null && heist.act1.elapsedMs <= SHOWROOM_FAST_MS) fastBreakIn = FAST_BREAK_IN_XP;
+      break;
   }
 
   let perfectHits = 0;
   switch (heist.act2.variant) {
     case 'crack-the-vaults':
       perfectHits = heist.act2.exactHits * PERFECT_HIT_XP;
+      break;
+    case 'jewel-cases':
+      perfectHits = heist.act2.cases.filter(c => handRankIndex(c.hand) >= handRankIndex('two-pair')).length * PERFECT_HIT_XP;
       break;
   }
 
@@ -55,6 +63,7 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
   if (heist.won && heist.act3?.won) {
     switch (heist.act3.variant) {
       case 'escape':
+      case 'rooftop-run':
         if (heist.act3.alertMoves === 0) cleanEscape = CLEAN_ESCAPE_XP;
         break;
     }

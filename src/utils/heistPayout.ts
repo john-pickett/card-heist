@@ -1,7 +1,10 @@
+import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER, SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
 import { getLocation } from '../data/locations';
+import { JewelCase } from '../types/jewelCases';
 import { LocationId } from '../types/location';
-import { Act2VaultResult } from '../types/history';
+import { Act2VaultResult, JewelCaseResult } from '../types/history';
 import { Vault } from '../types/vault';
+import { handRankIndex, JEWEL_PAYTABLE } from './pokerHands';
 import { isInExactZone, vaultGold } from './vaultRules';
 
 export const ACT1_TIME_LIMIT_MS = 120_000;
@@ -9,6 +12,9 @@ export const BONUS_CUT_MULTIPLIER = 2;
 export const TICO_MULTIPLIER = 1.5;
 export const LOSS_PAYOUT_RATE = 0.33;
 export const JINX_LOSS_PAYOUT_RATE = 0.8;
+export const MORROW_MULTIPLIER = 1.5;
+
+type BonusTiers = { maxSec: number; bonus: number }[];
 
 export const ACT1_BONUS_TIERS: { maxSec: number; bonus: number }[] = [
   { maxSec: 15, bonus: 500 },
@@ -18,10 +24,10 @@ export const ACT1_BONUS_TIERS: { maxSec: number; bonus: number }[] = [
   { maxSec: 120, bonus: 100 },
 ];
 
-export function getBaseAct1Bonus(elapsedMs: number | null, timedOut: boolean): number {
+export function getBaseAct1Bonus(elapsedMs: number | null, timedOut: boolean, tiers: BonusTiers = ACT1_BONUS_TIERS): number {
   if (timedOut || elapsedMs === null) return 0;
   const elapsedSec = Math.floor(elapsedMs / 1000);
-  return ACT1_BONUS_TIERS.find(tier => elapsedSec <= tier.maxSec)?.bonus ?? 0;
+  return tiers.find(tier => elapsedSec <= tier.maxSec)?.bonus ?? 0;
 }
 
 export interface Act1Payout {
@@ -38,10 +44,11 @@ export function computeAct1Payout(params: {
   timedOut: boolean;
   bonusCutActive: boolean;
   ticoActive: boolean;
+  tiers?: BonusTiers;
 }): Act1Payout {
-  const { startTime, endTime, timedOut, bonusCutActive, ticoActive } = params;
+  const { startTime, endTime, timedOut, bonusCutActive, ticoActive, tiers } = params;
   const elapsedMs = !timedOut && startTime !== null && endTime !== null ? endTime - startTime : null;
-  const baseBonus = getBaseAct1Bonus(elapsedMs, timedOut);
+  const baseBonus = getBaseAct1Bonus(elapsedMs, timedOut, tiers);
   let timingBonus = baseBonus;
   const bonusCutApplied = timingBonus > 0 && bonusCutActive;
   if (bonusCutApplied) timingBonus *= BONUS_CUT_MULTIPLIER;
@@ -86,6 +93,56 @@ export function computeAct2Payout(params: {
   });
 
   return { score: (finalScore ?? 0) + bishopBonus, vaultResults, bishopApplied: bishopVault !== null };
+}
+
+// A tripped alarm pays like a timeout
+export function computeShowroomPayout(params: {
+  startTime: number | null;
+  endTime: number | null;
+  failed: boolean;
+  bonusCutActive: boolean;
+  ticoActive: boolean;
+}): Act1Payout {
+  const { failed, ...rest } = params;
+  return computeAct1Payout({ ...rest, timedOut: failed, tiers: SHOWROOM_BONUS_TIERS });
+}
+
+export interface JewelCasesPayout {
+  score: number;
+  caseResults: JewelCaseResult[];
+  bishopApplied: boolean;
+  morrowApplied: boolean;
+}
+
+// Multipliers never stack: Bishop's case pays 4x, every other pair or better pays 1.5x with Morrow
+export function computeJewelCasesPayout(params: {
+  cases: Pick<JewelCase, 'result' | 'nearMissPaid' | 'gold'>[];
+  bishopActive: boolean;
+  morrowActive: boolean;
+}): JewelCasesPayout {
+  const { cases, bishopActive, morrowActive } = params;
+  const paysAs = (c: (typeof cases)[number]) => (c.nearMissPaid ? DEADLOCK_PAYS_AS : c.result ?? 'nothing');
+  const bishopIndex = bishopActive
+    ? cases.reduce((best, c, i) => (best === -1 || c.gold > cases[best].gold ? i : best), -1)
+    : -1;
+  let morrowApplied = false;
+  const caseResults: JewelCaseResult[] = cases.map((c, i) => {
+    const hand = c.result ?? 'nothing';
+    const bishopApplied = i === bishopIndex;
+    let gold = JEWEL_PAYTABLE[paysAs(c)];
+    if (bishopApplied) gold = Math.round(gold * JEWEL_BISHOP_MULTIPLIER);
+    else if (morrowActive && handRankIndex(paysAs(c)) >= handRankIndex('pair')) {
+      gold = Math.round(gold * MORROW_MULTIPLIER);
+      morrowApplied = true;
+    }
+    return { hand, gold, nearMissPaid: c.nearMissPaid, bishopApplied };
+  });
+  return {
+    score: caseResults.reduce((sum, c) => sum + c.gold, 0),
+    caseResults,
+    bishopApplied: bishopIndex !== -1,
+    morrowApplied,
+  };
 }
 
 // The haul a location pays out on: act scores times the location's multiplier

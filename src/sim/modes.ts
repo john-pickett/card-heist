@@ -23,6 +23,14 @@ import { SkillProfile } from './profiles';
 import { deriveSeed } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
+import { crewScouted, crewWorksAt } from '../utils/crewRules';
+import { itemInMarket } from '../utils/marketRules';
+import { GameVariantId } from '../types/market';
+
+function locationVariants(id: LocationId): GameVariantId[] {
+  const { act1, act2, act3 } = getLocation(id).variantPool;
+  return [...act1, ...act2, ...act3];
+}
 
 // The Act 2 bots never use Inside Switch, so the shopper never buys it.
 export const UNMODELED_ITEMS = ['inside-switch'];
@@ -42,9 +50,19 @@ export const DEFAULT_ITEM_PRIORITY = [
   'peek-blueprint',
   'inside-tip',
   'quick-fingers',
+  'soft-gloves',
+  'penlight',
+  'paste-swap',
+  'loupe',
+  'second-draw',
+  'parkour',
+  'banana-peel',
+  'fire-escape',
+  'wild-card',
 ];
 
-export const DEFAULT_CREW_PRIORITY: CrewMemberId[] = ['bishop', 'tico', 'fingers', 'deadlock', 'jinx', 'knuckles'];
+// Specialists come last and are only hired once their location is scouted
+export const DEFAULT_CREW_PRIORITY: CrewMemberId[] = ['bishop', 'tico', 'fingers', 'deadlock', 'jinx', 'knuckles', 'spider', 'morrow', 'magpie'];
 
 const MAX_CREW = 2;
 const PREMIUM_TIERS = [
@@ -141,8 +159,10 @@ export function runRoi(params: {
   const baseWin = rate(baseline.map(r => r.won));
   const entries: RoiEntry[] = [];
 
+  const pool = locationVariants(locationId ?? 'bank');
   for (const item of MARKET_ITEMS) {
     if (UNMODELED_ITEMS.includes(item.id) || item.cost === null) continue;
+    if (!item.variants.some(v => pool.includes(v))) continue;
     const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [], inventory: { [item.id]: 1 } } });
     const used = results.filter(r => r.toolsUsed.includes(item.id) || r.perksSelected.includes(item.id));
     const useRate = used.length / runs;
@@ -162,6 +182,7 @@ export function runRoi(params: {
   }
 
   for (const member of crewMembers) {
+    if (!crewWorksAt(member, locationId ?? 'bank')) continue;
     const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [member.id], inventory: {} } });
     const delta = mean(results.map(r => r.payoutGold)) - basePayout;
     entries.push({
@@ -298,13 +319,15 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     for (const id of policy.crewPriority) {
       const crew = useCrewStore.getState();
       if (crew.unlockedIds.includes(id)) continue;
-      const cost = crewMembers.find(m => m.id === id)!.cost;
+      const member = crewMembers.find(m => m.id === id)!;
+      if (!crewScouted(member, levelForXp(useNotorietyStore.getState().xp))) continue;
+      const cost = member.cost;
       if (availableGold() < cost) break;
       spend(cost);
       campaign.spend.crew += cost;
       crew.purchaseCrew(id);
       hit('firstCrew');
-      if (useCrewStore.getState().unlockedIds.length === crewMembers.length) hit('allCrew');
+      if (policy.crewPriority.every(c => useCrewStore.getState().unlockedIds.includes(c))) hit('allCrew');
     }
   }
 
@@ -315,6 +338,7 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     const item = MARKET_ITEMS.find(i => i.id === id);
     if (!item || item.cost === null) continue;
     if (item.premiumTierId && !unlockedTiers.includes(item.premiumTierId)) continue;
+    if (!itemInMarket(item, levelForXp(useNotorietyStore.getState().xp))) continue;
     const owned = useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
     if (owned || item.cost > budget) continue;
     spend(item.cost);
@@ -333,10 +357,13 @@ export function pickLocation(policy: ShopPolicy): LocationId {
     getLocation(id).notorietyLevel > getLocation(best).notorietyLevel ? id : best, 'bank' as LocationId);
 }
 
-function pickCrew(policy: ShopPolicy): CrewMemberId[] {
+function pickCrew(policy: ShopPolicy, locationId: LocationId): CrewMemberId[] {
   const { unlockedIds, consecutiveHeists } = useCrewStore.getState();
-  return policy.crewPriority
-    .filter(id => isCrewAvailable(id, unlockedIds, consecutiveHeists))
+  const worksHere = (id: CrewMemberId) => crewWorksAt(crewMembers.find(m => m.id === id)!, locationId);
+  // Specialists first at their own location
+  const order = [...policy.crewPriority].sort((a, b) => Number(!!crewMembers.find(m => m.id === b)!.locationId) - Number(!!crewMembers.find(m => m.id === a)!.locationId));
+  return order
+    .filter(id => worksHere(id) && isCrewAvailable(id, unlockedIds, consecutiveHeists))
     .slice(0, MAX_CREW);
 }
 
@@ -375,7 +402,7 @@ export function runCampaign(params: {
     }
     campaign.heistsByLocation[heistLocation] = (campaign.heistsByLocation[heistLocation] ?? 0) + 1;
     const result = runHeist({
-      profile, crew: pickCrew(policy), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy,
+      profile, crew: pickCrew(policy, heistLocation), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy,
     });
     const sc = campaign.secondChance;
     if (!result.act3.won) sc.losses++;

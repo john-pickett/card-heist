@@ -1,0 +1,109 @@
+import { create } from 'zustand';
+import { DEADLOCK_PAYS_AS, JEWEL_CASE_COUNT, JEWEL_HAND_SIZE } from '../constants/jewelryBalance';
+import { createDeck, shuffleDeck } from '../data/deck';
+import { JewelCard, JewelCase, JewelCasesActions, JewelCasesState } from '../types/jewelCases';
+import { evaluateHand, isNearMiss, JEWEL_PAYTABLE } from '../utils/pokerHands';
+import { useCrewStore } from './crewStore';
+import { useInventoryStore } from './inventoryStore';
+
+let instanceCounter = 0;
+
+function emptyCase(draws: number): JewelCase {
+  return { hand: [], held: [], drawsLeft: draws, result: null, nearMissPaid: false, gold: 0 };
+}
+
+function deal(deck: JewelCard[], count: number): { cards: JewelCard[]; rest: JewelCard[] } {
+  return { cards: deck.slice(0, count), rest: deck.slice(count) };
+}
+
+export function scoreCase(hand: JewelCard[], pasteSwap: boolean, deadlock: boolean): Pick<JewelCase, 'result' | 'nearMissPaid' | 'gold'> {
+  const cards = hand.map(c => c.card);
+  const result = evaluateHand(cards, pasteSwap);
+  const nearMissPaid = deadlock && result === 'nothing' && isNearMiss(cards, pasteSwap);
+  return { result, nearMissPaid, gold: JEWEL_PAYTABLE[nearMissPaid ? DEADLOCK_PAYS_AS : result] };
+}
+
+const INITIAL_STATE: JewelCasesState = {
+  phase: 'holding',
+  deck: [],
+  cases: [],
+  caseIndex: 0,
+  peekCards: null,
+  pasteSwapActive: false,
+  secondDrawActive: false,
+  deadlockActive: false,
+};
+
+export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((set, get) => ({
+  ...INITIAL_STATE,
+
+  initGame: (selectedPerkIds = []) => {
+    const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
+    const usePerk = (id: string) => {
+      const active = selectedPerkIds.includes(id) && owns(id);
+      if (active) useInventoryStore.getState().removeItem(id);
+      return active;
+    };
+    const pasteSwapActive = usePerk('paste-swap');
+    const secondDrawActive = usePerk('second-draw');
+    const shuffled = shuffleDeck(createDeck()).map(card => ({ instanceId: `jc-${++instanceCounter}`, card }));
+    const { cards, rest } = deal(shuffled, JEWEL_HAND_SIZE);
+    const cases = Array.from({ length: JEWEL_CASE_COUNT }, () => emptyCase(secondDrawActive ? 2 : 1));
+    cases[0] = { ...cases[0], hand: cards, held: cards.map(() => false) };
+    set({
+      ...INITIAL_STATE,
+      deck: rest,
+      cases,
+      pasteSwapActive,
+      secondDrawActive,
+      deadlockActive: useCrewStore.getState().activeHeistCrew.includes('deadlock'),
+    });
+  },
+
+  toggleHold: (cardIndex) => {
+    const { phase, cases, caseIndex } = get();
+    if (phase !== 'holding') return;
+    const current = cases[caseIndex];
+    if (cardIndex < 0 || cardIndex >= current.hand.length) return;
+    const held = current.held.map((h, i) => (i === cardIndex ? !h : h));
+    set({ cases: cases.map((c, i) => (i === caseIndex ? { ...c, held } : c)) });
+  },
+
+  draw: () => {
+    const { phase, cases, caseIndex, deck, pasteSwapActive, deadlockActive } = get();
+    if (phase !== 'holding') return;
+    const current = cases[caseIndex];
+    let remaining = deck;
+    const hand = current.hand.map((card, i) => {
+      if (current.held[i]) return card;
+      const [next, ...rest] = remaining;
+      remaining = rest;
+      return next;
+    });
+    const drawsLeft = current.drawsLeft - 1;
+
+    if (drawsLeft > 0) {
+      const updated = { ...current, hand, held: hand.map(() => false), drawsLeft };
+      set({ cases: cases.map((c, i) => (i === caseIndex ? updated : c)), deck: remaining, peekCards: null });
+      return;
+    }
+
+    const resolved: JewelCase = { ...current, hand, drawsLeft, ...scoreCase(hand, pasteSwapActive, deadlockActive) };
+    const nextIndex = caseIndex + 1;
+    const nextCases = cases.map((c, i) => (i === caseIndex ? resolved : c));
+    if (nextIndex >= nextCases.length) {
+      set({ cases: nextCases, deck: remaining, peekCards: null, phase: 'done' });
+      return;
+    }
+    const { cards, rest } = deal(remaining, JEWEL_HAND_SIZE);
+    nextCases[nextIndex] = { ...nextCases[nextIndex], hand: cards, held: cards.map(() => false) };
+    set({ cases: nextCases, caseIndex: nextIndex, deck: rest, peekCards: null });
+  },
+
+  activateLoupe: () => {
+    const { phase, peekCards, deck } = get();
+    if (phase !== 'holding' || peekCards !== null || deck.length === 0) return false;
+    set({ peekCards: deck.slice(0, JEWEL_HAND_SIZE) });
+    return true;
+  },
+}));

@@ -3,9 +3,12 @@ import {
   computeAct1Payout,
   computeAct2Payout,
   computeHeistPayout,
+  computeJewelCasesPayout,
+  computeShowroomPayout,
   getBaseAct1Bonus,
   locationHaul,
 } from '../heistPayout';
+import { JEWEL_PAYTABLE } from '../pokerHands';
 import { vaultMultiplier } from '../vaultRules';
 
 function vault(id: 0 | 1 | 2 | 3, target: Vault['target'], sum: number, isBusted = false): Vault {
@@ -142,5 +145,55 @@ describe('locationHaul', () => {
   test('a caught payout applies the loss rate to the multiplied haul', () => {
     const haul = locationHaul(1000, 'casino');
     expect(computeHeistPayout({ totalScore: haul, won: false, jinxActive: false }).payoutGold).toBe(Math.round(2500 * 0.33));
+  });
+});
+
+describe('computeShowroomPayout', () => {
+  test('uses the Showroom tiers', () => {
+    const p = computeShowroomPayout({ startTime: 0, endTime: 25_000, failed: false, bonusCutActive: false, ticoActive: false });
+    expect(p.baseBonus).toBe(500);
+    expect(computeShowroomPayout({ startTime: 0, endTime: 100_000, failed: false, bonusCutActive: false, ticoActive: false }).baseBonus).toBe(100);
+  });
+
+  test('a tripped alarm or timeout pays nothing', () => {
+    const p = computeShowroomPayout({ startTime: 0, endTime: 10_000, failed: true, bonusCutActive: true, ticoActive: true });
+    expect(p).toMatchObject({ timingBonus: 0, elapsedMs: null, bonusCutApplied: false, ticoApplied: false });
+  });
+
+  test('Bonus Cut and Tico apply as in Sneak In', () => {
+    const p = computeShowroomPayout({ startTime: 0, endTime: 30_000, failed: false, bonusCutActive: true, ticoActive: true });
+    expect(p.timingBonus).toBe(400 * 2 * 1.5);
+  });
+});
+
+describe('computeJewelCasesPayout', () => {
+  const c = (result: 'nothing' | 'pair' | 'flush', nearMissPaid = false) => ({
+    result,
+    nearMissPaid,
+    gold: JEWEL_PAYTABLE[nearMissPaid ? 'two-pair' : result],
+  });
+  const none = { bishopActive: false, morrowActive: false };
+
+  test('sums the paytable', () => {
+    const p = computeJewelCasesPayout({ ...none, cases: [c('nothing'), c('pair'), c('flush')] });
+    expect(p.score).toBe(JEWEL_PAYTABLE.nothing + JEWEL_PAYTABLE.pair + JEWEL_PAYTABLE.flush);
+    expect(p.bishopApplied).toBe(false);
+  });
+
+  test('Bishop pays the best case 2.5x', () => {
+    const p = computeJewelCasesPayout({ ...none, bishopActive: true, cases: [c('pair'), c('flush'), c('nothing')] });
+    expect(p.caseResults.map(r => r.bishopApplied)).toEqual([false, true, false]);
+    expect(p.caseResults[1].gold).toBe(JEWEL_PAYTABLE.flush * 2.5);
+  });
+
+  test('Morrow pays pair or better 1.5x, near misses included', () => {
+    const p = computeJewelCasesPayout({ ...none, morrowActive: true, cases: [c('nothing'), c('pair'), c('nothing', true)] });
+    expect(p.caseResults.map(r => r.gold)).toEqual([JEWEL_PAYTABLE.nothing, JEWEL_PAYTABLE.pair * 1.5, Math.round(JEWEL_PAYTABLE['two-pair'] * 1.5)]);
+    expect(p.morrowApplied).toBe(true);
+  });
+
+  test('Bishop and Morrow do not stack on the same case', () => {
+    const p = computeJewelCasesPayout({ bishopActive: true, morrowActive: true, cases: [c('flush'), c('pair'), c('nothing')] });
+    expect(p.caseResults.map(r => r.gold)).toEqual([JEWEL_PAYTABLE.flush * 2.5, JEWEL_PAYTABLE.pair * 1.5, JEWEL_PAYTABLE.nothing]);
   });
 });

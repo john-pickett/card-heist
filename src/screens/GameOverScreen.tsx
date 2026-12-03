@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Act1Record, Act2Record } from '../types/history';
+import { VARIANT_NAMES } from '../data/locations';
+import { ActVariants } from '../types/location';
+import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import { MarketAct } from '../types/market';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
@@ -29,6 +32,7 @@ type UsedBuff = {
 
 interface Props {
   runNumber: number;
+  variants: ActVariants;
   totalScore: number;
   payoutMultiplier: number;
   entryFee: number;
@@ -80,6 +84,7 @@ function act2GoldMedal(gold: number): string {
 
 export function GameOverScreen({
   runNumber,
+  variants,
   totalScore,
   payoutMultiplier,
   entryFee,
@@ -211,15 +216,24 @@ export function GameOverScreen({
         <CrewBonusesPanel crewIds={crewIds} />
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🧩 Act One: Sneak In</Text>
+          <Text style={styles.sectionTitle}>🧩 Act One: {VARIANT_NAMES[act1Record?.variant ?? 'sneak-in']}</Text>
           <View style={styles.statRow}>
             <Text style={styles.statLabel}>Time</Text>
             <Text style={styles.statValue}>{act1Record ? formatElapsed(act1Record.elapsedMs) : '—'}</Text>
           </View>
-          <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Solved all 4 areas</Text>
-            <Text style={styles.statValue}>{solvedAllAreas ? '✅ Yes (4/4)' : '❌ No'}</Text>
-          </View>
+          {act1Record?.variant === 'showroom' ? (
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Matched every pair</Text>
+              <Text style={styles.statValue}>
+                {act1Record.tripped ? '🚨 Alarm tripped' : act1Record.timedOut ? '❌ No' : `✅ Yes (${act1Record.mismatches} misses)`}
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Solved all 4 areas</Text>
+              <Text style={styles.statValue}>{solvedAllAreas ? '✅ Yes (4/4)' : '❌ No'}</Text>
+            </View>
+          )}
           <View style={styles.statRow}>
             <Text style={styles.statLabel}>Gold from Act One</Text>
             <Text style={styles.statGold}>+{act1Gold}</Text>
@@ -227,13 +241,20 @@ export function GameOverScreen({
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🏦 Act Two: Vaults</Text>
-          <View style={styles.vaultHeaderRow}>
+          <Text style={styles.sectionTitle}>🏦 Act Two: {VARIANT_NAMES[act2Record?.variant ?? 'crack-the-vaults']}</Text>
+          {act2Record?.variant === 'jewel-cases' && act2Record.cases.map((c, i) => (
+            <View key={i} style={styles.vaultRow}>
+              <Text style={[styles.vaultCell, styles.vaultCellId]}>Case {i + 1}</Text>
+              <Text style={[styles.vaultCell, styles.vaultCellResult]}>{POKER_HAND_LABELS[c.hand]}</Text>
+              <Text style={[styles.vaultCell, styles.vaultCellGold]}>{c.gold}</Text>
+            </View>
+          ))}
+          {act2Record?.variant !== 'jewel-cases' && <View style={styles.vaultHeaderRow}>
             <Text style={[styles.vaultHeaderCell, styles.vaultCellId]}>Vault</Text>
             <Text style={[styles.vaultHeaderCell, styles.vaultCellResult]}>Result</Text>
             <Text style={[styles.vaultHeaderCell, styles.vaultCellGold]}>Gold</Text>
-          </View>
-          {act2VaultResults.map(vault => (
+          </View>}
+          {act2Record?.variant !== 'jewel-cases' && act2VaultResults.map(vault => (
             <View key={vault.id} style={styles.vaultRow}>
               <Text style={[styles.vaultCell, styles.vaultCellId]}>
                 #{vault.id} ({vault.sum}/{vault.target})
@@ -242,10 +263,12 @@ export function GameOverScreen({
               <Text style={[styles.vaultCell, styles.vaultCellGold]}>{vault.gold}</Text>
             </View>
           ))}
-          <View style={styles.statRow}>
-            <Text style={styles.statLabel}>Exact hits</Text>
-            <Text style={styles.statValue}>{act2Record?.exactHits ?? 0}</Text>
-          </View>
+          {act2Record?.variant !== 'jewel-cases' && (
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Exact hits</Text>
+              <Text style={styles.statValue}>{act2Record?.exactHits ?? 0}</Text>
+            </View>
+          )}
           <View style={styles.statRow}>
             <Text style={styles.statLabel}>Gold from Act Two</Text>
             <Text style={styles.statGold}>+{act2Gold}</Text>
@@ -253,7 +276,7 @@ export function GameOverScreen({
         </View>
 
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🏃 Act Three: Escape</Text>
+          <Text style={styles.sectionTitle}>🏃 Act Three: {VARIANT_NAMES[variants.act3]}</Text>
           <View style={styles.statRow}>
             <Text style={styles.statLabel}>Escaped successfully</Text>
             <Text style={styles.statValue}>{secondChance.boughtOut ? '🪙 Bought out' : won ? '✅ Yes' : '❌ No'}</Text>

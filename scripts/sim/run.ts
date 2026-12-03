@@ -25,7 +25,7 @@ const HELP = `Card Heist playthrough bot
 
   --mode <fresh|roi|progression|all>   default: fresh
   --skill <novice|average|expert|all>  default: all
-  --location <id>    bank|jewelry|casino|museum|mint      (default bank; only built locations run)
+  --location <id>    bank|jewelry|casino|museum|mint      (default bank; campaigns pick their own unless set)
   --runs <n>         heists per skill in fresh mode       (default 1000)
   --roi-runs <n>     paired heists per item in roi mode    (default 400)
   --campaigns <n>    campaigns per skill in progression    (default 30)
@@ -82,6 +82,8 @@ function main(): void {
   const locationId = (typeof args.location === 'string' ? args.location : 'bank') as LocationId;
   if (!LOCATION_IDS.includes(locationId)) throw new Error(`Unknown --location ${locationId}`);
   if (!isLocationPlayable(locationId)) throw new Error(`--location ${locationId} has no built games yet`);
+  // Campaigns climb locations on their own unless one is pinned
+  const pinnedLocation = typeof args.location === 'string' ? locationId : undefined;
   const seed = intArg(args, 'seed', 1);
   const spendFraction = typeof args.spend === 'string' ? Number(args.spend) : DEFAULT_SHOP_POLICY.consumableBudgetFraction;
 
@@ -129,7 +131,7 @@ function main(): void {
     const summaries = skills.map(skill => {
       const results: CampaignResult[] = [];
       for (let c = 0; c < campaigns; c++) {
-        results.push(runCampaign({ profile: SKILL_PROFILES[skill], heists, seed: deriveSeed(seed, 10_000 + c), clock, policy, locationId }));
+        results.push(runCampaign({ profile: SKILL_PROFILES[skill], heists, seed: deriveSeed(seed, 10_000 + c), clock, policy, locationId: pinnedLocation }));
       }
       return summarizeProgression(skill, heists, results);
     });

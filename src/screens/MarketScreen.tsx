@@ -11,12 +11,22 @@ import {
 import { useCardSound } from '../hooks/useCardSound';
 import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
+import { useNotorietyStore } from '../store/notorietyStore';
+import { getLocation } from '../data/locations';
+import { MarketItemDefinition } from '../types/market';
+import { itemHomeLocation, itemInMarket } from '../utils/marketRules';
+import { levelForXp } from '../utils/notoriety';
 import theme from '../theme';
 
-const itemsByAct = MARKET_ACT_ORDER.map(act => ({
-  act,
-  items: MARKET_ITEMS.filter(item => item.act === act && item.goldUnlock === undefined),
-}));
+function LocationTag({ item }: { item: MarketItemDefinition }) {
+  const home = itemHomeLocation(item);
+  if (!home) return null;
+  return (
+    <Text style={[styles.locationTag, { color: theme.locationAccents[home] }]}>
+      {getLocation(home).name.toUpperCase()}
+    </Text>
+  );
+}
 
 const PREMIUM_TIERS = [
   { key: 'tier1', goldUnlock: PREMIUM_UNLOCK_TIER_1, label: '2,000' },
@@ -33,6 +43,12 @@ export function MarketScreen() {
   const addItem = useInventoryStore(s => s.addItem);
   const inventoryItems = useInventoryStore(s => s.items);
   const { playPurchase } = useCardSound();
+  const notorietyLevel = useNotorietyStore(s => levelForXp(s.xp));
+  const marketItems = MARKET_ITEMS.filter(item => itemInMarket(item, notorietyLevel));
+  const itemsByAct = MARKET_ACT_ORDER.map(act => ({
+    act,
+    items: marketItems.filter(item => item.act === act && item.goldUnlock === undefined),
+  }));
 
   const [tab, setTab] = useState<'standard' | 'premium'>('standard');
   const [infoVisible, setInfoVisible] = useState(false);
@@ -139,6 +155,7 @@ export function MarketScreen() {
                             <Text style={styles.itemIcon}>{item.icon}</Text>
                             <View style={styles.itemTitleWrap}>
                               <Text style={styles.itemTitle}>{item.title}</Text>
+                              <LocationTag item={item} />
                               <Text style={styles.itemCost}>
                                 {item.cost === null ? 'Cost: TBD' : `${item.cost} Gold`}
                               </Text>
@@ -199,7 +216,7 @@ export function MarketScreen() {
               )}
 
               {PREMIUM_TIERS.map(tier => {
-                const tierItems = MARKET_ITEMS.filter(item => item.premiumTierId === tier.key);
+                const tierItems = marketItems.filter(item => item.premiumTierId === tier.key);
                 const thresholdMet = spentGold >= tier.goldUnlock;
                 const tierUnlocked = unlockedPremiumTiers.includes(tier.key);
                 const goldToGo = Math.max(0, tier.goldUnlock - spentGold);
@@ -252,6 +269,7 @@ export function MarketScreen() {
                                   <Text style={styles.itemIcon}>{item.icon}</Text>
                                   <View style={styles.itemTitleWrap}>
                                     <Text style={styles.itemTitle}>{item.title}</Text>
+                              <LocationTag item={item} />
                                     <Text style={styles.itemCost}>
                                       {item.cost === null ? 'Cost: TBD' : `${item.cost} Gold`}
                                     </Text>
@@ -301,6 +319,11 @@ export function MarketScreen() {
 }
 
 const styles = StyleSheet.create({
+  locationTag: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: theme.fontWeights.bold,
+    letterSpacing: 1,
+  },
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,

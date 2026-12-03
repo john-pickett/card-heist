@@ -67,6 +67,7 @@ export const useMyStore = create<StoreState>()(
 - `vaultStore` (`useReckoningStore`) — Act 2 state, vaults, cards, buff phases
 - `sneakInStore` (`useSneakInStore`) — Act 1 state, hand, areas, timer
 - `escapeStore` (`useEscapeStore`) — Act 3 state, positions, turns, melds
+- `showroomStore`, `jewelCasesStore`, `rooftopStore` — the Jewelry Store's three games (not persisted)
 - `inventoryStore` — Perk items (itemId + quantity), persisted
 - `historyStore` — Heist records, lifetime gold, premium tier unlocks, persisted
 - `crewStore` — Unlocked crew, streak tracking, active heist crew, persisted
@@ -91,7 +92,10 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `buildRunConfig(locationId)` picks the run's variants. App.tsx holds it in `runConfigRef` and routes act starts (`startAct1/2/3`) and act screens by variant
 - `BUILT_VARIANTS` lists variants with a store, screen and bot; a location is playable only when every act has one
 - `HeistRecord` carries `locationId` + `variants`, and act records are tagged unions on `variant` — add a member per new variant in `src/types/history.ts`
-- A new variant needs: a case in App's `startActN` and render switch, a sim bot in `src/sim/heist.ts`, and an entry in `BUILT_VARIANTS`
+- A new variant needs: a case in App's `startActN`, end handler and render switch, a record member in `src/types/history.ts`, a notoriety case in `computeHeistNotoriety`, bridge/GameOver copy (`src/constants/actCopy.ts`), a tutorial key, a sim bot case in `src/sim/heist.ts`, and an entry in `BUILT_VARIANTS`
+- Market items list the games they work in (`variants`); the market shows an item once one of its games is playable, and the perk picker offers only perks for the act's current game (`src/utils/marketRules.ts`)
+- Specialist crew carry a `locationId`: hired once it is scouted and offered only for heists there (`src/utils/crewRules.ts`). Crew without art use `CrewPortrait`'s initial placeholder
+- Act screens for a location use `theme.locationFelt` / `theme.locationPanel`
 - `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`. The Mint opens only when all 12 games exist
 - Start Heist goes through the Job Board once any location past the Bank is scouted (level 4+); before that it starts the Bank directly
 - The entry fee ("crew expenses") is paid when the heist starts and refunded only if the player cancels in Act 1
@@ -156,6 +160,11 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Police auto-advance; alert level rises on discards and triggers extra police moves
 - `fingers` crew: guarantees a valid meld exists when drawing
 - `jinx` crew: 80% gold payout on loss (default: 33%)
+
+### The Jewelry Store (balance in `src/constants/jewelryBalance.ts`)
+- **The Showroom (Act 1):** memory match, 8 pairs, 105s clock. Each mismatch raises the alarm; 10 trips it (pays like a timeout). Timing tiers differ from Sneak In. Knuckles shows 6 cards; Magpie previews every card for 3s; Penlight flashes all cards; Soft Gloves absorbs 3 misses
+- **Jewel Cases (Act 2):** three video-poker hands, hold then draw once. Paytable in `src/utils/pokerHands.ts`. Bishop pays the best case 2.5×, Morrow pays pair-or-better 1.5× (never stacked); Deadlock pays a one-short straight/flush as Two Pair. Loupe shows the next five cards; Second Draw (perk) gives every case two draws; Paste Swap makes deuces wild
+- **Rooftop Run (Act 3):** Crazy Eights race against the police on a shared pile. Each play moves one roof (player 9 → exit 1, police start at 11). Drawing raises the alert; 2 draws move the police. Spider: off-suit rank matches move two roofs. Fingers: draws a playable card. Parkour plays pairs for two roofs
 
 ### Buff Phases (Act 2)
 Multi-step buff actions use a phase system:
@@ -228,10 +237,11 @@ export default function MyScreen({ onComplete }: Props) {
 - Skill levels live in `src/sim/profiles.ts`; Act 1 timings are estimates — calibrate before trusting Act 1 gold
 - Gold math is shared with the app via `src/utils/heistPayout.ts` — change payouts there, never inline in `App.tsx`
 - Each act is reseeded independently per heist so ROI comparisons stay paired
-- `--location <id>` runs heists at a location (default `bank`); unbuilt locations are refused
+- `--location <id>` runs heists at a location; unbuilt locations are refused
 - Progression campaigns climb to the best open location whose fee is at most 25% of banked gold (`pickLocation`); `--location` pins one instead
 - Obol spending follows an `ObolPolicy`: none in `fresh`, retry + buy out hauls of 2,000+ in `progression`; `roi` reports gold per Obol for each option
-- A new act variant needs a bot (`playActN(profile)` driving its store) wired into `src/sim/heist.ts`
+- A new act variant needs a bot driving its store, a profile entry in `profiles.ts`, and a case in `playActNVariant` in `src/sim/heist.ts`
+- `--location` pins fresh and roi runs (default `bank`); progression campaigns pick locations themselves unless it is given
 - Output JSON goes to `sim-results/` (gitignored)
 
 ## Persistence

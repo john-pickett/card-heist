@@ -192,16 +192,45 @@ describe('modes', () => {
     expect(report.entries.filter(e => e.kind === 'obol').map(e => e.id)).toEqual(['slip-the-cuffs', 'pay-the-ferryman']);
   });
 
-  test('campaign counts every heist by location, all at the Bank for now', () => {
+  test('campaign counts every heist by location and pays each fee', () => {
     const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 15, seed: 6, clock });
-    expect(c.heistsByLocation).toEqual({ bank: 15 });
-    expect(c.spend.locationFees).toBe(0);
+    const counts = c.heistsByLocation as Record<string, number>;
+    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(15);
+    expect(c.spend.locationFees).toBe((counts.jewelry ?? 0) * 300);
   });
 
-  test('pickLocation stays at the Bank while it is the only open location', () => {
+  test('pickLocation climbs to the best open location it can afford', () => {
     useNotorietyStore.setState({ xp: 1_000_000 });
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
+    expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('jewelry');
+    useHistoryStore.setState({ lifetimeGold: 1_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
+  });
+
+  test('a Jewelry Store heist plays all three of its games', () => {
+    for (const profile of Object.values(SKILL_PROFILES)) {
+      const r = runHeist({ profile, crew: [], seed: 11, clock, locationId: 'jewelry' });
+      expect(r.record.variants).toEqual({ act1: 'showroom', act2: 'jewel-cases', act3: 'rooftop-run' });
+      expect(r.record.act1.variant).toBe('showroom');
+      expect(r.record.act2.variant).toBe('jewel-cases');
+      expect(r.record.act3?.variant).toBe('rooftop-run');
+      expect(r.act2.hands).toHaveLength(3);
+      expect(r.haul).toBe(Math.round(r.totalScore * 1.6));
+    }
+  });
+
+  test('Jewelry Store heists are deterministic per seed', () => {
+    const a = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 21, clock, locationId: 'jewelry' });
+    const b = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 21, clock, locationId: 'jewelry' });
+    expect(b.totalScore).toBe(a.totalScore);
+    expect(b.won).toBe(a.won);
+  });
+
+  test('roi at the Jewelry Store covers its items and specialists, not Bank-only ones', () => {
+    const report = runRoi({ profile: SKILL_PROFILES.average, runs: 3, seed: 1, clock, locationId: 'jewelry' });
+    const ids = report.entries.map(e => e.id);
+    expect(ids).toEqual(expect.arrayContaining(['penlight', 'paste-swap', 'parkour', 'false-alarm', 'spider', 'morrow', 'magpie']));
+    expect(ids).not.toContain('all-in');
   });
 
   test('roi lists every modeled item and crew member', () => {

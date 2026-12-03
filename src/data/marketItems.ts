@@ -15,7 +15,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'A leak from someone on the inside.',
     effect: 'Reveal one card from an area.',
     cost: 250,
-    type: 'tool'
+    type: 'tool',
+    variants: ['sneak-in']
   },
   {
     id: 'false-alarm',
@@ -25,7 +26,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Authorities ignore the initial report.',
     effect: 'Extend timer by one minute.',
     cost: 300,
-    type: 'tool'
+    type: 'tool',
+    variants: ['sneak-in', 'showroom']
   },
   {
     id: 'inside-switch',
@@ -35,7 +37,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Slide the cash to a better lockbox.',
     effect: 'Move card from one vault to another.',
     cost: 350,
-    type: 'tool'
+    type: 'tool',
+    variants: ['crack-the-vaults']
   },
   {
     id: 'burn-evidence',
@@ -45,7 +48,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Card? What card?',
     effect: 'Discard one card (drawn now or already played).',
     cost: 50,
-    type: 'tool'
+    type: 'tool',
+    variants: ['crack-the-vaults']
   },
   {
     id: 'false-trail',
@@ -55,7 +59,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Can this be right?',
     effect: 'Move police back one step.',
     cost: 100,
-    type: 'tool'
+    type: 'tool',
+    variants: ['escape', 'rooftop-run']
   },
   // Premium tier 1 (2000 gold spent)
   {
@@ -68,7 +73,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 250,
     goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
-    type: 'tool'
+    type: 'tool',
+    variants: ['sneak-in', 'showroom']
   },
   {
     id: 'peek-blueprint',
@@ -80,7 +86,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 300,
     goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
-    type: 'tool'
+    type: 'tool',
+    variants: ['sneak-in']
   },
   {
     id: 'double-agent',
@@ -92,7 +99,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 100,
     goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
-    type: 'tool'
+    type: 'tool',
+    variants: ['crack-the-vaults']
   },
   {
     id: 'fuzzy-math',
@@ -104,7 +112,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 100,
     goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
-    type: 'perk'
+    type: 'perk',
+    variants: ['crack-the-vaults']
   },
   {
     id: 'smoke-bomb',
@@ -116,7 +125,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 100,
     goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
-    type: 'tool'
+    type: 'tool',
+    variants: ['escape', 'rooftop-run']
   },
   // Premium tier 2 (5000 gold spent)
   {
@@ -129,7 +139,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 350,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
-    type: 'tool'
+    type: 'tool',
+    variants: ['sneak-in']
   },
   {
     id: 'bonus-cut',
@@ -141,7 +152,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 150,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
-    type: 'perk'
+    type: 'perk',
+    variants: ['sneak-in', 'showroom']
   },
   {
     id: 'offshore-account',
@@ -153,7 +165,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 150,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
-    type: 'perk'
+    type: 'perk',
+    variants: ['crack-the-vaults']
   },
   {
     id: 'all-in',
@@ -165,7 +178,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 200,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
-    type: 'perk'
+    type: 'perk',
+    variants: ['crack-the-vaults']
   },
   {
     id: 'ex-machina',
@@ -177,7 +191,118 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 150,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
-    type: 'tool'
+    type: 'tool',
+    variants: ['escape', 'rooftop-run']
+  },
+  // Jewelry Store
+  {
+    id: 'penlight',
+    act: 'Act One',
+    icon: '🔦',
+    title: 'Penlight',
+    flavor: 'A quick sweep across the display trays.',
+    effect: 'Flash every unmatched Showroom card for a moment.',
+    cost: 150,
+    type: 'tool',
+    variants: ['showroom']
+  },
+  {
+    id: 'loupe',
+    act: 'Act Two',
+    icon: '🔍',
+    title: 'Loupe',
+    flavor: 'A jeweler sees what is coming.',
+    effect: 'See the next five cards before you draw at the Jewel Cases.',
+    cost: 300,
+    type: 'tool',
+    variants: ['jewel-cases']
+  },
+  {
+    id: 'wild-card',
+    act: 'Act Three',
+    icon: '🎴',
+    title: 'Wild Card',
+    flavor: 'Always keep an eight up your sleeve.',
+    effect: 'Add a wild 8 to your Rooftop Run hand.',
+    cost: 400,
+    type: 'tool',
+    variants: ['rooftop-run']
+  },
+  {
+    id: 'fire-escape',
+    act: 'Act Three',
+    icon: '🪜',
+    title: 'Fire Escape',
+    flavor: 'Duck out of sight for a beat.',
+    effect: 'On the Rooftop Run, draw until you can play, without raising the alert.',
+    cost: 300,
+    type: 'tool',
+    variants: ['rooftop-run']
+  },
+  {
+    id: 'soft-gloves',
+    act: 'Act One',
+    icon: '🧤',
+    title: 'Soft Gloves',
+    flavor: 'Not a fingerprint, not a sound.',
+    effect: 'Your first three Showroom mismatches do not raise the alarm.',
+    cost: 200,
+    goldUnlock: PREMIUM_UNLOCK_TIER_1,
+    premiumTierId: 'tier1',
+    type: 'perk',
+    variants: ['showroom']
+  },
+  {
+    id: 'second-draw',
+    act: 'Act Two',
+    icon: '🔁',
+    title: 'Second Draw',
+    flavor: 'Swap the paste back before anyone looks.',
+    effect: 'Every Jewel Case gets two draws instead of one.',
+    cost: 350,
+    goldUnlock: PREMIUM_UNLOCK_TIER_1,
+    premiumTierId: 'tier1',
+    type: 'perk',
+    variants: ['jewel-cases']
+  },
+  {
+    id: 'banana-peel',
+    act: 'Act Three',
+    icon: '🍌',
+    title: 'Banana Peel',
+    flavor: 'The oldest trick on any rooftop.',
+    effect: 'The police slide back a roof and lose their next turn.',
+    cost: 400,
+    goldUnlock: PREMIUM_UNLOCK_TIER_1,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['rooftop-run']
+  },
+  {
+    id: 'paste-swap',
+    act: 'Act Two',
+    icon: '💎',
+    title: 'Paste Swap',
+    flavor: 'Nobody can tell the fakes from the real thing.',
+    effect: 'Deuces are wild in every Jewel Case.',
+    cost: 650,
+    goldUnlock: PREMIUM_UNLOCK_TIER_2,
+    premiumTierId: 'tier2',
+    type: 'perk',
+    variants: ['jewel-cases']
+  },
+  {
+    id: 'parkour',
+    act: 'Act Three',
+    icon: '🤸',
+    title: 'Parkour',
+    flavor: 'Two rooftops in one leap.',
+    effect: 'On the Rooftop Run, play a pair of the same rank at once to move two steps.',
+    cost: 300,
+    goldUnlock: PREMIUM_UNLOCK_TIER_2,
+    premiumTierId: 'tier2',
+    type: 'perk',
+    variants: ['rooftop-run']
   },
 ];
 

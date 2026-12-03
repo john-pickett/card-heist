@@ -50,8 +50,8 @@ describe('locations', () => {
     expect(() => getLocation('moon' as never)).toThrow(/Unknown location/);
   });
 
-  test('only the Bank is playable until new games are built', () => {
-    expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank']);
+  test('the Bank and the Jewelry Store are playable', () => {
+    expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank', 'jewelry']);
   });
 
   test('the Mint stays closed until every game exists', () => {
@@ -62,14 +62,17 @@ describe('locations', () => {
   test('locationStatus: locked below the level, coming soon until built, else open', () => {
     expect(locationStatus('bank', 1)).toBe('open');
     expect(locationStatus('jewelry', 3)).toBe('locked');
-    expect(locationStatus('jewelry', 4)).toBe('coming-soon');
+    expect(locationStatus('jewelry', 4)).toBe('open');
+    expect(locationStatus('casino', 8)).toBe('coming-soon');
     expect(locationStatus('mint', 19)).toBe('locked');
     expect(locationStatus('mint', 25)).toBe('coming-soon');
   });
 
   test('openLocations lists what the player can run', () => {
     expect(openLocations(1)).toEqual(['bank']);
-    expect(openLocations(30)).toEqual(['bank']);
+    expect(openLocations(3)).toEqual(['bank']);
+    expect(openLocations(4)).toEqual(['bank', 'jewelry']);
+    expect(openLocations(30)).toEqual(['bank', 'jewelry']);
   });
 
   test('risk stars rise with the ladder', () => {
@@ -82,7 +85,11 @@ describe('locations', () => {
   });
 
   test('buildRunConfig refuses unbuilt locations', () => {
-    expect(() => buildRunConfig('jewelry')).toThrow(/not playable/);
+    expect(() => buildRunConfig('casino')).toThrow(/not playable/);
+  });
+
+  test('the Jewelry Store always runs its own three games', () => {
+    expect(buildRunConfig('jewelry')).toEqual({ locationId: 'jewelry', act1: 'showroom', act2: 'jewel-cases', act3: 'rooftop-run' });
   });
 
   test('every built variant is a real variant id', () => {

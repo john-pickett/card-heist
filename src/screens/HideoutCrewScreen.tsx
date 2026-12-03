@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  Image,
   Modal,
   ScrollView,
   StyleSheet,
@@ -13,6 +12,11 @@ import { useCrewStore, isCrewAvailable } from '../store/crewStore';
 import { useHistoryStore } from '../store/historyStore';
 import { CrewMember, CrewMemberId } from '../types/crew';
 import { HideoutSubBar } from '../components/HideoutSubBar';
+import { CrewPortrait } from '../components/CrewPortrait';
+import { getLocation } from '../data/locations';
+import { useNotorietyStore } from '../store/notorietyStore';
+import { crewScouted } from '../utils/crewRules';
+import { levelForXp } from '../utils/notoriety';
 import theme from '../theme';
 
 interface Props {
@@ -27,6 +31,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
   const spentGold = useHistoryStore(s => s.spentGold);
   const spendGold = useHistoryStore(s => s.spendGold);
+  const notorietyLevel = useNotorietyStore(s => levelForXp(s.xp));
   const [selectedMember, setSelectedMember] = useState<CrewMember | null>(null);
   const [infoVisible, setInfoVisible] = useState(false);
 
@@ -63,7 +68,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
-        {crewMembers.map((member) => {
+        {crewMembers.filter(m => crewScouted(m, notorietyLevel)).map((member) => {
           const isUnlocked = unlockedIds.includes(member.id);
           const canAfford = availableGold >= member.cost;
           const available = isCrewAvailable(member.id, unlockedIds, consecutiveHeists);
@@ -77,7 +82,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
             >
               <View style={styles.cardHeader}>
                 <View style={styles.headerMain}>
-                  <Image source={member.imageSource} style={styles.thumbnail} resizeMode="cover" />
+                  <CrewPortrait member={member} style={styles.thumbnail} />
                   <View style={styles.nameBlock}>
                     <Text style={styles.nickname}>{member.nickname}</Text>
                     <Text style={styles.fullName}>{member.fullName}</Text>
@@ -104,6 +109,11 @@ export function HideoutCrewScreen({ onBack }: Props) {
                 )}
               </View>
 
+              {member.locationId && (
+                <Text style={[styles.specialist, { color: theme.locationAccents[member.locationId] }]}>
+                  {getLocation(member.locationId).name.toUpperCase()} SPECIALIST
+                </Text>
+              )}
               <Text style={styles.flavorText}>{member.flavorText}</Text>
               <Text style={styles.effect}>{member.effect}</Text>
 
@@ -213,11 +223,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
                   showsVerticalScrollIndicator={false}
                 >
                   <View style={styles.portraitFrame}>
-                    <Image
-                      source={selectedMember.imageSource}
-                      style={styles.portrait}
-                      resizeMode="cover"
-                    />
+                    <CrewPortrait member={selectedMember} style={styles.portrait} />
                   </View>
 
                   <View style={styles.infoBand}>
@@ -271,6 +277,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: theme.spacing.md,
+  },
+  specialist: {
+    fontSize: theme.fontSizes.xs,
+    fontWeight: theme.fontWeights.bold,
+    letterSpacing: 1.2,
+    marginTop: theme.spacing.sm,
   },
   thumbnail: {
     width: 56,
