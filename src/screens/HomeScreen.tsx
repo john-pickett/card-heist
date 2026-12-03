@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NotorietyBar } from '../components/NotorietyBar';
 import theme from '../theme';
 
@@ -9,7 +9,11 @@ interface Props {
 
 export function HomeScreen({ onStartGame }: Props) {
   return (
-    <View style={styles.screen}>
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      showsVerticalScrollIndicator={false}
+    >
       <Text style={styles.title}>BANK HEIST</Text>
 
       <NotorietyBar />
@@ -47,7 +51,7 @@ export function HomeScreen({ onStartGame }: Props) {
           Combine your scores from both acts and make your getaway.
         </Text>
       </View>
-    </View>
+    </ScrollView>
   );
 }
 
@@ -55,6 +59,8 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,
+  },
+  content: {
     paddingHorizontal: theme.spacing.xl,
     paddingTop: theme.spacing.fourteen,
     alignItems: 'center',
