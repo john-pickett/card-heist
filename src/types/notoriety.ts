@@ -25,7 +25,7 @@ export interface LevelProgress {
 }
 
 export interface LadderMilestone {
-  kind: 'rank' | 'location' | 'market' | 'crew';
+  kind: 'rank' | 'location' | 'hideout' | 'market' | 'crew';
   revealed: boolean;
   label: string | null;
 }

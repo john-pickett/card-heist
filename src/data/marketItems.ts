@@ -1,7 +1,5 @@
 import { MarketItemDefinition, MarketTierId } from '../types/market';
 
-export const HIDEOUT_PRICE = __DEV__ ? 1 : 20000;
-export const HIDEOUT_LEVEL = 2;
 
 // Notoriety levels that open the market and its premium stock
 export const BLACK_MARKET_LEVEL = 3;

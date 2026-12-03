@@ -1,6 +1,14 @@
 import { getLocation } from '../data/locations';
-import { CrewMember } from '../types/crew';
+import { crewMembers } from '../data/crew';
+import { CrewMember, CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
+
+export const HIDEOUT_LEVEL = 2;
+
+// Saves that bought the Hideout with gold keep it
+export function hideoutOpen(notorietyLevel: number, legacyIntroSeen = false): boolean {
+  return legacyIntroSeen || notorietyLevel >= HIDEOUT_LEVEL;
+}
 
 export function crewWorksAt(member: Pick<CrewMember, 'locationId'>, locationId: LocationId): boolean {
   return !member.locationId || member.locationId === locationId;
@@ -13,4 +21,25 @@ export function crewMeetLevel(member: Pick<CrewMember, 'locationId' | 'notoriety
 
 export function crewMet(member: Pick<CrewMember, 'locationId' | 'notorietyLevel'>, notorietyLevel: number): boolean {
   return notorietyLevel >= crewMeetLevel(member);
+}
+
+// Crew in the order the ladder meets them
+export function crewByMeetLevel(): CrewMember[] {
+  return [...crewMembers].sort((a, b) => crewMeetLevel(a) - crewMeetLevel(b));
+}
+
+// The next regular crew member whose story is waiting: met, not yet seen and not already hired
+export function nextCrewIntro(
+  notorietyLevel: number,
+  introsSeen: CrewMemberId[],
+  hiredIds: CrewMemberId[],
+  hasStory: (id: CrewMemberId) => boolean,
+): CrewMember | null {
+  return crewByMeetLevel().find(m =>
+    !m.locationId &&
+    crewMet(m, notorietyLevel) &&
+    hasStory(m.id) &&
+    !introsSeen.includes(m.id) &&
+    !hiredIds.includes(m.id),
+  ) ?? null;
 }

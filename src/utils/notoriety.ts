@@ -2,6 +2,7 @@ import { SHOWROOM_FAST_MS } from '../constants/jewelryBalance';
 import { crewMembers } from '../data/crew';
 import { LOCATIONS } from '../data/locations';
 import { BLACK_MARKET_LEVEL, MARKET_TIER_IDS, MARKET_TIER_LEVELS } from '../data/marketItems';
+import { HIDEOUT_LEVEL } from './crewRules';
 import { HeistRecord } from '../types/history';
 import { LocationId } from '../types/location';
 import { handRankIndex } from './pokerHands';
@@ -138,6 +139,7 @@ export function previewNotorietyGain(currentXp: number, gain: number): LevelUpRe
 // Unlocks other than ranks and locations; specialists arrive with their location's story
 export function otherUnlocksAt(level: number): Omit<LadderMilestone, 'revealed'>[] {
   const out: Omit<LadderMilestone, 'revealed'>[] = [];
+  if (level === HIDEOUT_LEVEL) out.push({ kind: 'hideout', label: 'The Hideout' });
   if (level === BLACK_MARKET_LEVEL) out.push({ kind: 'market', label: 'The Black Market' });
   MARKET_TIER_IDS.forEach((id, i) => {
     if (MARKET_TIER_LEVELS[id] === level && level !== BLACK_MARKET_LEVEL) {

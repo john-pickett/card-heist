@@ -179,6 +179,8 @@ Multi-step buff actions use a phase system:
 - Spend on perks (single-use, consumed from inventory) and crew (permanent unlocks)
 - The Black Market opens at Notoriety L3 (Tier 1 with it) and Tier 2 at L5 (`BLACK_MARKET_LEVEL`, `MARKET_TIER_LEVELS` in `marketItems.ts`). Saves that paid the old entry fee or unlocked a tier with gold keep it (`src/utils/marketRules.ts`)
 - Regular crew are met at a Notoriety level (`notorietyLevel` in `crew.ts`), then hired with gold; `crewMet` in `src/utils/crewRules.ts`
+- The Hideout is free and opens at Notoriety L2 (`hideoutOpen` in `crewRules.ts`); the Notary's key intro shows once (`settingsStore.hideoutIntroSeen`, which old saves get from `hideoutPurchased`)
+- Each regular crew member has a story (`src/constants/crewStories.ts`). App shows one waiting story per Hideout visit (`nextCrewIntro`); seen stories live in `crewStore.introsSeen`. Crew already hired skip theirs
 - `__DEV__` mode: all prices set to 1 gold
 
 ### Crew Streak System

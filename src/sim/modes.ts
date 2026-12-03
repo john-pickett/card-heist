@@ -1,6 +1,6 @@
 import { crewMembers } from '../data/crew';
 import { getLocation, LOCATIONS, openLocations } from '../data/locations';
-import { HIDEOUT_LEVEL, MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
+import { MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
 import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
@@ -16,7 +16,7 @@ import { SkillProfile } from './profiles';
 import { deriveSeed } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
-import { crewMet, crewWorksAt } from '../utils/crewRules';
+import { crewMet, crewWorksAt, hideoutOpen } from '../utils/crewRules';
 import { blackMarketOpen, itemForSale, marketTierOpen } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
 
@@ -79,7 +79,7 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
   useSettingsStore.setState({
     blackMarketIntroSeen: false,
     blackMarketUnlockedStorySeen: false,
-    hideoutPurchased: false,
+    hideoutIntroSeen: false,
   });
 }
 
@@ -282,11 +282,8 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     if (marketTierOpen(id, level)) hit(id);
   }
 
-  if (level >= HIDEOUT_LEVEL && !useSettingsStore.getState().hideoutPurchased) {
-    useSettingsStore.getState().setHideoutPurchased(true);
+  if (hideoutOpen(level)) {
     hit('hideout');
-  }
-  if (useSettingsStore.getState().hideoutPurchased) {
     for (const id of policy.crewPriority) {
       const crew = useCrewStore.getState();
       if (crew.unlockedIds.includes(id)) continue;

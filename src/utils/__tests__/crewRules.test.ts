@@ -1,6 +1,7 @@
 import { crewMembers } from '../../data/crew';
 import { LOCATIONS } from '../../data/locations';
-import { crewMeetLevel, crewMet, crewWorksAt } from '../crewRules';
+import { CREW_STORIES } from '../../constants/crewStories';
+import { crewByMeetLevel, crewMeetLevel, crewMet, crewWorksAt, hideoutOpen, nextCrewIntro } from '../crewRules';
 
 const magpie = crewMembers.find(m => m.id === 'magpie')!;
 const tico = crewMembers.find(m => m.id === 'tico')!;
@@ -40,5 +41,47 @@ describe('crewRules', () => {
 
   test('every specialist without art still has a nickname for its placeholder', () => {
     for (const m of crewMembers.filter(c => !c.imageSource)) expect(m.nickname.length).toBeGreaterThan(0);
+  });
+
+  test('every regular crew member has a story; specialists are met in their location story', () => {
+    for (const m of crewMembers) expect(CREW_STORIES[m.id] !== undefined).toBe(!m.locationId);
+  });
+
+  test('crew are listed in the order the ladder meets them', () => {
+    const levels = crewByMeetLevel().map(crewMeetLevel);
+    expect(levels).toEqual([...levels].sort((a, b) => a - b));
+  });
+});
+
+describe('hideoutOpen', () => {
+  test('opens at level 2', () => {
+    expect(hideoutOpen(1)).toBe(false);
+    expect(hideoutOpen(2)).toBe(true);
+  });
+
+  test('a Hideout bought with gold on an old save stays open', () => {
+    expect(hideoutOpen(1, true)).toBe(true);
+  });
+});
+
+describe('nextCrewIntro', () => {
+  const hasStory = (id: string) => CREW_STORIES[id as keyof typeof CREW_STORIES] !== undefined;
+
+  test('nobody is waiting before the first crew level', () => {
+    expect(nextCrewIntro(5, [], [], hasStory)).toBeNull();
+  });
+
+  test('the earliest met crew member whose story is unseen comes first', () => {
+    expect(nextCrewIntro(12, [], [], hasStory)!.id).toBe('bishop');
+    expect(nextCrewIntro(12, ['bishop'], [], hasStory)!.id).toBe('tico');
+  });
+
+  test('crew already hired on an old save are skipped', () => {
+    expect(nextCrewIntro(7, [], ['bishop'], hasStory)!.id).toBe('tico');
+    expect(nextCrewIntro(7, [], ['bishop', 'tico'], hasStory)).toBeNull();
+  });
+
+  test('specialists never queue a crew story', () => {
+    expect(nextCrewIntro(4, [], [], () => true)).toBeNull();
   });
 });

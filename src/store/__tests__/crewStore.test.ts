@@ -209,3 +209,15 @@ describe('isCrewAvailable', () => {
     expect(isCrewAvailable(BISHOP, [TICO], {})).toBe(false);
   });
 });
+
+describe('crewStore — markIntroSeen', () => {
+  beforeEach(() => {
+    useCrewStore.setState({ introsSeen: [] });
+  });
+
+  test('records a crew story as seen once', () => {
+    useCrewStore.getState().markIntroSeen(BISHOP);
+    useCrewStore.getState().markIntroSeen(BISHOP);
+    expect(useCrewStore.getState().introsSeen).toEqual([BISHOP]);
+  });
+});

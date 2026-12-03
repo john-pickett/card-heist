@@ -26,4 +26,24 @@ describe('settingsStore', () => {
     useSettingsStore.getState().setSoundEnabled(true);
     expect(useSettingsStore.getState().soundEnabled).toBe(true);
   });
+
+  describe('merge from saved state', () => {
+    const merge = (saved: unknown) =>
+      useSettingsStore.persist.getOptions().merge!(saved, useSettingsStore.getState()) as ReturnType<typeof useSettingsStore.getState>;
+
+    test('a Hideout bought with gold counts as its intro seen, and the old key is dropped', () => {
+      const merged = merge({ hideoutPurchased: true });
+      expect(merged.hideoutIntroSeen).toBe(true);
+      expect('hideoutPurchased' in merged).toBe(false);
+    });
+
+    test('a save that never bought the Hideout has not seen the intro', () => {
+      expect(merge({ hideoutPurchased: false }).hideoutIntroSeen).toBe(false);
+      expect(merge(undefined).hideoutIntroSeen).toBe(false);
+    });
+
+    test('a newer save keeps its own intro flag', () => {
+      expect(merge({ hideoutIntroSeen: true }).hideoutIntroSeen).toBe(true);
+    });
+  });
 });

@@ -9,10 +9,12 @@ interface CrewStore {
   restHeistsRemaining: Record<string, number>;
   lastHeistCrew: CrewMemberId[];
   activeHeistCrew: CrewMemberId[];
+  introsSeen: CrewMemberId[];
 
   purchaseCrew: (id: CrewMemberId) => void;
   setActiveHeistCrew: (ids: CrewMemberId[]) => void;
   recordHeistEnd: () => void;
+  markIntroSeen: (id: CrewMemberId) => void;
 }
 
 export const useCrewStore = create(
@@ -23,6 +25,7 @@ export const useCrewStore = create(
       restHeistsRemaining: {},
       lastHeistCrew: [],
       activeHeistCrew: [],
+      introsSeen: [],
 
       purchaseCrew: (id) => {
         if (get().unlockedIds.includes(id)) return;
@@ -71,6 +74,11 @@ export const useCrewStore = create(
           lastHeistCrew: activeHeistCrew,
           activeHeistCrew: [],
         });
+      },
+
+      markIntroSeen: (id) => {
+        if (get().introsSeen.includes(id)) return;
+        set({ introsSeen: [...get().introsSeen, id] });
       },
     }),
     {

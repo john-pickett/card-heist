@@ -312,6 +312,10 @@ describe('otherUnlocksAt', () => {
     expect(otherUnlocksAt(4)).toEqual([]);
   });
 
+  test('the Hideout opens at level 2', () => {
+    expect(otherUnlocksAt(2)).toEqual([{ kind: 'hideout', label: 'The Hideout' }]);
+  });
+
   test('tier 1 opens with the market, so it has no milestone of its own', () => {
     expect(otherUnlocksAt(3)).toEqual([{ kind: 'market', label: 'The Black Market' }]);
   });

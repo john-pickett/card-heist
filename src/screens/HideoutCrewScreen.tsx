@@ -7,7 +7,6 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { crewMembers } from '../data/crew';
 import { useCrewStore, isCrewAvailable } from '../store/crewStore';
 import { useHistoryStore } from '../store/historyStore';
 import { CrewMember, CrewMemberId } from '../types/crew';
@@ -15,7 +14,7 @@ import { HideoutSubBar } from '../components/HideoutSubBar';
 import { CrewPortrait } from '../components/CrewPortrait';
 import { getLocation } from '../data/locations';
 import { useNotorietyStore } from '../store/notorietyStore';
-import { crewMet } from '../utils/crewRules';
+import { crewByMeetLevel, crewMeetLevel, crewMet } from '../utils/crewRules';
 import { levelForXp } from '../utils/notoriety';
 import theme from '../theme';
 
@@ -42,13 +41,13 @@ export function HideoutCrewScreen({ onBack }: Props) {
     spendGold(cost);
   }
 
-  function getStatusLabel(id: CrewMemberId): string {
-    const streak   = consecutiveHeists[id]     ?? 0;
-    const restLeft = restHeistsRemaining[id]   ?? 0;
-    if (streak >= 2 && restLeft === 1) return 'Resting — 1 heist';
-    if (streak >= 2)                   return 'Resting — 2 heists';
-    if (streak === 1)                  return 'Available — 1 of 2 used';
-    return 'Available';
+  function getStatusLabel(member: CrewMember): string {
+    const streak   = consecutiveHeists[member.id]     ?? 0;
+    const restLeft = restHeistsRemaining[member.id]   ?? 0;
+    if (streak >= 2 && restLeft === 1) return `${member.nickname} is sleeping it off — back next job`;
+    if (streak >= 2)                   return `${member.nickname} is lying low — back in 2 jobs`;
+    if (streak === 1)                  return 'Ready — one more job before a break';
+    return 'Ready';
   }
 
   return (
@@ -68,7 +67,19 @@ export function HideoutCrewScreen({ onBack }: Props) {
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
-        {crewMembers.filter(m => crewMet(m, notorietyLevel)).map((member) => {
+        {crewByMeetLevel().map((member) => {
+          if (!crewMet(member, notorietyLevel)) {
+            return (
+              <View key={member.id} style={[styles.card, styles.emptyChair]}>
+                <Text style={styles.emptyChairTitle}>Empty chair</Text>
+                <Text style={styles.emptyChairText}>
+                  {member.locationId
+                    ? `Someone at ${getLocation(member.locationId).name} · Notoriety L${crewMeetLevel(member)}`
+                    : `Not met yet · Notoriety L${crewMeetLevel(member)}`}
+                </Text>
+              </View>
+            );
+          }
           const isUnlocked = unlockedIds.includes(member.id);
           const canAfford = availableGold >= member.cost;
           const available = isCrewAvailable(member.id, unlockedIds, consecutiveHeists);
@@ -122,7 +133,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
                   styles.statusLabel,
                   available ? styles.statusAvailable : styles.statusResting,
                 ]}>
-                  {getStatusLabel(member.id)}
+                  {getStatusLabel(member)}
                 </Text>
               )}
             </TouchableOpacity>
@@ -183,7 +194,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
               <View style={styles.infoSection}>
                 <Text style={styles.infoSectionTitle}>Hiring New Crew</Text>
                 <Text style={styles.infoSectionBody}>
-                  New crew members can be recruited right here using gold earned from completed heists. Tap any card to read their full dossier before you commit.
+                  You meet new crew as your Notoriety grows; an empty chair shows the level. Once you've met someone, hire them here with gold earned from heists. Tap any card to read their full dossier before you commit.
                 </Text>
               </View>
             </ScrollView>
@@ -368,6 +379,19 @@ const styles = StyleSheet.create({
   },
   statusResting: {
     color: theme.colors.textSoft,
+  },
+  emptyChair: {
+    borderStyle: 'dashed',
+    opacity: 0.6,
+  },
+  emptyChairTitle: {
+    color: theme.colors.textSoft,
+    fontSize: theme.fontSizes.basePlus,
+    fontWeight: theme.fontWeights.heavy,
+  },
+  emptyChairText: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSizes.md,
   },
   goldRow: {
     flexDirection: 'row',

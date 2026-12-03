@@ -52,11 +52,10 @@ import { useInventoryStore } from './src/store/inventoryStore';
 import { useReckoningStore } from './src/store/vaultStore';
 import { useSneakInStore } from './src/store/sneakInStore';
 import { useSettingsStore } from './src/store/settingsStore';
-import {
-  HIDEOUT_PRICE,
-  MARKET_ACT_ORDER,
-  MARKET_ITEMS,
-} from './src/data/marketItems';
+import { MARKET_ACT_ORDER, MARKET_ITEMS } from './src/data/marketItems';
+import { CrewIntroScreen } from './src/screens/CrewIntroScreen';
+import { CREW_STORIES } from './src/constants/crewStories';
+import { HIDEOUT_LEVEL, hideoutOpen, nextCrewIntro } from './src/utils/crewRules';
 import { blackMarketOpen } from './src/utils/marketRules';
 import { MarketAct, MarketItemDefinition } from './src/types/market';
 import { CrewSelectionModal } from './src/components/CrewSelectionModal';
@@ -80,7 +79,7 @@ import {
   LOSS_PAYOUT_RATE,
   locationHaul,
 } from './src/utils/heistPayout';
-import { computeHeistNotoriety, levelForXp, previewNotorietyGain } from './src/utils/notoriety';
+import { computeHeistNotoriety, levelForXp, previewNotorietyGain, xpForLevel } from './src/utils/notoriety';
 import {
   applyBuyout,
   applyRetry,
@@ -305,8 +304,16 @@ export default function App() {
   const setBlackMarketIntroSeen = useSettingsStore(s => s.setBlackMarketIntroSeen);
   const blackMarketUnlockedStorySeen = useSettingsStore(s => s.blackMarketUnlockedStorySeen);
   const setBlackMarketUnlockedStorySeen = useSettingsStore(s => s.setBlackMarketUnlockedStorySeen);
-  const hideoutPurchased = useSettingsStore(s => s.hideoutPurchased);
-  const setHideoutPurchased = useSettingsStore(s => s.setHideoutPurchased);
+  const hideoutIntroSeen = useSettingsStore(s => s.hideoutIntroSeen);
+  const setHideoutIntroSeen = useSettingsStore(s => s.setHideoutIntroSeen);
+  const crewIntrosSeen = useCrewStore(s => s.introsSeen);
+  const markCrewIntroSeen = useCrewStore(s => s.markIntroSeen);
+  const hiredCrewIds = useCrewStore(s => s.unlockedIds);
+  // One crew story per Hideout visit, so a backlog never plays as a wall of screens
+  const [crewIntroShownThisVisit, setCrewIntroShownThisVisit] = useState(false);
+  useEffect(() => {
+    if (activeTab !== 'hideout') setCrewIntroShownThisVisit(false);
+  }, [activeTab]);
   const crewUnlockedIds = useCrewStore(s => s.unlockedIds);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
 
@@ -409,6 +416,8 @@ export default function App() {
     useInventoryStore.getState().clearInventory();
     useNotorietyStore.getState().resetNotoriety();
     useObolStore.getState().resetObols();
+    useCrewStore.setState({ introsSeen: [] });
+    useSettingsStore.getState().setHideoutIntroSeen(false);
     useSneakInStore.getState().initGame();
     useReckoningStore.getState().initGame();
     useEscapeStore.getState().initGame();
@@ -1093,15 +1102,28 @@ export default function App() {
       return <MarketScreen />;
     }
     if (activeTab === 'hideout') {
-      if (!hideoutPurchased) {
+      const level = levelForXp(notorietyXp);
+      if (!hideoutOpen(level, hideoutIntroSeen) || !hideoutIntroSeen) {
         return (
           <HideoutIntroScreen
-            availableGold={availableGold}
-            price={HIDEOUT_PRICE}
-            onPurchase={() => {
-              if (availableGold < HIDEOUT_PRICE) return;
-              spendGold(HIDEOUT_PRICE);
-              setHideoutPurchased(true);
+            locked={!hideoutOpen(level, hideoutIntroSeen)}
+            requiredLevel={HIDEOUT_LEVEL}
+            xpToGo={Math.max(0, xpForLevel(HIDEOUT_LEVEL) - notorietyXp)}
+            onContinue={() => setHideoutIntroSeen(true)}
+          />
+        );
+      }
+      const waiting = crewIntroShownThisVisit
+        ? null
+        : nextCrewIntro(level, crewIntrosSeen, hiredCrewIds, id => CREW_STORIES[id] !== undefined);
+      if (waiting) {
+        return (
+          <CrewIntroScreen
+            member={waiting}
+            story={CREW_STORIES[waiting.id]!}
+            onContinue={() => {
+              markCrewIntroSeen(waiting.id);
+              setCrewIntroShownThisVisit(true);
             }}
           />
         );
