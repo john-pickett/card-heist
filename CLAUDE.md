@@ -112,9 +112,10 @@ home → act1 → act1bridge → act2 → act2bridge → act3 → gameover → h
 - Aces can be 1 or 11 (prompt appears in `ace` phase)
 - `fuzzy-math` perk: bust line moves to target+3, and landing up to 3 over still counts as exact
 - `offshore-account` perk: adds 4th vault with target 42
-- `all-in` perk: doubles all vault targets (no extra score multiplier)
+- `all-in` perk: doubles the three main vault targets; the Offshore vault becomes 63 (no score multiplier)
 - Score: vault sum × 10, exact hits = 2× (3× with Deadlock, whose exact zone also extends to target−3)
-- Bishop: the highest-paying exact vault pays 4×
+- Bishop: the largest exact vault pays 6× its sum
+- Multipliers never stack: an exact vault pays its single largest multiplier (exact ×2, Deadlock ×3, Bishop ×6)
 - Exact-zone and vault gold rules live in `src/utils/vaultRules.ts` — store, UI, payout and sim all use it
 
 ### Act 3 — Escape

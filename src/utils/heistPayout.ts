@@ -5,7 +5,6 @@ import { isInExactZone, vaultGold } from './vaultRules';
 export const ACT1_TIME_LIMIT_MS = 120_000;
 export const BONUS_CUT_MULTIPLIER = 2;
 export const TICO_MULTIPLIER = 1.5;
-export const BISHOP_MULTIPLIER = 4;
 export const LOSS_PAYOUT_RATE = 0.33;
 export const JINX_LOSS_PAYOUT_RATE = 0.8;
 
@@ -67,9 +66,9 @@ export function computeAct2Payout(params: {
   const isExact = (v: Vault) => !v.isBusted && isInExactZone(v.sum, v.target, mods);
 
   const bishopVault = bishopActive
-    ? vaults.filter(isExact).reduce<Vault | null>((best, v) => (!best || vaultGold(v, mods) > vaultGold(best, mods) ? v : best), null)
+    ? vaults.filter(isExact).reduce<Vault | null>((best, v) => (!best || v.sum > best.sum ? v : best), null)
     : null;
-  const bishopBonus = bishopVault ? vaultGold(bishopVault, mods) * (BISHOP_MULTIPLIER - 1) : 0;
+  const bishopBonus = bishopVault ? vaultGold(bishopVault, mods, true) - vaultGold(bishopVault, mods) : 0;
 
   const vaultResults: Act2VaultResult[] = vaults.map(vault => {
     const baseGold = vaultGold(vault, mods);
@@ -79,7 +78,7 @@ export function computeAct2Payout(params: {
       target: vault.target,
       sum: vault.sum,
       result: vault.isBusted ? 'busted' : isExact(vault) ? 'exact' : 'under',
-      gold: bishopApplied ? baseGold * BISHOP_MULTIPLIER : baseGold,
+      gold: bishopApplied ? baseGold + bishopBonus : baseGold,
       bishopApplied,
     };
   });

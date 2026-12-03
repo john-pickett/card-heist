@@ -1,6 +1,6 @@
 import { Card } from './card';
 
-export type VaultTarget = 13 | 18 | 21 | 26 | 36 | 42 | 84;
+export type VaultTarget = 13 | 18 | 21 | 26 | 36 | 42 | 63;
 export type AceValue = 1 | 11;
 
 export interface VaultCard {

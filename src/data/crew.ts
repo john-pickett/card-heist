@@ -20,7 +20,7 @@ export const crewMembers: CrewMember[] = [
         bio: 'A former courier for a Lisbon crime syndicate, Tico developed a reputation for delivering — and disappearing — twice as fast as anyone expected. Nobody knows her real name. Nobody\'s asked twice.',
         effect: 'When Tico is on the crew, the payoff tends to be bigger than expected.',
         summary: 'Increases the bonus pay of Act One',
-        cost: __DEV__ ? 1 : 5000, // 5000
+        cost: __DEV__ ? 1 : 4000, // 4000
         imageSource: require('../../assets/images/crew/tico.png')
     },
     {
@@ -30,8 +30,8 @@ export const crewMembers: CrewMember[] = [
         flavorText: 'Every move counts. Make the big one matter.',
         bio: 'Rumored to be a disgraced chess grandmaster turned safecracker, The Bishop never wastes a move. His real name appears in no database, but three unsolved jobs across Vienna all share one signature: a single bishop chess piece left on the empty vault floor.',
         effect: 'When the biggest vault cracks clean, Bishop turns it into a fortune.',
-        summary: 'Biggest perfect vault crack hits 4x',
-        cost: __DEV__ ? 1 : 7500, // 7500
+        summary: 'Biggest perfect vault crack pays 6x (does not stack)',
+        cost: __DEV__ ? 1 : 3000, // 3000
         imageSource: require('../../assets/images/crew/bishop.png')
     },
     {
@@ -41,8 +41,8 @@ export const crewMembers: CrewMember[] = [
         flavorText: 'He doesn\'t beat the lock. He convinces it.',
         bio: 'Danny failed out of an engineering PhD after his thesis — a theoretical exploit for commercial vault mechanisms — went missing under mysterious circumstances. The patent that appeared six months later belonged to someone else. Danny found a more direct way to put his research to use.',
         effect: 'Locks tend to give him more room for error than they should.',
-        summary: 'Wider perfect crack margin; perfect cracks pay 3x',
-        cost: __DEV__ ? 1 : 7500, // 7500
+        summary: 'Wider perfect crack margin; perfect cracks pay 3x (does not stack)',
+        cost: __DEV__ ? 1 : 10000, // 10000
         imageSource: require('../../assets/images/crew/danny.png')
     },
     {

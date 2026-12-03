@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { Act2Record, Act2VaultResult } from '../types/history';
 import { CrewMemberId } from '../types/crew';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
-import { exactMultiplier } from '../utils/vaultRules';
+import { BISHOP_MULTIPLIER, exactMultiplier } from '../utils/vaultRules';
 import theme from '../theme';
 
 interface Props {
@@ -58,7 +58,7 @@ export function Act2BridgeScreen({
                   )}
                   {vr.bishopApplied && (
                     <View style={[styles.resultBadge, styles.resultBadgeBishop]}>
-                      <Text style={styles.resultBadgeTextBishop}>BISHOP ×4</Text>
+                      <Text style={styles.resultBadgeTextBishop}>BISHOP ×{BISHOP_MULTIPLIER}</Text>
                     </View>
                   )}
                   {vr.result === 'busted' && (

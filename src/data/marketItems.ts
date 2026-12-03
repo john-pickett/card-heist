@@ -44,7 +44,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'Burn the Evidence',
     flavor: 'Card? What card?',
     effect: 'Discard one card (drawn now or already played).',
-    cost: 350,
+    cost: 50,
     type: 'tool'
   },
   {
@@ -54,7 +54,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'False Trail',
     flavor: 'Can this be right?',
     effect: 'Move police back one step.',
-    cost: 400,
+    cost: 100,
     type: 'tool'
   },
   // Premium tier 1 (2000 gold spent)
@@ -89,7 +89,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'Double Agent',
     flavor: 'The ace plays both sides.',
     effect: 'Toggle the value of an Ace between 1 and 11.',
-    cost: 250,
+    cost: 100,
     goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'tool'
@@ -101,7 +101,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'Fuzzy Math',
     flavor: "The accountant's flexible with the numbers.",
     effect: 'Landing up to 3 over the target still counts as exact (e.g. 18 accepts 18–21).',
-    cost: 400,
+    cost: 100,
     goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'perk'
@@ -113,7 +113,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'Smoke Bomb',
     flavor: "Where'd they go?",
     effect: 'Make police skip their next turn (does not apply to alert level move).',
-    cost: 400,
+    cost: 100,
     goldUnlock: PREMIUM_UNLOCK_TIER_1,
     premiumTierId: 'tier1',
     type: 'tool'
@@ -138,7 +138,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'Bonus Cut',
     flavor: 'You negotiated better terms.',
     effect: '2x your reward for Act One.',
-    cost: 400,
+    cost: 150,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'perk'
@@ -150,7 +150,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'Offshore Account',
     flavor: "Nobody checks the fourth drawer.",
     effect: 'Open a new, fourth vault with a target and value of 42.',
-    cost: 400,
+    cost: 150,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'perk'
@@ -161,8 +161,8 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🎰',
     title: 'All In',
     flavor: 'Go big or go home.',
-    effect: 'Double the target for all vaults. Stacks with Offshore Account.',
-    cost: 500,
+    effect: 'Double the target for all vaults. The Offshore Account vault rises to 63.',
+    cost: 200,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'perk'
@@ -174,7 +174,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'Ex Machina',
     flavor: 'A little extra help.',
     effect: 'Jump forward one step towards the exit.',
-    cost: 500,
+    cost: 150,
     goldUnlock: PREMIUM_UNLOCK_TIER_2,
     premiumTierId: 'tier2',
     type: 'tool'

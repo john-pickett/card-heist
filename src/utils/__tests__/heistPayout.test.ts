@@ -5,6 +5,7 @@ import {
   computeHeistPayout,
   getBaseAct1Bonus,
 } from '../heistPayout';
+import { vaultMultiplier } from '../vaultRules';
 
 function vault(id: 0 | 1 | 2 | 3, target: Vault['target'], sum: number, isBusted = false): Vault {
   return { id, target, sum, isBusted, isStood: !isBusted, cards: [], targetRevealed: true };
@@ -55,19 +56,19 @@ describe('computeAct2Payout', () => {
     expect(payout.vaultResults.map(v => v.gold)).toEqual([260, 150, 0]);
   });
 
-  test('Bishop quadruples the highest-paying exact vault, not the first', () => {
+  test('Bishop pays 6× on the largest exact vault, not the first', () => {
     const vaults = [vault(0, 13, 13), vault(1, 18, 18), vault(2, 21, 15)];
     const payout = computeAct2Payout({ ...base, vaults, finalScore: 260 + 360 + 150, bishopActive: true });
     expect(payout.bishopApplied).toBe(true);
     expect(payout.vaultResults.map(v => v.bishopApplied)).toEqual([false, true, false]);
-    expect(payout.vaultResults[1].gold).toBe(360 * 4);
-    expect(payout.score).toBe(770 + 360 * 3);
+    expect(payout.vaultResults[1].gold).toBe(18 * 60);
+    expect(payout.score).toBe(770 + (18 * 60 - 360));
   });
 
   test('All In no longer multiplies Bishop', () => {
     const vaults = [vault(0, 26, 26), vault(1, 36, 30), vault(2, 42, 40)];
     const payout = computeAct2Payout({ ...base, vaults, finalScore: 520 + 300 + 400, bishopActive: true });
-    expect(payout.score).toBe(1220 + 520 * 3);
+    expect(payout.score).toBe(1220 + (26 * 60 - 520));
   });
 
   test('Bishop does nothing without an exact vault', () => {
@@ -82,10 +83,34 @@ describe('computeAct2Payout', () => {
     expect(payout.vaultResults[0].gold).toBe(450);
   });
 
+  test('Bishop and Deadlock do not stack: the larger multiplier wins', () => {
+    const payout = computeAct2Payout({
+      ...base,
+      vaults: [vault(0, 42, 40)],
+      finalScore: 40 * 30,
+      deadlockActive: true,
+      bishopActive: true,
+    });
+    // Deadlock alone pays 40*30 = 1200; with Bishop the vault pays 40*60 = 2400 (not both)
+    expect(payout.score).toBe(2400);
+    expect(payout.vaultResults[0].gold).toBe(2400);
+  });
+
   test('Fuzzy Math counts up to 3 over the target as exact', () => {
     const payout = computeAct2Payout({ ...base, vaults: [vault(0, 18, 21), vault(1, 13, 12)], finalScore: 540, fuzzyMathActive: true });
     expect(payout.vaultResults.map(v => v.result)).toEqual(['exact', 'under']);
     expect(payout.vaultResults[0].gold).toBe(420);
+  });
+});
+
+describe('vaultMultiplier', () => {
+  const mods = { fuzzyMathActive: false, deadlockActive: true };
+  test('applies only the single largest multiplier', () => {
+    const v = { sum: 20, target: 21, isBusted: false };
+    expect(vaultMultiplier(v, mods)).toBe(3);
+    expect(vaultMultiplier(v, mods, true)).toBe(6);
+    expect(vaultMultiplier({ ...v, sum: 10 }, mods, true)).toBe(1);
+    expect(vaultMultiplier({ ...v, isBusted: true }, mods, true)).toBe(0);
   });
 });
 

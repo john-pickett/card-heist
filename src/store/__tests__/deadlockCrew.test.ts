@@ -31,7 +31,7 @@ function makeCard(rank: Rank, id: string, suit: Suit = 'spades') {
   return { rank, suit, id: `${rank}-${suit}-${id}` };
 }
 
-function makeVault(id: 0 | 1 | 2 | 3, target: 13 | 18 | 21 | 26 | 36 | 42 | 84): Vault {
+function makeVault(id: 0 | 1 | 2 | 3, target: 13 | 18 | 21 | 26 | 36 | 42 | 63): Vault {
   return { id, target, cards: [], sum: 0, isStood: false, isBusted: false, targetRevealed: true };
 }
 

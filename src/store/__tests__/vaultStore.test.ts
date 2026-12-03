@@ -11,7 +11,7 @@ function makeCard(rank: Rank, id: string, suit: Suit = 'spades'): Card {
   };
 }
 
-function makeVault(id: 0 | 1 | 2 | 3, target: 13 | 18 | 21 | 26 | 36 | 42 | 84): Vault {
+function makeVault(id: 0 | 1 | 2 | 3, target: 13 | 18 | 21 | 26 | 36 | 42 | 63): Vault {
   return {
     id,
     target,
@@ -1463,12 +1463,12 @@ describe('vaultStore', () => {
       expect(state.vaults.map(v => v.target)).toEqual([26, 36, 42]);
     });
 
-    test('initGame with all-in + offshore-account → 4 vaults, targets [26, 36, 42, 84]', () => {
+    test('initGame with all-in + offshore-account → 4 vaults, targets [26, 36, 42, 63]', () => {
       useInventoryStore.setState({ items: [{ itemId: 'all-in', quantity: 1 }, { itemId: 'offshore-account', quantity: 1 }] });
       useReckoningStore.getState().initGame(['all-in', 'offshore-account']);
       const state = useReckoningStore.getState();
       expect(state.vaults).toHaveLength(4);
-      expect(state.vaults.map(v => v.target)).toEqual([26, 36, 42, 84]);
+      expect(state.vaults.map(v => v.target)).toEqual([26, 36, 42, 63]);
       expect(state.allInActive).toBe(true);
       expect(state.offshoreAccountActive).toBe(true);
     });

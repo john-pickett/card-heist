@@ -41,7 +41,7 @@ function makeVaults(includeOffshore = false, allIn = false): Vault[] {
     targetRevealed: true,
   }));
   if (!includeOffshore) return base;
-  const offshoreTarget: VaultTarget = allIn ? 84 : 42;
+  const offshoreTarget: VaultTarget = allIn ? 63 : 42;
   return [...base, { id: 3 as const, target: offshoreTarget, cards: [], sum: 0, isStood: false, isBusted: false, targetRevealed: true }];
 }
 
