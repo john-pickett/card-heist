@@ -109,6 +109,23 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
     else playCard(selected.instanceId, chosenSuit);
   };
 
+  // 8s need a suit and Parkour pairs need a choice, so those wait in the dock; anything else plays on tap
+  const tapCard = (instanceId: string) => {
+    if (instanceId === selectedId) {
+      setSelectedId(null);
+      return;
+    }
+    const tapped = playerHand.find(c => c.instanceId === instanceId);
+    if (!tapped || !top || !canPlayOn(tapped.card, top, activeSuit)) return;
+    const hasMate = parkourActive && playerHand.some(c => c.instanceId !== instanceId && c.card.rank === tapped.card.rank);
+    if (tapped.card.rank === '8' || hasMate) {
+      setSelectedId(instanceId);
+      return;
+    }
+    playTap();
+    playCard(instanceId);
+  };
+
   const chips: BuffChip[] = [];
   for (const tool of TOOL_CHIPS) {
     if (qty(tool.id) === 0) continue;
@@ -199,7 +216,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
                 key={c.instanceId}
                 disabled={!isPlayerTurn}
                 activeOpacity={0.8}
-                onPress={() => setSelectedId(isSelected ? null : c.instanceId)}
+                onPress={() => tapCard(c.instanceId)}
               >
                 <PlayingCard
                   card={c.card}
@@ -214,9 +231,11 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
 
       <View style={styles.dock}>
         {over ? (
-          <TouchableOpacity style={styles.btnPrimary} onPress={() => onGameOver(phase === 'won')}>
-            <Text style={styles.btnPrimaryText}>Continue</Text>
-          </TouchableOpacity>
+          <View style={styles.actionRow}>
+            <TouchableOpacity style={styles.btnPrimary} onPress={() => onGameOver(phase === 'won')}>
+              <Text style={styles.btnPrimaryText}>Continue</Text>
+            </TouchableOpacity>
+          </View>
         ) : selected && selectedPlayable && selected.card.rank === '8' ? (
           <View style={styles.suitRow}>
             {SUITS.map(({ suit, symbol }) => (
@@ -227,17 +246,15 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
           </View>
         ) : (
           <View style={styles.actionRow}>
-            <TouchableOpacity
-              style={[styles.btnPrimary, !(isPlayerTurn && selectedPlayable) && styles.btnDisabled]}
-              disabled={!(isPlayerTurn && selectedPlayable)}
-              onPress={() => play()}
-            >
-              <Text style={styles.btnPrimaryText}>Play</Text>
-            </TouchableOpacity>
-            {pairMate && selectedPlayable && (
-              <TouchableOpacity style={styles.btnPrimary} onPress={() => play(undefined, true)}>
-                <Text style={styles.btnPrimaryText}>Play Pair</Text>
-              </TouchableOpacity>
+            {isPlayerTurn && pairMate && selectedPlayable && (
+              <>
+                <TouchableOpacity style={styles.btnPrimary} onPress={() => play()}>
+                  <Text style={styles.btnPrimaryText}>Play One</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.btnPrimary} onPress={() => play(undefined, true)}>
+                  <Text style={styles.btnPrimaryText}>Play Pair</Text>
+                </TouchableOpacity>
+              </>
             )}
             <TouchableOpacity
               style={[styles.btnSecondary, !isPlayerTurn && styles.btnDisabled]}
@@ -260,7 +277,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
       {showTutorial && (
         <ActTutorialOverlay
           title="Act 3 Tutorial: Rooftop Run"
-          paragraph={`Race the police across the rooftops to the 🏁. Play a card that matches the top card's suit or rank to jump one roof. 8s are wild and let you pick the next suit. If you can't play, draw, but noise builds the alert and ${ROOFTOP_ALERT_THRESHOLD} draws send the police a roof closer. The police play from the same pile.`}
+          paragraph={`Race the police across the rooftops to the 🏁. Tap a card that matches the top card's suit or rank to play it and jump one roof. 8s are wild and let you pick the next suit. If you can't play, draw, but noise builds the alert and ${ROOFTOP_ALERT_THRESHOLD} draws send the police a roof closer. The police play from the same pile.`}
           onDismiss={onDismissTutorial}
         >
           <View style={styles.tutorialCards}>

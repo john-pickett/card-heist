@@ -112,7 +112,11 @@ export function playJewelCases(profile: JewelCasesProfile): JewelCasesBotResult 
   };
 
   let draws = 0;
-  for (let step = 0; step < MAX_STEPS && store().phase === 'holding'; step++) {
+  for (let step = 0; step < MAX_STEPS && store().phase !== 'done'; step++) {
+    if (store().phase === 'revealed') {
+      store().nextCase();
+      continue;
+    }
     const { cases, caseIndex, pasteSwapActive, deadlockActive } = store();
     const current = cases[caseIndex];
     const hand: JewelCard[] = current.hand;

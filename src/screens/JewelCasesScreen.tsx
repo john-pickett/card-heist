@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
@@ -15,8 +15,6 @@ import { CrewMemberId } from '../types/crew';
 import { PokerHand } from '../types/jewelCases';
 import { JEWEL_PAYTABLE, POKER_HAND_LABELS, POKER_HAND_ORDER } from '../utils/pokerHands';
 import theme from '../theme';
-
-const END_DELAY_MS = 1_400;
 
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'bishop', icon: '♝', initials: 'BI' },
@@ -41,19 +39,17 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
   const secondDrawActive = useJewelCasesStore(s => s.secondDrawActive);
   const toggleHold = useJewelCasesStore(s => s.toggleHold);
   const draw = useJewelCasesStore(s => s.draw);
+  const nextCase = useJewelCasesStore(s => s.nextCase);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
   const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
 
-  useEffect(() => {
-    if (phase !== 'done') return;
-    const timer = setTimeout(onGameEnd, END_DELAY_MS);
-    return () => clearTimeout(timer);
-  }, [phase, onGameEnd]);
-
   const done = phase === 'done';
+  const revealed = phase === 'revealed';
+  const locked = done || revealed;
+  const lastCase = caseIndex === cases.length - 1;
   const shownIndex = done ? cases.length - 1 : caseIndex;
   const current = cases[shownIndex];
   const lastResolved = [...cases].reverse().find(c => c.result !== null) ?? null;
@@ -63,7 +59,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
   const chips: BuffChip[] = [];
   if (qty('loupe') > 0) {
     chips.push({
-      id: 'loupe', icon: '🔍', initials: 'LP', isActive: peekCards !== null, isPassive: false, isDisabled: done || peekCards !== null,
+      id: 'loupe', icon: '🔍', initials: 'LP', isActive: peekCards !== null, isPassive: false, isDisabled: locked || peekCards !== null,
       onPress: () => { if (useJewelCasesStore.getState().activateLoupe()) removeItem('loupe'); },
     });
   }
@@ -124,7 +120,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
               <TouchableOpacity
                 key={card.instanceId}
                 activeOpacity={0.8}
-                disabled={done}
+                disabled={locked}
                 onPress={() => {
                   playTap();
                   toggleHold(i);
@@ -139,7 +135,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
         </View>
 
         <Text style={styles.resultText}>
-          {done && lastResolved
+          {locked && lastResolved
             ? resultLine(lastResolved.result, lastResolved.gold, lastResolved.nearMissPaid)
             : lastResolved && caseIndex > 0
               ? `Last case: ${resultLine(lastResolved.result, lastResolved.gold, lastResolved.nearMissPaid)}`
@@ -162,11 +158,15 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
           disabled={done}
           onPress={() => {
             playTap();
-            draw();
+            if (!revealed) draw();
+            else {
+              nextCase();
+              if (lastCase) onGameEnd();
+            }
           }}
         >
           <Text style={styles.drawBtnText}>
-            {done ? 'Cases cleared' : current?.drawsLeft === 2 ? 'Draw (1 of 2)' : 'Draw'}
+            {done ? 'Cases cleared' : revealed ? (lastCase ? 'Finish' : 'Next Case') : current?.drawsLeft === 2 ? 'Draw (1 of 2)' : 'Draw'}
           </Text>
         </TouchableOpacity>
 

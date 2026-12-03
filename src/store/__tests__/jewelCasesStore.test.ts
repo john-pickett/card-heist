@@ -73,7 +73,7 @@ describe('jewelCasesStore', () => {
     expect(s().cases[0].held).toEqual([true, false, false, false, false]);
   });
 
-  test('draw replaces unheld cards from the top, scores the case and deals the next', () => {
+  test('draw replaces unheld cards from the top and scores the case, holding it on screen', () => {
     s().toggleHold(0);
     s().toggleHold(1);
     s().draw();
@@ -81,15 +81,47 @@ describe('jewelCasesStore', () => {
     expect(first.hand.map(c => c.card.rank)).toEqual(['K', 'K', 'A', 'A', 'A']);
     expect(first.result).toBe('full-house');
     expect(first.gold).toBe(JEWEL_PAYTABLE['full-house']);
+    expect(s().phase).toBe('revealed');
+    expect(s().caseIndex).toBe(0);
+    expect(s().cases[1].hand).toHaveLength(0);
+  });
+
+  test('nextCase deals the next hand after a reveal', () => {
+    s().toggleHold(0);
+    s().toggleHold(1);
+    s().draw();
+    s().nextCase();
+    expect(s().phase).toBe('holding');
     expect(s().caseIndex).toBe(1);
     expect(s().cases[1].hand.map(c => c.card.rank)).toEqual(['9', '9', '9', '8', '8']);
     expect(s().deck).toHaveLength(15 - 3 - 5);
   });
 
-  test('the last case ends the act', () => {
+  test('nothing happens while a case is revealed until nextCase', () => {
     s().draw();
+    const deckBefore = s().deck.length;
     s().draw();
+    s().toggleHold(0);
+    expect(s().activateLoupe()).toBe(false);
+    expect(s().deck).toHaveLength(deckBefore);
+    expect(s().cases[0].held.every(h => !h)).toBe(true);
+  });
+
+  test('nextCase does nothing while holding', () => {
+    s().nextCase();
+    expect(s().caseIndex).toBe(0);
+    expect(s().phase).toBe('holding');
+  });
+
+  test('the last case is revealed too, and nextCase then ends the act', () => {
     s().draw();
+    s().nextCase();
+    s().draw();
+    s().nextCase();
+    s().draw();
+    expect(s().phase).toBe('revealed');
+    expect(s().caseIndex).toBe(2);
+    s().nextCase();
     expect(s().phase).toBe('done');
     expect(s().cases.every(c => c.result !== null)).toBe(true);
     s().draw();
@@ -102,6 +134,7 @@ describe('jewelCasesStore', () => {
     expect(s().activateLoupe()).toBe(false);
     s().draw();
     expect(s().peekCards).toBeNull();
+    s().nextCase();
     expect(s().activateLoupe()).toBe(true);
   });
 
@@ -121,7 +154,7 @@ describe('jewelCasesStore', () => {
     expect(s().cases[0].result).toBeNull();
     expect(s().cases[0].held.every(h => !h)).toBe(true);
     s().draw();
-    expect(s().caseIndex).toBe(1);
+    expect(s().phase).toBe('revealed');
     expect(s().cases[0].result).not.toBeNull();
   });
 

@@ -28,7 +28,8 @@ export interface JewelCase {
   gold: number;
 }
 
-export type JewelCasesPhase = 'holding' | 'done';
+// revealed: a case's final hand is showing until the player moves on
+export type JewelCasesPhase = 'holding' | 'revealed' | 'done';
 
 export interface JewelCasesState {
   phase: JewelCasesPhase;
@@ -46,5 +47,6 @@ export interface JewelCasesActions {
   initGame: (selectedPerkIds?: string[]) => void;
   toggleHold: (cardIndex: number) => void;
   draw: () => void;
+  nextCase: () => void;
   activateLoupe: () => boolean;
 }

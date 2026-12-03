@@ -89,15 +89,20 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
     }
 
     const resolved: JewelCase = { ...current, hand, drawsLeft, ...scoreCase(hand, pasteSwapActive, deadlockActive) };
+    set({ cases: cases.map((c, i) => (i === caseIndex ? resolved : c)), deck: remaining, peekCards: null, phase: 'revealed' });
+  },
+
+  nextCase: () => {
+    const { phase, cases, caseIndex, deck } = get();
+    if (phase !== 'revealed') return;
     const nextIndex = caseIndex + 1;
-    const nextCases = cases.map((c, i) => (i === caseIndex ? resolved : c));
-    if (nextIndex >= nextCases.length) {
-      set({ cases: nextCases, deck: remaining, peekCards: null, phase: 'done' });
+    if (nextIndex >= cases.length) {
+      set({ phase: 'done' });
       return;
     }
-    const { cards, rest } = deal(remaining, JEWEL_HAND_SIZE);
-    nextCases[nextIndex] = { ...nextCases[nextIndex], hand: cards, held: cards.map(() => false) };
-    set({ cases: nextCases, caseIndex: nextIndex, deck: rest, peekCards: null });
+    const { cards, rest } = deal(deck, JEWEL_HAND_SIZE);
+    const nextCases = cases.map((c, i) => (i === nextIndex ? { ...c, hand: cards, held: cards.map(() => false) } : c));
+    set({ cases: nextCases, caseIndex: nextIndex, deck: rest, phase: 'holding' });
   },
 
   activateLoupe: () => {
