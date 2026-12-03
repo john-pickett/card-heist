@@ -1,0 +1,49 @@
+import { seenChapters, StoriesSeen } from '../chapters';
+
+const NONE: StoriesSeen = {
+  callingCardSeen: false,
+  hideoutIntroSeen: false,
+  blackMarketIntroSeen: false,
+  locationIntrosSeen: [],
+  crewIntrosSeen: [],
+};
+
+describe('seenChapters', () => {
+  test('a new player has no chapters', () => {
+    expect(seenChapters(NONE)).toEqual([]);
+  });
+
+  test('lists only stories already seen', () => {
+    const chapters = seenChapters({ ...NONE, callingCardSeen: true, crewIntrosSeen: ['tico'] });
+    expect(chapters.map(c => c.key)).toEqual(['calling-card', 'crew:tico']);
+  });
+
+  test('orders chapters by the level the ladder reaches them, whatever order they were seen in', () => {
+    const chapters = seenChapters({
+      callingCardSeen: true,
+      hideoutIntroSeen: true,
+      blackMarketIntroSeen: true,
+      locationIntrosSeen: ['casino', 'jewelry'],
+      crewIntrosSeen: ['tico', 'bishop'],
+    });
+    expect(chapters.map(c => c.key)).toEqual([
+      'calling-card',
+      'hideout',
+      'black-market',
+      'location:jewelry',
+      'crew:bishop',
+      'crew:tico',
+      'location:casino',
+    ]);
+  });
+
+  test('titles come from the stories themselves', () => {
+    const [jewelry, bishop] = seenChapters({ ...NONE, locationIntrosSeen: ['jewelry'], crewIntrosSeen: ['bishop'] });
+    expect(jewelry).toMatchObject({ title: 'Ashgrove Fine Jewelers', subtitle: 'Chapter Two', ref: { kind: 'location', id: 'jewelry' } });
+    expect(bishop).toMatchObject({ title: 'The Bishop', subtitle: 'Introduced by The Notary', ref: { kind: 'crew', id: 'bishop' } });
+  });
+
+  test('a location without a story is skipped', () => {
+    expect(seenChapters({ ...NONE, locationIntrosSeen: ['bank'] })).toEqual([]);
+  });
+});

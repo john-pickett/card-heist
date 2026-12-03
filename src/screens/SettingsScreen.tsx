@@ -5,11 +5,10 @@ import theme from '../theme';
 
 interface Props {
   onResetTutorials: () => Promise<void>;
-  onOpenHistory: () => void;
   onOpenDevelopment: () => void;
 }
 
-export function SettingsScreen({ onResetTutorials, onOpenHistory, onOpenDevelopment }: Props) {
+export function SettingsScreen({ onResetTutorials, onOpenDevelopment }: Props) {
   const [tutorialMessage, setTutorialMessage] = useState<string | null>(null);
   const soundEnabled = useSettingsStore(s => s.soundEnabled);
   const setSoundEnabled = useSettingsStore(s => s.setSoundEnabled);
@@ -28,16 +27,6 @@ export function SettingsScreen({ onResetTutorials, onOpenHistory, onOpenDevelopm
       <Text style={styles.title}>SETTINGS</Text>
 
       <View style={styles.panel}>
-        <Text style={styles.settingTitle}>Heist Results</Text>
-        <Text style={styles.settingDesc}>
-          Review your past heists, scores, and lifetime gold earned across every run.
-        </Text>
-        <TouchableOpacity style={styles.resetBtn} onPress={onOpenHistory}>
-          <Text style={styles.resetBtnText}>View History</Text>
-        </TouchableOpacity>
-      </View>
-
-      <View style={[styles.panel, styles.panelSpaced]}>
         <Text style={styles.settingTitle}>Sound Effects</Text>
         <View style={styles.toggleRow}>
           <Text style={styles.settingDesc}>

@@ -8,9 +8,10 @@ interface Props {
   location: HeistLocation;
   story: LocationStory;
   onContinue: () => void;
+  continueLabel?: string;
 }
 
-export function LocationIntroScreen({ location, story, onContinue }: Props) {
+export function LocationIntroScreen({ location, story, onContinue, continueLabel = 'Take the Job' }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -27,7 +28,7 @@ export function LocationIntroScreen({ location, story, onContinue }: Props) {
 
       <View style={styles.footer}>
         <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.8}>
-          <Text style={styles.continueBtnText}>Take the Job</Text>
+          <Text style={styles.continueBtnText}>{continueLabel}</Text>
         </TouchableOpacity>
       </View>
     </View>

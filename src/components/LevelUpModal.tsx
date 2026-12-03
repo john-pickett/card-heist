@@ -2,7 +2,8 @@ import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getLocation } from '../data/locations';
 import { LevelUpReward } from '../types/notoriety';
-import { rankTitle } from '../utils/notoriety';
+import { otherUnlocksBetween, rankTitle } from '../utils/notoriety';
+import { LadderMilestone } from '../types/notoriety';
 import theme from '../theme';
 import { ObolCount } from './ObolCount';
 
@@ -11,7 +12,16 @@ interface Props {
   onClose: () => void;
 }
 
+const UNLOCK_KICKERS: Record<LadderMilestone['kind'], string> = {
+  rank: 'NEW RANK',
+  location: 'TARGET SCOUTED',
+  hideout: 'A KEY FROM N.',
+  market: 'BLACK MARKET',
+  crew: 'A NEW FACE AT THE HIDEOUT',
+};
+
 export function LevelUpModal({ reward, onClose }: Props) {
+  const otherUnlocks = otherUnlocksBetween(reward.fromLevel, reward.toLevel);
   const rankChanged = rankTitle(reward.fromLevel) !== rankTitle(reward.toLevel);
 
   return (
@@ -32,6 +42,13 @@ export function LevelUpModal({ reward, onClose }: Props) {
             <View key={id} style={styles.unlock}>
               <Text style={styles.unlockKicker}>TARGET SCOUTED</Text>
               <Text style={styles.unlockName}>{getLocation(id).name}</Text>
+            </View>
+          ))}
+
+          {otherUnlocks.map(unlock => (
+            <View key={unlock.label ?? unlock.kind} style={styles.unlock}>
+              <Text style={styles.unlockKicker}>{UNLOCK_KICKERS[unlock.kind]}</Text>
+              <Text style={styles.unlockName}>{unlock.label}</Text>
             </View>
           ))}
 

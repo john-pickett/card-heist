@@ -4,12 +4,14 @@ import theme from '../theme';
 import { HideoutRelaxScreen } from './HideoutRelaxScreen';
 import { HideoutCrewScreen } from './HideoutCrewScreen';
 import { HideoutJobBoardScreen } from './HideoutJobBoardScreen';
+import { LedgerScreen } from './LedgerScreen';
 
-type HideoutView = 'home' | 'relax' | 'crew' | 'job-board';
+type HideoutView = 'home' | 'relax' | 'crew' | 'ledger' | 'job-board';
 
 const BUTTONS: { id: HideoutView; label: string; subtitle: string }[] = [
   { id: 'relax', label: 'Relax', subtitle: 'Take the edge off between runs' },
   { id: 'crew', label: 'Crew', subtitle: 'Hire and manage your crew' },
+  { id: 'ledger', label: 'The Ledger', subtitle: 'Your record, your name, your story so far' },
   // { id: 'job-board', label: 'Job Board', subtitle: 'Scope out what\'s coming next' },
 ];
 
@@ -18,6 +20,7 @@ export function HideoutScreen() {
 
   if (view === 'relax') return <HideoutRelaxScreen onBack={() => setView('home')} />;
   if (view === 'crew') return <HideoutCrewScreen onBack={() => setView('home')} />;
+  if (view === 'ledger') return <LedgerScreen onBack={() => setView('home')} />;
   if (view === 'job-board') return <HideoutJobBoardScreen onBack={() => setView('home')} />;
 
   return (

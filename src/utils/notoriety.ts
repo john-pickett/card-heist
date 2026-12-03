@@ -152,6 +152,12 @@ export function otherUnlocksAt(level: number): Omit<LadderMilestone, 'revealed'>
   return out;
 }
 
+export function otherUnlocksBetween(fromLevel: number, toLevel: number): Omit<LadderMilestone, 'revealed'>[] {
+  const out: Omit<LadderMilestone, 'revealed'>[] = [];
+  for (let level = fromLevel + 1; level <= toLevel; level++) out.push(...otherUnlocksAt(level));
+  return out;
+}
+
 export function notorietyLadder(currentLevel: number): LadderRung[] {
   const lastMilestone = Math.max(...RANKS.map(r => r.level), ...LOCATIONS.map(l => l.notorietyLevel));
   const top = Math.max(lastMilestone, currentLevel + 1);

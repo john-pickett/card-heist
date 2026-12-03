@@ -15,7 +15,6 @@ import { Act1BridgeScreen } from './src/screens/Act1BridgeScreen';
 import { Act2BridgeScreen } from './src/screens/Act2BridgeScreen';
 import { EscapeScreen } from './src/screens/EscapeScreen';
 import { GameOverScreen } from './src/screens/GameOverScreen';
-import { HistoryScreen } from './src/screens/HistoryScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { HideoutScreen } from './src/screens/HideoutScreen';
 import { HideoutIntroScreen } from './src/screens/HideoutIntroScreen';
@@ -249,7 +248,7 @@ function buildRandomBuffsUsed(): UsedBuff[] {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
-  const [settingsScreen, setSettingsScreen] = useState<'main' | 'history' | 'development'>('main');
+  const [settingsScreen, setSettingsScreen] = useState<'main' | 'development'>('main');
   const [gameFlow, setGameFlow] = useState<GameFlow>('home');
   // A ref, not state: the act starters run in the same tick the config is chosen
   const runConfigRef = useRef<RunConfig>(BANK_RUN);
@@ -1064,9 +1063,6 @@ export default function App() {
 
   const renderContent = () => {
     if (activeTab === 'settings') {
-      if (settingsScreen === 'history') {
-        return <HistoryScreen onBack={() => setSettingsScreen('main')} />;
-      }
       if (__DEV__ && settingsScreen === 'development') {
         return (
           <DevelopmentScreen
@@ -1079,7 +1075,6 @@ export default function App() {
       return (
         <SettingsScreen
           onResetTutorials={handleResetTutorials}
-          onOpenHistory={() => setSettingsScreen('history')}
           onOpenDevelopment={() => setSettingsScreen('development')}
         />
       );

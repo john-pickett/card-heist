@@ -9,9 +9,10 @@ interface Props {
   member: CrewMember;
   story: CrewStory;
   onContinue: () => void;
+  continueLabel?: string;
 }
 
-export function CrewIntroScreen({ member, story, onContinue }: Props) {
+export function CrewIntroScreen({ member, story, onContinue, continueLabel = 'Shake Hands' }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -35,7 +36,7 @@ export function CrewIntroScreen({ member, story, onContinue }: Props) {
 
       <View style={styles.footer}>
         <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.8}>
-          <Text style={styles.continueBtnText}>Shake Hands</Text>
+          <Text style={styles.continueBtnText}>{continueLabel}</Text>
         </TouchableOpacity>
       </View>
     </View>

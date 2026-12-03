@@ -4,9 +4,10 @@ import theme from '../theme';
 
 interface Props {
   onContinue: () => void;
+  continueLabel?: string;
 }
 
-export function BlackMarketIntroScreen({ onContinue }: Props) {
+export function BlackMarketIntroScreen({ onContinue, continueLabel = 'Step Inside' }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -34,7 +35,7 @@ export function BlackMarketIntroScreen({ onContinue }: Props) {
 
       <View style={styles.footer}>
         <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.8}>
-          <Text style={styles.continueBtnText}>Step Inside</Text>
+          <Text style={styles.continueBtnText}>{continueLabel}</Text>
         </TouchableOpacity>
       </View>
     </View>

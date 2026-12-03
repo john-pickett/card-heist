@@ -127,10 +127,12 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `Act2BridgeScreen` — Vault breakdown, gold calculation
 - `EscapeScreen` — Act 3 gameplay
 - `GameOverScreen` — Final summary, heist record
-- `HideoutScreen` — Hub: crew, market, history, settings, relax games
+- `HideoutScreen` — Hub: Crew, The Ledger, relax games (opens at Notoriety L2)
+- `LedgerScreen` — Notoriety bar, lifetime stats, Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
+- `CrewIntroScreen` — A crew member's story, shown once per Hideout visit until seen
 - `MarketScreen` — Buy perks and unlock premium tiers
 - `HideoutCrewScreen` — Purchase/manage crew members
-- `HistoryScreen` — Past heist records and lifetime stats
+- `HistoryScreen` — Past heist records and lifetime stats (opened from the Ledger)
 - `DevelopmentScreen` — Dev tools to launch individual acts, reset data
 
 ## Key Game Mechanics

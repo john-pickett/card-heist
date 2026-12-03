@@ -17,6 +17,7 @@ import {
   notorietyLadder,
   NotorietyInput,
   otherUnlocksAt,
+  otherUnlocksBetween,
   OBOLS_PER_LEVEL,
   OBOLS_PER_UNLOCK_LEVEL,
   PERFECT_HIT_XP,
@@ -318,5 +319,18 @@ describe('otherUnlocksAt', () => {
 
   test('tier 1 opens with the market, so it has no milestone of its own', () => {
     expect(otherUnlocksAt(3)).toEqual([{ kind: 'market', label: 'The Black Market' }]);
+  });
+});
+
+describe('otherUnlocksBetween', () => {
+  test('lists every unlock in the levels gained, in order', () => {
+    expect(otherUnlocksBetween(4, 6)).toEqual([
+      { kind: 'market', label: 'Premium stock: Tier 2' },
+      { kind: 'crew', label: 'The Bishop' },
+    ]);
+  });
+
+  test('nothing when no level was gained', () => {
+    expect(otherUnlocksBetween(6, 6)).toEqual([]);
   });
 });

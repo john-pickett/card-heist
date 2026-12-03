@@ -6,9 +6,10 @@ import theme from '../theme';
 
 interface Props {
   onContinue: () => void;
+  continueLabel?: string;
 }
 
-export function CallingCardScreen({ onContinue }: Props) {
+export function CallingCardScreen({ onContinue, continueLabel = 'Pocket the Coin' }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -45,7 +46,7 @@ export function CallingCardScreen({ onContinue }: Props) {
 
       <View style={styles.footer}>
         <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.8}>
-          <Text style={styles.continueBtnText}>Pocket the Coin</Text>
+          <Text style={styles.continueBtnText}>{continueLabel}</Text>
         </TouchableOpacity>
       </View>
     </View>

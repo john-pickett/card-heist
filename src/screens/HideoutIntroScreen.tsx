@@ -7,9 +7,10 @@ interface Props {
   requiredLevel: number;
   xpToGo: number;
   onContinue: () => void;
+  continueLabel?: string;
 }
 
-export function HideoutIntroScreen({ locked, requiredLevel, xpToGo, onContinue }: Props) {
+export function HideoutIntroScreen({ locked, requiredLevel, xpToGo, onContinue, continueLabel = 'Take the Key' }: Props) {
   if (locked) {
     return (
       <View style={styles.screen}>
@@ -52,7 +53,7 @@ export function HideoutIntroScreen({ locked, requiredLevel, xpToGo, onContinue }
 
       <View style={styles.footer}>
         <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.8}>
-          <Text style={styles.continueBtnText}>Take the Key</Text>
+          <Text style={styles.continueBtnText}>{continueLabel}</Text>
         </TouchableOpacity>
       </View>
     </View>
