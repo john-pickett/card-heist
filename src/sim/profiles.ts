@@ -41,6 +41,12 @@ export interface RooftopProfile {
   missChance: number;
 }
 
+export interface ChaseProfile {
+  strategy: 'random' | 'basic' | 'counting';
+  // Rollouts per legal card when counting
+  samples: number;
+}
+
 export interface SkillProfile {
   level: SkillLevel;
   act1: Act1Profile;
@@ -49,6 +55,7 @@ export interface SkillProfile {
   showroom: ShowroomProfile;
   jewelCases: JewelCasesProfile;
   rooftop: RooftopProfile;
+  chase: ChaseProfile;
 }
 
 // Timings are estimates of human pace, not measurements. Calibrate them against
@@ -70,6 +77,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     showroom: { flipMs: 1_600, memory: 0.45 },
     jewelCases: { strategy: 'pairs-only' },
     rooftop: { strategy: 'random', missChance: 0.2 },
+    chase: { strategy: 'random', samples: 0 },
   },
   average: {
     level: 'average',
@@ -87,6 +95,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     showroom: { flipMs: 1_200, memory: 0.7 },
     jewelCases: { strategy: 'basic' },
     rooftop: { strategy: 'greedy', missChance: 0.07 },
+    chase: { strategy: 'basic', samples: 0 },
   },
   expert: {
     level: 'expert',
@@ -104,5 +113,6 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     showroom: { flipMs: 850, memory: 0.92 },
     jewelCases: { strategy: 'sharp' },
     rooftop: { strategy: 'sharp', missChance: 0 },
+    chase: { strategy: 'counting', samples: 24 },
   },
 };
