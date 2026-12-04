@@ -53,6 +53,13 @@ export interface TumblersProfile {
   bankAt: number;
 }
 
+export interface DisguiseProfile {
+  strategy: 'random' | 'greedy';
+  // Chance a card goes in a random cell instead of the best one
+  mistakeChance: number;
+  placeMs: number;
+}
+
 export interface SkillProfile {
   level: SkillLevel;
   act1: Act1Profile;
@@ -63,6 +70,7 @@ export interface SkillProfile {
   rooftop: RooftopProfile;
   chase: ChaseProfile;
   tumblers: TumblersProfile;
+  disguise: DisguiseProfile;
 }
 
 // Timings are estimates of human pace, not measurements. Calibrate them against
@@ -86,6 +94,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     rooftop: { strategy: 'random', missChance: 0.2 },
     chase: { strategy: 'random', samples: 0 },
     tumblers: { strategy: 'naive', bankAt: 2 },
+    disguise: { strategy: 'greedy', mistakeChance: 0.4, placeMs: 3_200 },
   },
   average: {
     level: 'average',
@@ -105,6 +114,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     rooftop: { strategy: 'greedy', missChance: 0.07 },
     chase: { strategy: 'basic', samples: 0 },
     tumblers: { strategy: 'one-step', bankAt: 0 },
+    disguise: { strategy: 'greedy', mistakeChance: 0.15, placeMs: 2_400 },
   },
   expert: {
     level: 'expert',
@@ -124,5 +134,6 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     rooftop: { strategy: 'sharp', missChance: 0 },
     chase: { strategy: 'counting', samples: 24 },
     tumblers: { strategy: 'optimal', bankAt: 0 },
+    disguise: { strategy: 'greedy', mistakeChance: 0, placeMs: 1_800 },
   },
 };

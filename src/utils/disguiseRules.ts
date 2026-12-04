@@ -1,0 +1,51 @@
+import { DISGUISE_BONUS_TIERS, DISGUISE_GRID_SIZE, DISGUISE_PASS_SCORE } from '../constants/casinoBalance';
+import { Card } from '../types/card';
+import { DisguiseLine } from '../types/disguise';
+import { PokerHand } from '../types/jewelCases';
+import { evaluateHand } from './pokerHands';
+
+// American Poker Squares scoring
+export const DISGUISE_POINTS: Record<PokerHand, number> = {
+  nothing: 0,
+  pair: 2,
+  'two-pair': 5,
+  'three-kind': 10,
+  straight: 15,
+  flush: 20,
+  'full-house': 25,
+  'four-kind': 50,
+  'straight-flush': 75,
+  'five-kind': 0,
+  'royal-flush': 100,
+};
+
+const N = DISGUISE_GRID_SIZE;
+
+export const rowCells = (row: number): number[] => Array.from({ length: N }, (_, col) => row * N + col);
+export const columnCells = (col: number): number[] => Array.from({ length: N }, (_, row) => row * N + col);
+
+export function scoreLine(cards: Card[]): { hand: PokerHand; points: number } {
+  const hand = evaluateHand(cards);
+  return { hand, points: DISGUISE_POINTS[hand] };
+}
+
+// Scores every full row and column
+export function scoreGrid(grid: (Card | null)[]): DisguiseLine[] {
+  const lines: DisguiseLine[] = [];
+  const add = (kind: DisguiseLine['kind'], index: number, cells: number[]) => {
+    const cards = cells.map(i => grid[i]);
+    if (cards.some(c => c === null)) return;
+    lines.push({ kind, index, ...scoreLine(cards as Card[]) });
+  };
+  for (let i = 0; i < N; i++) add('row', i, rowCells(i));
+  for (let i = 0; i < N; i++) add('column', i, columnCells(i));
+  return lines;
+}
+
+export const passesDisguise = (score: number): boolean => score >= DISGUISE_PASS_SCORE;
+
+export function disguiseBaseBonus(score: number, timedOut: boolean): number {
+  if (timedOut || !passesDisguise(score)) return 0;
+  const over = score - DISGUISE_PASS_SCORE;
+  return DISGUISE_BONUS_TIERS.find(t => over >= t.minOver)?.bonus ?? 0;
+}

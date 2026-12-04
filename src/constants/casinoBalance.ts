@@ -14,3 +14,18 @@ export const TUMBLER_SAFES: { name: string; ladder: number[] }[] = [
   { name: 'Count Room', ladder: [180, 405, 730, 1170] },
   { name: 'Cage Vault', ladder: [145, 325, 585, 975, 1540] },
 ];
+
+// The Disguise (Act 1): Poker Squares on a 5×5 grid, American scoring
+export const DISGUISE_GRID_SIZE = 5;
+export const DISGUISE_TIME_MS = 90_000;
+// Below this score the guard spots you, which pays like a timeout
+export const DISGUISE_PASS_SCORE = 40;
+// Bonus by points over the pass line
+export const DISGUISE_BONUS_TIERS: { minOver: number; bonus: number }[] = [
+  { minOver: 60, bonus: 500 },
+  { minOver: 40, bonus: 450 },
+  { minOver: 25, bonus: 400 },
+  { minOver: 12, bonus: 300 },
+  { minOver: 4, bonus: 200 },
+  { minOver: 0, bonus: 150 },
+];
