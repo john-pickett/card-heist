@@ -11,6 +11,9 @@ import { useSneakInStore } from '../store/sneakInStore';
 import { useShowroomStore } from '../store/showroomStore';
 import { useJewelCasesStore } from '../store/jewelCasesStore';
 import { useRooftopStore } from '../store/rooftopStore';
+import { useDisguiseStore } from '../store/disguiseStore';
+import { useTumblersStore } from '../store/tumblersStore';
+import { useChaseStore } from '../store/chaseStore';
 import { PokerHand } from '../types/jewelCases';
 import { handRankIndex } from '../utils/pokerHands';
 import { CrewMemberId } from '../types/crew';
@@ -22,9 +25,11 @@ import { SecondChanceState } from '../types/secondChance';
 import {
   computeAct1Payout,
   computeAct2Payout,
+  computeDisguisePayout,
   computeHeistPayout,
   computeJewelCasesPayout,
   computeShowroomPayout,
+  computeTumblersPayout,
   locationHaul,
 } from '../utils/heistPayout';
 import {
@@ -42,6 +47,9 @@ import { Act3BotResult, playAct3 } from './act3Bot';
 import { playShowroom } from './showroomBot';
 import { playJewelCases } from './jewelCasesBot';
 import { playRooftop } from './rooftopBot';
+import { playDisguise } from './disguiseBot';
+import { playTumblers } from './tumblersBot';
+import { playChase } from './chaseBot';
 import { SimClock } from './clock';
 import { SkillLevel, SkillProfile } from './profiles';
 import { deriveSeed, mulberry32, seedGlobalRandom } from './rng';
@@ -172,6 +180,36 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
         },
       };
     }
+    case 'disguise': {
+      useDisguiseStore.getState().initGame(crew, perks);
+      const bot = playDisguise(profile.disguise, clock);
+      const state = useDisguiseStore.getState();
+      const pay = computeDisguisePayout({
+        score: state.score,
+        startTime: state.startTime,
+        endTime: state.endTime,
+        timedOut: bot.timedOut,
+        bonusCutActive: state.bonusCutActive,
+        ticoActive: crew.includes('tico'),
+      });
+      if (pay.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
+      return {
+        result: {
+          // Being spotted pays nothing, so it counts as a failed break-in
+          completed: bot.completed && !pay.spotted,
+          timedOut: bot.timedOut,
+          tripped: pay.spotted,
+          placements: state.grid.filter(c => c !== null).length,
+          backtracks: 0,
+          toolsUsed: bot.toolsUsed,
+          elapsedMs: pay.elapsedMs,
+          baseBonus: pay.baseBonus,
+          gold: pay.timingBonus,
+          totalMoves: state.grid.filter(c => c !== null).length,
+        },
+        record: { variant, ...pay, timedOut: bot.timedOut, score: state.score },
+      };
+    }
     default:
       return unbuilt('Act 1', variant);
   }
@@ -254,12 +292,46 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
         },
       };
     }
+    case 'tumblers': {
+      useTumblersStore.getState().initGame(crew, perks);
+      const bot = playTumblers(profile.tumblers);
+      const state = useTumblersStore.getState();
+      const pay = computeTumblersPayout(state.safes, crew.includes('bishop'));
+      return {
+        // Cracked safes stand in for exact hits and jammed ones for busts
+        result: {
+          cardsPlaced: bot.calls,
+          manualStands: 0,
+          forcedBusts: 0,
+          toolsUsed: bot.toolsUsed,
+          gold: pay.score,
+          exactHits: bot.cracked,
+          busts: bot.jammed,
+          aceOnes: 0,
+          aceElevens: 0,
+          bishopApplied: pay.bishopApplied,
+          vaults: [],
+          hands: [],
+        },
+        record: {
+          variant,
+          score: pay.score,
+          safes: pay.safeResults,
+          calls: state.calls,
+          rightCalls: state.rightCalls,
+          deadlockActive: state.deadlockActive,
+          bishopApplied: pay.bishopApplied,
+          featherTouchActive: state.featherTouchActive,
+          deepPocketsActive: state.deepPocketsActive,
+        },
+      };
+    }
     default:
       return unbuilt('Act 2', variant);
   }
 }
 
-function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, perks: string[]): Act3BotResult {
+function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, crew: CrewMemberId[], perks: string[]): Act3BotResult {
   switch (variant) {
     case 'escape':
       useEscapeStore.getState().initGame();
@@ -279,6 +351,20 @@ function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, perks: s
         hitTurnLimit: bot.hitTurnLimit,
       };
     }
+    case 'the-chase': {
+      useChaseStore.getState().initGame(crew, perks);
+      const bot = playChase(profile.chase);
+      return {
+        won: bot.won,
+        turns: bot.tricksPlayed,
+        melds: bot.playerTricks,
+        fourCardMelds: 0,
+        discardTurns: 0,
+        cardsDiscarded: 0,
+        toolsUsed: bot.toolsUsed,
+        hitTurnLimit: false,
+      };
+    }
     default:
       return unbuilt('Act 3', variant);
   }
@@ -286,6 +372,18 @@ function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, perks: s
 
 // Reads the store the act's last game left behind, so it reflects a retry
 function act3Record(variant: Act3VariantId, won: boolean, jinxApplied: boolean): HeistRecord['act3'] {
+  if (variant === 'the-chase') {
+    const chase = useChaseStore.getState();
+    return {
+      variant,
+      won,
+      jinxApplied,
+      playerTricks: chase.playerTricks,
+      policeTricks: chase.policeTricks,
+      trumpWins: chase.trumpWins,
+      tricksPlayed: chase.trickNumber - 1,
+    };
+  }
   if (variant === 'rooftop-run') {
     const roof = useRooftopStore.getState();
     return {
@@ -337,7 +435,7 @@ export function runHeist(params: {
   const act2 = withSeed(deriveSeed(seed, 2), () => playAct2Variant(run.act2, profile, crew, act2Perks));
 
   const act3Perks = ownedPerks('Act Three', run.act3);
-  const act3Bot = withSeed(deriveSeed(seed, 3), () => playAct3Variant(run.act3, profile, act3Perks));
+  const act3Bot = withSeed(deriveSeed(seed, 3), () => playAct3Variant(run.act3, profile, crew, act3Perks));
   const totalScore = act1.result.gold + act2.result.gold;
   const haul = locationHaul(totalScore, run.locationId);
 
@@ -347,7 +445,7 @@ export function runHeist(params: {
   if (!act3Bot.won && obolPolicy.retry && secondChanceOptions(secondChance, obols()).canRetry) {
     useObolStore.getState().spendObols(RETRY_OBOL_COST);
     secondChance = applyRetry(secondChance);
-    retryAct3 = withSeed(deriveSeed(seed, 4), () => playAct3Variant(run.act3, profile, []));
+    retryAct3 = withSeed(deriveSeed(seed, 4), () => playAct3Variant(run.act3, profile, crew, []));
   }
   const escapeWon = retryAct3 ? retryAct3.won : act3Bot.won;
   if (

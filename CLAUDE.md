@@ -68,6 +68,7 @@ export const useMyStore = create<StoreState>()(
 - `sneakInStore` (`useSneakInStore`) — Act 1 state, hand, areas, timer
 - `escapeStore` (`useEscapeStore`) — Act 3 state, positions, turns, melds
 - `showroomStore`, `jewelCasesStore`, `rooftopStore` — the Jewelry Store's three games (not persisted)
+- `disguiseStore`, `tumblersStore`, `chaseStore` — the Casino's three games (not persisted)
 - `inventoryStore` — Perk items (itemId + quantity), persisted
 - `historyStore` — Heist records, lifetime and spent gold, legacy gold-bought tier unlocks (`unlockedPremiumTiers`, read-only now), persisted
 - `crewStore` — Unlocked crew, streak tracking, active heist crew, persisted
@@ -185,6 +186,11 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - **The Showroom (Act 1):** memory match, 8 pairs, 105s clock. Each mismatch raises the alarm; 10 trips it (pays like a timeout). Timing tiers differ from Sneak In. Knuckles shows 6 cards; Magpie previews every card for 3s; Penlight flashes all cards; Soft Gloves absorbs 3 misses
 - **Jewel Cases (Act 2):** three video-poker hands, hold then draw once. Paytable in `src/utils/pokerHands.ts`. Bishop pays the best case 2.5×, Morrow pays pair-or-better 1.5× (never stacked); Deadlock pays a one-short straight/flush as Two Pair. Loupe shows the next five cards; Second Draw (perk) gives every case two draws; Paste Swap makes deuces wild
 - **Rooftop Run (Act 3):** Crazy Eights race against the police on a shared pile. Each play moves one roof (player 9 → exit 1, police start at 11). Drawing raises the alert; 2 draws move the police. Spider: off-suit rank matches move two roofs. Fingers: draws a playable card. Parkour plays pairs for two roofs
+
+### The Casino (balance in `src/constants/casinoBalance.ts`)
+- **The Disguise (Act 1):** place dealt cards one at a time on a 5×5 grid; every row and column scores as a poker hand (`src/utils/disguiseRules.ts`). 90s clock from the first placement; a score under the pass mark means you're spotted (pays nothing). The deck is the whole shoe, so the act ends when the grid fills. VIP Lanyard doubles one line picked before the deal; Forged Papers swaps two placed cards; Second Look throws back a card; Rehearsal shows the next 3. Knuckles shows the first 5 cards; Velvet always shows the next
+- **Tumblers (Act 2):** call higher or lower against the face-up card to click a safe's tumblers; bank a safe or crack it at the top of its ladder; a wrong call jams it. Feather Touch and Deadlock make ties push; Whisper forgives the first failed call; Deep Pockets pays a step up when banking at 3+ tumblers; Stethoscope says high or low; Spare Pick reopens a jammed safe; Bishop pays the richest cracked safe ×2.5
+- **The Chase (Act 3):** trick-taking against the police; trumps follow a 4-suit route that changes every 3 tricks. Win 6 tricks to escape, lose 5 to be caught. Nitro makes a trump win count twice; Fake Plates replays a lost trick; Shortcut pulls a suit forward on the route; Fingers swaps in a trump at each route change; Wheels shows the next route and which suits the police can follow
 
 ### Buff Phases (Act 2)
 Multi-step buff actions use a phase system:

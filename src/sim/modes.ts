@@ -54,10 +54,21 @@ export const DEFAULT_ITEM_PRIORITY = [
   'banana-peel',
   'fire-escape',
   'wild-card',
+  // Casino: Rehearsal, Forged Papers and the Police Scanner are left out because the bots can't use what they show
+  'vip-lanyard',
+  'second-look',
+  'feather-touch',
+  'deep-pockets',
+  'stethoscope',
+  'spare-pick',
+  'nitro',
+  'fake-plates',
+  'shortcut',
 ];
 
-// Crew are hired once met on the Notoriety ladder; specialists come last
-export const DEFAULT_CREW_PRIORITY: CrewMemberId[] = ['bishop', 'tico', 'fingers', 'deadlock', 'jinx', 'knuckles', 'spider', 'morrow', 'magpie'];
+// Crew are hired once met on the Notoriety ladder; specialists come last.
+// Velvet and Wheels only show information the bots don't use, so they are never hired here
+export const DEFAULT_CREW_PRIORITY: CrewMemberId[] = ['bishop', 'tico', 'fingers', 'deadlock', 'jinx', 'knuckles', 'spider', 'morrow', 'magpie', 'whisper'];
 
 const MAX_CREW = 2;
 

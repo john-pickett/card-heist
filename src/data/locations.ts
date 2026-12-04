@@ -34,6 +34,9 @@ export const BUILT_VARIANTS: ReadonlySet<string> = new Set([
   'showroom',
   'jewel-cases',
   'rooftop-run',
+  'disguise',
+  'tumblers',
+  'the-chase',
 ]);
 
 export const LOCATIONS: HeistLocation[] = [

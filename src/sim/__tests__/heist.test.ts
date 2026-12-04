@@ -68,8 +68,30 @@ describe('runHeist', () => {
     expect(b.payoutGold).toBe(a.payoutGold);
   });
 
+  test('a Casino heist plays all three Casino games and records them', () => {
+    const r = runHeist({ profile: SKILL_PROFILES.expert, crew: [], seed: 3, clock, locationId: 'casino' });
+    expect(r.record.variants).toEqual({ act1: 'disguise', act2: 'tumblers', act3: 'the-chase' });
+    expect(r.record.act1.variant).toBe('disguise');
+    expect(r.record.act2.variant).toBe('tumblers');
+    expect(r.record.act3?.variant).toBe('the-chase');
+    expect(r.haul).toBe(Math.round(r.totalScore * 2.5));
+  });
+
+  test('Casino bots pick the lanyard line and spend their tools', () => {
+    const tools = ['vip-lanyard', 'time-freeze', 'false-alarm', 'second-look', 'stethoscope', 'burn-evidence', 'spare-pick', 'ex-machina', 'smoke-bomb'];
+    let used = new Set<string>();
+    for (let seed = 1; seed <= 10; seed++) {
+      resetAccount(Object.fromEntries(tools.map(id => [id, 1])));
+      const r = runHeist({ profile: SKILL_PROFILES.expert, crew: [], seed, clock, locationId: 'casino' });
+      used = new Set([...used, ...r.toolsUsed, ...r.perksSelected]);
+      expect(r.record.act1.variant).toBe('disguise');
+    }
+    for (const id of ['vip-lanyard', 'second-look', 'ex-machina', 'smoke-bomb']) expect(used).toContain(id);
+    expect(used.has('stethoscope') || used.has('burn-evidence')).toBe(true);
+  });
+
   test('refuses a location whose games are not built', () => {
-    expect(() => runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 1, clock, locationId: 'casino' })).toThrow(
+    expect(() => runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 1, clock, locationId: 'museum' })).toThrow(
       /not playable/,
     );
   });
@@ -205,6 +227,8 @@ describe('modes', () => {
   test('pickLocation climbs to the best open location it can afford', () => {
     useNotorietyStore.setState({ xp: 1_000_000 });
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
+    expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('casino');
+    useHistoryStore.setState({ lifetimeGold: 2_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('jewelry');
     useHistoryStore.setState({ lifetimeGold: 1_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
@@ -215,7 +239,7 @@ describe('modes', () => {
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
     useTipStore.setState({ tip: { locationId: 'bank', bonus: 1_500 }, heistsSinceTip: 3 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
-    expect(pickLocation({ ...DEFAULT_SHOP_POLICY, followTips: false })).toBe('jewelry');
+    expect(pickLocation({ ...DEFAULT_SHOP_POLICY, followTips: false })).toBe('casino');
     useTipStore.getState().resetTips();
   });
 

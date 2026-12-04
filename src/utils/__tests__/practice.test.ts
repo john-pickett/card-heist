@@ -18,7 +18,7 @@ describe('practiceGames', () => {
   test('unbuilt games never appear, and each game appears once even when the Mint is open', () => {
     const variants = practiceGames(30).map(g => g.variant);
     expect(new Set(variants).size).toBe(variants.length);
-    expect(variants).not.toContain('tumblers');
+    expect(variants).not.toContain('combination');
   });
 
   test('each game carries its display name', () => {

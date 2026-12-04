@@ -1,5 +1,6 @@
 import { DISGUISE_GRID_SIZE } from '../constants/casinoBalance';
 import { disguiseRemainingMs, useDisguiseStore } from '../store/disguiseStore';
+import { useInventoryStore } from '../store/inventoryStore';
 import { Card, Rank } from '../types/card';
 import { columnCells, rowCells, scoreLine } from '../utils/disguiseRules';
 import { SimClock } from './clock';
@@ -11,7 +12,11 @@ export interface DisguiseBotResult {
   timedOut: boolean;
   score: number;
   elapsedMs: number | null;
+  toolsUsed: string[];
 }
+
+// Second Look throws back a card that helps no line this much
+const SECOND_LOOK_BELOW = 0.5;
 
 const N = DISGUISE_GRID_SIZE;
 const store = () => useDisguiseStore.getState();
@@ -65,31 +70,58 @@ function placementGain(grid: (Card | null)[], cell: number, card: Card): number 
   return gain;
 }
 
-function chooseCell(profile: DisguiseProfile): number {
+function bestCell(): { cell: number; gain: number } {
   const { grid, current } = store();
   const cards = grid.map(c => c?.card ?? null);
   const empty = cards.flatMap((c, i) => (c === null ? [i] : []));
-  if (profile.strategy === 'random' || Math.random() < profile.mistakeChance) {
-    return empty[Math.floor(Math.random() * empty.length)];
-  }
-  let best = empty[0];
-  let bestGain = -Infinity;
+  let best = { cell: empty[0], gain: -Infinity };
   for (const cell of empty) {
     const gain = placementGain(cards, cell, current!.card);
-    if (gain > bestGain) {
-      best = cell;
-      bestGain = gain;
-    }
+    if (gain > best.gain) best = { cell, gain };
   }
   return best;
 }
 
+function chooseCell(profile: DisguiseProfile): number {
+  if (profile.strategy === 'random' || Math.random() < profile.mistakeChance) {
+    const empty = store().grid.flatMap((c, i) => (c === null ? [i] : []));
+    return empty[Math.floor(Math.random() * empty.length)];
+  }
+  return bestCell().cell;
+}
+
+const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
+
+// Rehearsal and Forged Papers are left alone: this bot places one card at a time and never plans ahead
 export function playDisguise(profile: DisguiseProfile, clock: SimClock): DisguiseBotResult {
+  const toolsUsed: string[] = [];
+  const useTool = (id: string, apply: () => boolean) => {
+    if (owns(id) && apply()) {
+      useInventoryStore.getState().removeItem(id);
+      toolsUsed.push(id);
+    }
+  };
+  // Every line is alike before the deal, so the lanyard goes on the first row
+  if (store().lanyardPending) store().chooseLanyardLine({ kind: 'row', index: 0 });
+
   while (store().phase === 'idle' || store().phase === 'playing') {
     clock.advance(jitter(profile.placeMs));
-    if (store().phase === 'playing' && disguiseRemainingMs(store(), clock.now()) <= 0) {
-      store().timeoutGame();
-      break;
+    const s = store();
+    if (s.freezeUntilMs !== null && clock.now() >= s.freezeUntilMs) store().endTimeFreeze();
+    if (store().phase === 'playing') {
+      const cellsLeft = store().grid.filter(c => c === null).length;
+      const needMs = cellsLeft * profile.placeMs;
+      if (disguiseRemainingMs(store(), clock.now()) < needMs) {
+        if (store().freezeUntilMs === null) useTool('time-freeze', () => store().activateTimeFreeze());
+        if (disguiseRemainingMs(store(), clock.now()) < needMs) useTool('false-alarm', () => store().activateFalseAlarm());
+      }
+      if (store().freezeUntilMs === null && disguiseRemainingMs(store(), clock.now()) <= 0) {
+        store().timeoutGame();
+        break;
+      }
+    }
+    if (profile.strategy !== 'random' && store().grid.some(c => c === null) && bestCell().gain < SECOND_LOOK_BELOW) {
+      useTool('second-look', () => store().activateSecondLook());
     }
     store().placeCard(chooseCell(profile));
   }
@@ -99,5 +131,6 @@ export function playDisguise(profile: DisguiseProfile, clock: SimClock): Disguis
     timedOut: phase === 'timeout',
     score,
     elapsedMs: phase === 'done' && startTime !== null && endTime !== null ? endTime - startTime : null,
+    toolsUsed,
   };
 }

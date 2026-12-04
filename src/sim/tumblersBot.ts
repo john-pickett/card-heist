@@ -1,4 +1,5 @@
 import { createDeck } from '../data/deck';
+import { useInventoryStore } from '../store/inventoryStore';
 import { useTumblersStore } from '../store/tumblersStore';
 import { Card } from '../types/card';
 import { TumblerSafe } from '../types/tumblers';
@@ -11,7 +12,12 @@ export interface TumblersBotResult {
   rightCalls: number;
   cracked: number;
   jammed: number;
+  toolsUsed: string[];
 }
+
+// A face-up card this close to a coin flip is worth burning or listening to
+const TOOL_BELOW = 0.6;
+const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
 
 const store = () => useTumblersStore.getState();
 const FULL_DECK = createDeck();
@@ -108,15 +114,50 @@ function chooseMove(open: TumblerSafe[], profile: TumblersProfile, odds: CallOdd
   }
 }
 
+// The Stethoscope's split makes a call certain when the face-up card sits on the far side of it
+function sureCall(current: Card, hint: 'high' | 'low' | null): 'higher' | 'lower' | null {
+  const value = hiLoValue(current);
+  if (hint === 'high' && value < 8) return 'higher';
+  if (hint === 'low' && value > 7) return 'lower';
+  return null;
+}
+
 export function playTumblers(profile: TumblersProfile): TumblersBotResult {
+  const toolsUsed: string[] = [];
+  const useTool = (id: string, apply: () => boolean) => {
+    if (!owns(id) || !apply()) return false;
+    useInventoryStore.getState().removeItem(id);
+    toolsUsed.push(id);
+    return true;
+  };
+  const smart = profile.strategy !== 'naive';
+
   while (store().phase === 'calling') {
     const { safes, current } = store();
     const open = safes.filter(s => s.status === 'open');
     if (open.length === 0 || !current) break;
     const odds = naiveOdds(current.card);
-    const move = chooseMove(open, profile, odds, current.card);
-    if (move.kind === 'bank') store().bankSafe(move.safe.id);
-    else store().callSafe(move.safe.id, betterCall(odds));
+
+    if (smart && bestChance(odds) < TOOL_BELOW && store().hint === null) {
+      if (useTool('burn-evidence', () => store().burnCard())) continue;
+      useTool('stethoscope', () => store().activateStethoscope());
+    }
+    const sure = sureCall(current.card, store().hint);
+    if (sure) {
+      const deepest = open.reduce((best, s) => (s.clicks > best.clicks ? s : best));
+      store().callSafe(deepest.id, sure);
+    } else {
+      const move = chooseMove(open, profile, odds, current.card);
+      if (move.kind === 'bank') store().bankSafe(move.safe.id);
+      else store().callSafe(move.safe.id, betterCall(odds));
+    }
+
+    // A jammed safe is worth reopening while the act is still running
+    const jammed = store().safes.filter(s => s.status === 'jammed');
+    if (smart && jammed.length > 0 && store().phase === 'calling') {
+      const richest = jammed.reduce((best, s) => (s.ladder[s.ladder.length - 1] > best.ladder[best.ladder.length - 1] ? s : best));
+      useTool('spare-pick', () => store().unjamSafe(richest.id));
+    }
   }
   const { safes, calls, rightCalls } = store();
   return {
@@ -125,5 +166,6 @@ export function playTumblers(profile: TumblersProfile): TumblersBotResult {
     rightCalls,
     cracked: safes.filter(s => s.status === 'cracked').length,
     jammed: safes.filter(s => s.status === 'jammed').length,
+    toolsUsed,
   };
 }
