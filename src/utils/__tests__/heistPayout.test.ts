@@ -1,10 +1,14 @@
+import { DISGUISE_BONUS_TIERS, DISGUISE_PASS_SCORE } from '../../constants/casinoBalance';
+import { TumblerSafe } from '../../types/tumblers';
 import { Vault } from '../../types/vault';
 import {
   computeAct1Payout,
   computeAct2Payout,
+  computeDisguisePayout,
   computeHeistPayout,
   computeJewelCasesPayout,
   computeShowroomPayout,
+  computeTumblersPayout,
   getBaseAct1Bonus,
   locationHaul,
 } from '../heistPayout';
@@ -195,5 +199,51 @@ describe('computeJewelCasesPayout', () => {
   test('Bishop and Morrow do not stack on the same case', () => {
     const p = computeJewelCasesPayout({ bishopActive: true, morrowActive: true, cases: [c('flush'), c('pair'), c('nothing')] });
     expect(p.caseResults.map(r => r.gold)).toEqual([JEWEL_PAYTABLE.flush * 2.5, JEWEL_PAYTABLE.pair * 1.5, JEWEL_PAYTABLE.nothing]);
+  });
+});
+
+describe('computeDisguisePayout', () => {
+  const base = { startTime: 0, endTime: 60_000, timedOut: false, bonusCutActive: false, ticoActive: false };
+  const top = DISGUISE_BONUS_TIERS[0];
+
+  test('pays by points over the pass line and keeps the finish time', () => {
+    const p = computeDisguisePayout({ ...base, score: DISGUISE_PASS_SCORE + top.minOver });
+    expect(p).toMatchObject({ elapsedMs: 60_000, baseBonus: top.bonus, timingBonus: top.bonus, spotted: false });
+  });
+
+  test('a score under the line is spotted and pays nothing', () => {
+    const p = computeDisguisePayout({ ...base, score: DISGUISE_PASS_SCORE - 1, bonusCutActive: true, ticoActive: true });
+    expect(p).toMatchObject({ spotted: true, baseBonus: 0, timingBonus: 0, bonusCutApplied: false, ticoApplied: false });
+  });
+
+  test('running out of time pays nothing and is not a spotting', () => {
+    const p = computeDisguisePayout({ ...base, score: 200, timedOut: true });
+    expect(p).toMatchObject({ elapsedMs: null, spotted: false, timingBonus: 0 });
+  });
+
+  test('Bonus Cut and Tico multiply the bonus like the other break-ins', () => {
+    const p = computeDisguisePayout({ ...base, score: DISGUISE_PASS_SCORE + top.minOver, bonusCutActive: true, ticoActive: true });
+    expect(p.timingBonus).toBe(Math.round(top.bonus * 2 * 1.5));
+    expect(p.bonusCutApplied && p.ticoApplied).toBe(true);
+  });
+});
+
+describe('computeTumblersPayout', () => {
+  const safe = (status: TumblerSafe['status'], clicks: number): TumblerSafe => ({
+    id: 0,
+    name: `Safe ${status}`,
+    ladder: [100, 250, 500],
+    clicks,
+    status,
+  });
+
+  test('banked and cracked safes pay their bag; jammed ones pay nothing', () => {
+    const { score, safeResults } = computeTumblersPayout([safe('cracked', 3), safe('banked', 1), safe('jammed', 2)]);
+    expect(score).toBe(600);
+    expect(safeResults).toEqual([
+      { name: 'Safe cracked', clicks: 3, depth: 3, status: 'cracked', gold: 500 },
+      { name: 'Safe banked', clicks: 1, depth: 3, status: 'banked', gold: 100 },
+      { name: 'Safe jammed', clicks: 2, depth: 3, status: 'jammed', gold: 0 },
+    ]);
   });
 });

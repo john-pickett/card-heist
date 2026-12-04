@@ -13,6 +13,7 @@ import { LevelUpModal } from '../components/LevelUpModal';
 import { LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
 import { SecondChanceState } from '../types/secondChance';
 import { HeistTip } from '../types/tip';
+import { SafeStatus } from '../types/tumblers';
 import theme from '../theme';
 
 type Act2VaultResult = {
@@ -68,6 +69,13 @@ function vaultResultLabel(result: Act2VaultResult['result']): string {
   if (result === 'busted') return '💥 Busted';
   return '🪙 Under';
 }
+
+const SAFE_STATUS_LABEL: Record<SafeStatus, string> = {
+  open: '—',
+  banked: '💼 Banked',
+  cracked: '🔓 Cracked',
+  jammed: '🔒 Jammed',
+};
 
 function act1Medal(elapsedMs: number | null, timedOut: boolean): string {
   if (timedOut || elapsedMs === null) return '';
@@ -231,7 +239,14 @@ export function GameOverScreen({
             <Text style={styles.statLabel}>Time</Text>
             <Text style={styles.statValue}>{act1Record ? formatElapsed(act1Record.elapsedMs) : '—'}</Text>
           </View>
-          {act1Record?.variant === 'showroom' ? (
+          {act1Record?.variant === 'disguise' ? (
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Disguise score</Text>
+              <Text style={styles.statValue}>
+                {act1Record.timedOut ? '⏰ Out of time' : act1Record.spotted ? `👮 ${act1Record.score} (spotted)` : `🎭 ${act1Record.score}`}
+              </Text>
+            </View>
+          ) : act1Record?.variant === 'showroom' ? (
             <View style={styles.statRow}>
               <Text style={styles.statLabel}>Matched every pair</Text>
               <Text style={styles.statValue}>
@@ -259,12 +274,19 @@ export function GameOverScreen({
               <Text style={[styles.vaultCell, styles.vaultCellGold]}>{c.gold}</Text>
             </View>
           ))}
-          {act2Record?.variant !== 'jewel-cases' && <View style={styles.vaultHeaderRow}>
+          {act2Record?.variant === 'tumblers' && act2Record.safes.map((safe, i) => (
+            <View key={i} style={styles.vaultRow}>
+              <Text style={[styles.vaultCell, styles.vaultCellId]}>{safe.name} ({safe.clicks}/{safe.depth})</Text>
+              <Text style={[styles.vaultCell, styles.vaultCellResult]}>{SAFE_STATUS_LABEL[safe.status]}</Text>
+              <Text style={[styles.vaultCell, styles.vaultCellGold]}>{safe.gold}</Text>
+            </View>
+          ))}
+          {act2Record?.variant === 'crack-the-vaults' && <View style={styles.vaultHeaderRow}>
             <Text style={[styles.vaultHeaderCell, styles.vaultCellId]}>Vault</Text>
             <Text style={[styles.vaultHeaderCell, styles.vaultCellResult]}>Result</Text>
             <Text style={[styles.vaultHeaderCell, styles.vaultCellGold]}>Gold</Text>
           </View>}
-          {act2Record?.variant !== 'jewel-cases' && act2VaultResults.map(vault => (
+          {act2Record?.variant === 'crack-the-vaults' && act2VaultResults.map(vault => (
             <View key={vault.id} style={styles.vaultRow}>
               <Text style={[styles.vaultCell, styles.vaultCellId]}>
                 #{vault.id} ({vault.sum}/{vault.target})
@@ -273,10 +295,10 @@ export function GameOverScreen({
               <Text style={[styles.vaultCell, styles.vaultCellGold]}>{vault.gold}</Text>
             </View>
           ))}
-          {act2Record?.variant !== 'jewel-cases' && (
+          {act2Record?.variant === 'crack-the-vaults' && (
             <View style={styles.statRow}>
               <Text style={styles.statLabel}>Exact hits</Text>
-              <Text style={styles.statValue}>{act2Record?.exactHits ?? 0}</Text>
+              <Text style={styles.statValue}>{act2Record.exactHits}</Text>
             </View>
           )}
           <View style={styles.statRow}>

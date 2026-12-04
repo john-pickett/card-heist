@@ -31,9 +31,15 @@ import { SneakInScreen } from './src/screens/SneakInScreen';
 import { ShowroomScreen } from './src/screens/ShowroomScreen';
 import { JewelCasesScreen } from './src/screens/JewelCasesScreen';
 import { RooftopRunScreen } from './src/screens/RooftopRunScreen';
+import { DisguiseScreen } from './src/screens/DisguiseScreen';
+import { TumblersScreen } from './src/screens/TumblersScreen';
+import { ChaseScreen } from './src/screens/ChaseScreen';
 import { useShowroomStore } from './src/store/showroomStore';
 import { useJewelCasesStore } from './src/store/jewelCasesStore';
 import { useRooftopStore } from './src/store/rooftopStore';
+import { useDisguiseStore } from './src/store/disguiseStore';
+import { useTumblersStore } from './src/store/tumblersStore';
+import { useChaseStore } from './src/store/chaseStore';
 import { CallingCardScreen } from './src/screens/CallingCardScreen';
 import { SecondChanceScreen } from './src/screens/SecondChanceScreen';
 import { JobBoardScreen } from './src/screens/JobBoardScreen';
@@ -74,8 +80,10 @@ import { InventoryEntry } from './src/store/inventoryStore';
 import {
   computeAct1Payout,
   computeAct2Payout,
+  computeDisguisePayout,
   computeJewelCasesPayout,
   computeShowroomPayout,
+  computeTumblersPayout,
   computeHeistPayout,
   getBaseAct1Bonus,
   JINX_LOSS_PAYOUT_RATE,
@@ -528,6 +536,9 @@ export default function App() {
       case 'showroom':
         useShowroomStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
+      case 'disguise':
+        useDisguiseStore.getState().initGame();
+        break;
       default:
         throw new Error(`Act 1 variant not built: ${variant}`);
     }
@@ -543,6 +554,9 @@ export default function App() {
       case 'jewel-cases':
         useJewelCasesStore.getState().initGame(perkIds);
         break;
+      case 'tumblers':
+        useTumblersStore.getState().initGame();
+        break;
       default:
         throw new Error(`Act 2 variant not built: ${variant}`);
     }
@@ -557,6 +571,9 @@ export default function App() {
         break;
       case 'rooftop-run':
         useRooftopStore.getState().initGame(perkIds);
+        break;
+      case 'the-chase':
+        useChaseStore.getState().initGame();
         break;
       default:
         throw new Error(`Act 3 variant not built: ${variant}`);
@@ -760,6 +777,32 @@ export default function App() {
     setGameFlow('act1-bridge');
   };
 
+  const handleDisguiseEnd = () => {
+    const state = useDisguiseStore.getState();
+    const timedOut = state.phase === 'timeout';
+    const payout = computeDisguisePayout({
+      score: state.score,
+      startTime: state.startTime,
+      endTime: state.endTime,
+      timedOut,
+      bonusCutActive: false,
+      ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
+    });
+    if (practiceRef.current) {
+      finishPractice(
+        timedOut
+          ? 'Out of time.'
+          : payout.spotted
+            ? `The guard spotted a ${state.score}-point disguise.`
+            : `A ${state.score}-point disguise. On a real job that's a ${payout.timingBonus.toLocaleString()} gold break-in.`,
+      );
+      return;
+    }
+    setAct1TimeBonus(payout.timingBonus);
+    setAct1Record({ variant: 'disguise', ...payout, timedOut, score: state.score });
+    setGameFlow('act1-bridge');
+  };
+
   const handleContinueToAct2 = () => {
     const perks = getActPerksInInventory('Act Two');
     if (perks.length > 0) {
@@ -827,6 +870,27 @@ export default function App() {
     setGameFlow('act2-bridge');
   };
 
+  const handleTumblersEnd = () => {
+    const state = useTumblersStore.getState();
+    const { score, safeResults } = computeTumblersPayout(state.safes);
+    if (practiceRef.current) {
+      finishPractice(`The safes paid ${score.toLocaleString()} gold, with ${safeResults.filter(s => s.status === 'cracked').length} cracked.`);
+      return;
+    }
+    setAct2Score(score);
+    setAct2VaultResults([]);
+    setAct2Record({
+      variant: 'tumblers',
+      score,
+      safes: safeResults,
+      calls: state.calls,
+      rightCalls: state.rightCalls,
+      deadlockActive: false,
+      bishopApplied: false,
+    });
+    setGameFlow('act2-bridge');
+  };
+
   const handleContinueToAct3 = () => {
     const perks = getActPerksInInventory('Act Three');
     if (perks.length > 0) {
@@ -874,10 +938,16 @@ export default function App() {
     setGameFlow('act3-gameover');
   };
 
-  const act3GameWon = () =>
-    runConfigRef.current.act3 === 'rooftop-run'
-      ? useRooftopStore.getState().phase === 'won'
-      : useEscapeStore.getState().phase === 'won';
+  const act3GameWon = () => {
+    switch (runConfigRef.current.act3) {
+      case 'rooftop-run':
+        return useRooftopStore.getState().phase === 'won';
+      case 'the-chase':
+        return useChaseStore.getState().phase === 'won';
+      default:
+        return useEscapeStore.getState().phase === 'won';
+    }
+  };
 
   const buildAct3Record = (won: boolean, jinxApplied: boolean): Act3Record => {
     if (runConfigRef.current.act3 === 'rooftop-run') {
@@ -891,6 +961,18 @@ export default function App() {
         eightsPlayed: rooftop.eightsPlayed,
         turnsPlayed: rooftop.turnsPlayed,
         alertMoves: rooftop.alertMoves,
+      };
+    }
+    if (runConfigRef.current.act3 === 'the-chase') {
+      const chase = useChaseStore.getState();
+      return {
+        variant: 'the-chase',
+        won,
+        jinxApplied,
+        playerTricks: chase.playerTricks,
+        policeTricks: chase.policeTricks,
+        trumpWins: chase.trumpWins,
+        tricksPlayed: chase.trickNumber - 1,
       };
     }
     const escapeState = useEscapeStore.getState();
@@ -995,6 +1077,15 @@ export default function App() {
   const renderHomeTab = () => {
     switch (gameFlow) {
       case 'act1':
+        if (runConfigRef.current.act1 === 'disguise') {
+          return (
+            <DisguiseScreen
+              onGameEnd={handleDisguiseEnd}
+              onCancelHeist={handleCancelActOne}
+              {...tutorialProps('disguise')}
+            />
+          );
+        }
         if (runConfigRef.current.act1 === 'showroom') {
           return (
             <ShowroomScreen
@@ -1019,6 +1110,7 @@ export default function App() {
             elapsedMs={act1Record?.elapsedMs ?? null}
             timedOut={act1Record?.timedOut ?? false}
             tripped={act1Record?.variant === 'showroom' && act1Record.tripped}
+            disguiseScore={act1Record?.variant === 'disguise' ? act1Record.score : null}
             baseBonus={act1Record?.baseBonus ?? 0}
             timingBonus={act1Record?.timingBonus ?? 0}
             bonusCutApplied={act1Record?.bonusCutApplied ?? false}
@@ -1029,6 +1121,14 @@ export default function App() {
           />
         );
       case 'act2':
+        if (runConfigRef.current.act2 === 'tumblers') {
+          return (
+            <TumblersScreen
+              onGameEnd={handleTumblersEnd}
+              {...tutorialProps('tumblers')}
+            />
+          );
+        }
         if (runConfigRef.current.act2 === 'jewel-cases') {
           return (
             <JewelCasesScreen
@@ -1057,6 +1157,14 @@ export default function App() {
           />
         );
       case 'act3':
+        if (runConfigRef.current.act3 === 'the-chase') {
+          return (
+            <ChaseScreen
+              onGameOver={handleAct3GameOver}
+              {...tutorialProps('the-chase')}
+            />
+          );
+        }
         if (runConfigRef.current.act3 === 'rooftop-run') {
           return (
             <RooftopRunScreen

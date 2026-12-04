@@ -1,10 +1,14 @@
+import { CHASE_CLEAN_POLICE_TRICKS, DISGUISE_PASS_SCORE, DISGUISE_SHARP_OVER } from '../../constants/casinoBalance';
 import {
+  ChaseRecord,
   CrackTheVaultsRecord,
+  DisguiseRecord,
   EscapeRecord,
   JewelCasesRecord,
   RooftopRecord,
   ShowroomRecord,
   SneakInRecord,
+  TumblersRecord,
 } from '../../types/history';
 import {
   CAUGHT_XP_RATE,
@@ -102,6 +106,41 @@ const ROOFTOP: RooftopRecord = {
   alertMoves: 0,
 };
 
+const DISGUISE: DisguiseRecord = {
+  variant: 'disguise',
+  elapsedMs: 60_000,
+  timedOut: false,
+  spotted: false,
+  score: DISGUISE_PASS_SCORE + DISGUISE_SHARP_OVER,
+  baseBonus: 450,
+  timingBonus: 450,
+  bonusCutApplied: false,
+  ticoApplied: false,
+};
+
+const TUMBLERS: TumblersRecord = {
+  variant: 'tumblers',
+  score: 1_200,
+  safes: [
+    { name: 'A', clicks: 3, depth: 3, status: 'cracked', gold: 845 },
+    { name: 'B', clicks: 2, depth: 4, status: 'banked', gold: 405 },
+    { name: 'C', clicks: 1, depth: 5, status: 'jammed', gold: 0 },
+  ],
+  calls: 7,
+  rightCalls: 6,
+  deadlockActive: false,
+  bishopApplied: false,
+};
+
+const CHASE: ChaseRecord = {
+  variant: 'the-chase',
+  won: true,
+  playerTricks: 6,
+  policeTricks: CHASE_CLEAN_POLICE_TRICKS,
+  trumpWins: 2,
+  tricksPlayed: 6 + CHASE_CLEAN_POLICE_TRICKS,
+};
+
 function heist(overrides: Partial<NotorietyInput> = {}): NotorietyInput {
   return { locationId: 'bank', won: true, act1: BANK_ACT1, act2: BANK_ACT2, act3: BANK_ACT3, ...overrides };
 }
@@ -171,6 +210,26 @@ describe('computeHeistNotoriety', () => {
 
   test('Rooftop Run with an alert move is not clean', () => {
     expect(computeHeistNotoriety(heist({ act3: { ...ROOFTOP, alertMoves: 1 } })).cleanEscape).toBe(0);
+  });
+
+  test('Casino: a sharp disguise, each cracked safe and a clean chase all count', () => {
+    const r = computeHeistNotoriety(heist({ locationId: 'casino', act1: DISGUISE, act2: TUMBLERS, act3: CHASE }));
+    expect(r.base).toBe(200);
+    expect(r.fastBreakIn).toBe(FAST_BREAK_IN_XP);
+    expect(r.perfectHits).toBe(PERFECT_HIT_XP);
+    expect(r.cleanEscape).toBe(CLEAN_ESCAPE_XP);
+  });
+
+  test('a disguise just under the sharp line, or out of time, earns no break-in bonus', () => {
+    const at = (score: number, timedOut = false) =>
+      computeHeistNotoriety(heist({ act1: { ...DISGUISE, score, timedOut } })).fastBreakIn;
+    expect(at(DISGUISE_PASS_SCORE + DISGUISE_SHARP_OVER - 1)).toBe(0);
+    expect(at(DISGUISE_PASS_SCORE + DISGUISE_SHARP_OVER, true)).toBe(0);
+  });
+
+  test('the chase is not clean once the police take one trick too many', () => {
+    const act3 = { ...CHASE, policeTricks: CHASE_CLEAN_POLICE_TRICKS + 1 };
+    expect(computeHeistNotoriety(heist({ act3 })).cleanEscape).toBe(0);
   });
 
   test('no act 3 record means no clean bonus', () => {

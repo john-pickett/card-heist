@@ -1,6 +1,7 @@
 import { PokerHand } from './jewelCases';
 import { ActVariants, LocationId } from './location';
 import { SecondChanceState } from './secondChance';
+import { SafeStatus } from './tumblers';
 
 export interface SneakInRecord {
   variant: 'sneak-in';
@@ -92,10 +93,50 @@ export interface RooftopRecord {
   alertMoves: number;
 }
 
+export interface DisguiseRecord {
+  variant: 'disguise';
+  elapsedMs: number | null; // null = timeout
+  timedOut: boolean;
+  spotted: boolean; // finished the grid below the pass score
+  score: number;
+  baseBonus: number;
+  timingBonus: number; // final bonus after bonus-cut and/or Tico multipliers
+  bonusCutApplied: boolean;
+  ticoApplied: boolean;
+}
+
+export interface TumblerSafeResult {
+  name: string;
+  clicks: number;
+  depth: number;
+  status: SafeStatus;
+  gold: number;
+}
+
+export interface TumblersRecord {
+  variant: 'tumblers';
+  score: number;
+  safes: TumblerSafeResult[];
+  calls: number;
+  rightCalls: number;
+  deadlockActive: boolean;
+  bishopApplied: boolean;
+}
+
+export interface ChaseRecord {
+  variant: 'the-chase';
+  won: boolean;
+  jinxApplied?: boolean;
+  playerTricks: number;
+  policeTricks: number;
+  trumpWins: number;
+  tricksPlayed: number;
+}
+
 // Tagged unions: add a member per new act variant
-export type Act1Record = SneakInRecord | ShowroomRecord;
-export type Act2Record = CrackTheVaultsRecord | JewelCasesRecord;
-export type Act3Record = EscapeRecord | RooftopRecord;
+export type Act1Record = SneakInRecord | ShowroomRecord | DisguiseRecord;
+export type Act2Record = CrackTheVaultsRecord | JewelCasesRecord | TumblersRecord;
+export type Act3Record = EscapeRecord | RooftopRecord | ChaseRecord;
 
 export interface HeistRecord {
   id: string;

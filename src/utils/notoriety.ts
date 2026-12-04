@@ -1,3 +1,4 @@
+import { CHASE_CLEAN_POLICE_TRICKS, DISGUISE_PASS_SCORE, DISGUISE_SHARP_OVER } from '../constants/casinoBalance';
 import { SHOWROOM_FAST_MS } from '../constants/jewelryBalance';
 import { crewMembers } from '../data/crew';
 import { LOCATIONS } from '../data/locations';
@@ -49,6 +50,9 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
     case 'showroom':
       if (heist.act1.elapsedMs !== null && heist.act1.elapsedMs <= SHOWROOM_FAST_MS) fastBreakIn = FAST_BREAK_IN_XP;
       break;
+    case 'disguise':
+      if (!heist.act1.timedOut && heist.act1.score >= DISGUISE_PASS_SCORE + DISGUISE_SHARP_OVER) fastBreakIn = FAST_BREAK_IN_XP;
+      break;
   }
 
   let perfectHits = 0;
@@ -59,6 +63,9 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
     case 'jewel-cases':
       perfectHits = heist.act2.cases.filter(c => handRankIndex(c.hand) >= handRankIndex('two-pair')).length * PERFECT_HIT_XP;
       break;
+    case 'tumblers':
+      perfectHits = heist.act2.safes.filter(s => s.status === 'cracked').length * PERFECT_HIT_XP;
+      break;
   }
 
   let cleanEscape = 0;
@@ -68,6 +75,9 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
       case 'escape':
       case 'rooftop-run':
         if (heist.act3.alertMoves === 0) cleanEscape = CLEAN_ESCAPE_XP;
+        break;
+      case 'the-chase':
+        if (heist.act3.policeTricks <= CHASE_CLEAN_POLICE_TRICKS) cleanEscape = CLEAN_ESCAPE_XP;
         break;
     }
   }

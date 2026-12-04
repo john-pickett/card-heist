@@ -9,6 +9,7 @@ import { ActVariants } from '../types/location';
 import { VARIANT_NAMES } from '../data/locations';
 import { ACT1_ARRIVAL, ACT2_PREVIEW, ACT3_PREVIEW } from '../constants/actCopy';
 import { SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
+import { DISGUISE_BONUS_TIERS, DISGUISE_PASS_SCORE } from '../constants/casinoBalance';
 import { ACT1_BONUS_TIERS } from '../utils/heistPayout';
 
 type TimingGrade = 'excellent' | 'superb' | 'great' | 'solid' | 'notbad' | 'timeout';
@@ -38,6 +39,14 @@ function getTimingRating(elapsedMs: number, failed: boolean, tripped: boolean, t
   return { ...GRADES[Math.min(idx, GRADES.length - 1)], bonus: tiers[idx].bonus };
 }
 
+// The Disguise is graded by points over the pass line, not by time
+function getDisguiseRating(score: number, timedOut: boolean): TimingRating {
+  if (timedOut) return { grade: 'timeout', label: 'Time Ran Out', bonus: 0 };
+  if (score < DISGUISE_PASS_SCORE) return { grade: 'timeout', label: 'Spotted', bonus: 0 };
+  const idx = Math.max(0, DISGUISE_BONUS_TIERS.findIndex(t => score - DISGUISE_PASS_SCORE >= t.minOver));
+  return { ...GRADES[Math.min(idx, GRADES.length - 1)], bonus: DISGUISE_BONUS_TIERS[idx].bonus };
+}
+
 const GRADE_COLORS: Record<TimingGrade, string> = {
   excellent: theme.colors.goldBright,
   superb:    theme.colors.gold,
@@ -51,6 +60,7 @@ interface Props {
   elapsedMs: number | null;
   timedOut: boolean;
   tripped?: boolean;
+  disguiseScore?: number | null;
   variants: ActVariants;
   baseBonus: number;
   timingBonus: number;
@@ -61,9 +71,12 @@ interface Props {
   onContinue: () => void;
 }
 
-export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, onContinue }: Props) {
+export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguiseScore = null, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, onContinue }: Props) {
   const tiers = variants.act1 === 'showroom' ? SHOWROOM_BONUS_TIERS : ACT1_BONUS_TIERS;
-  const rating = getTimingRating(elapsedMs ?? 0, timedOut || tripped, tripped, tiers);
+  const rating =
+    disguiseScore !== null
+      ? getDisguiseRating(disguiseScore, timedOut)
+      : getTimingRating(elapsedMs ?? 0, timedOut || tripped, tripped, tiers);
   const sneakInSolution = useSneakInStore(s => s.solution);
   const solution = variants.act1 === 'sneak-in' ? sneakInSolution : null;
   const areas = useSneakInStore(s => s.areas);
@@ -81,10 +94,19 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, variant
 
         {/* Performance summary */}
         <View style={styles.perfBlock}>
-          <Text style={styles.perfTimeLabel}>{tripped ? 'ALARM TRIPPED' : timedOut ? "TIME'S UP" : 'YOUR TIME'}</Text>
-          <Text style={styles.perfTimeValue}>
-            {timedOut || tripped ? '—' : formatTime(elapsedMs ?? 0)}
-          </Text>
+          {disguiseScore !== null ? (
+            <>
+              <Text style={styles.perfTimeLabel}>{timedOut ? "TIME'S UP" : `DISGUISE SCORE · ${DISGUISE_PASS_SCORE} TO PASS`}</Text>
+              <Text style={styles.perfTimeValue}>{timedOut ? '—' : disguiseScore}</Text>
+            </>
+          ) : (
+            <>
+              <Text style={styles.perfTimeLabel}>{tripped ? 'ALARM TRIPPED' : timedOut ? "TIME'S UP" : 'YOUR TIME'}</Text>
+              <Text style={styles.perfTimeValue}>
+                {timedOut || tripped ? '—' : formatTime(elapsedMs ?? 0)}
+              </Text>
+            </>
+          )}
           <Text style={[styles.perfGrade, { color: GRADE_COLORS[rating.grade] }]}>
             {rating.label}
           </Text>

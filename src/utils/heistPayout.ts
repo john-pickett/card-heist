@@ -2,7 +2,10 @@ import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER, SHOWROOM_BONUS_TIERS } from 
 import { getLocation } from '../data/locations';
 import { JewelCase } from '../types/jewelCases';
 import { LocationId } from '../types/location';
-import { Act2VaultResult, JewelCaseResult } from '../types/history';
+import { Act2VaultResult, JewelCaseResult, TumblerSafeResult } from '../types/history';
+import { TumblerSafe } from '../types/tumblers';
+import { disguiseBaseBonus, passesDisguise } from './disguiseRules';
+import { safeBag, tumblersScore } from './tumblerRules';
 import { Vault } from '../types/vault';
 import { handRankIndex, JEWEL_PAYTABLE } from './pokerHands';
 import { isInExactZone, vaultGold } from './vaultRules';
@@ -49,12 +52,16 @@ export function computeAct1Payout(params: {
   const { startTime, endTime, timedOut, bonusCutActive, ticoActive, tiers } = params;
   const elapsedMs = !timedOut && startTime !== null && endTime !== null ? endTime - startTime : null;
   const baseBonus = getBaseAct1Bonus(elapsedMs, timedOut, tiers);
+  return { elapsedMs, baseBonus, ...applyAct1Multipliers(baseBonus, bonusCutActive, ticoActive) };
+}
+
+function applyAct1Multipliers(baseBonus: number, bonusCutActive: boolean, ticoActive: boolean) {
   let timingBonus = baseBonus;
   const bonusCutApplied = timingBonus > 0 && bonusCutActive;
   if (bonusCutApplied) timingBonus *= BONUS_CUT_MULTIPLIER;
   const ticoApplied = timingBonus > 0 && ticoActive;
   if (ticoApplied) timingBonus = Math.round(timingBonus * TICO_MULTIPLIER);
-  return { elapsedMs, baseBonus, timingBonus, bonusCutApplied, ticoApplied };
+  return { timingBonus, bonusCutApplied, ticoApplied };
 }
 
 export interface Act2Payout {
@@ -105,6 +112,41 @@ export function computeShowroomPayout(params: {
 }): Act1Payout {
   const { failed, ...rest } = params;
   return computeAct1Payout({ ...rest, timedOut: failed, tiers: SHOWROOM_BONUS_TIERS });
+}
+
+export interface DisguisePayout extends Act1Payout {
+  spotted: boolean;
+}
+
+// The bonus comes from the disguise score, not the clock; running out of time pays nothing
+export function computeDisguisePayout(params: {
+  score: number;
+  startTime: number | null;
+  endTime: number | null;
+  timedOut: boolean;
+  bonusCutActive: boolean;
+  ticoActive: boolean;
+}): DisguisePayout {
+  const { score, startTime, endTime, timedOut, bonusCutActive, ticoActive } = params;
+  const elapsedMs = !timedOut && startTime !== null && endTime !== null ? endTime - startTime : null;
+  const baseBonus = disguiseBaseBonus(score, timedOut);
+  return {
+    elapsedMs,
+    baseBonus,
+    spotted: !timedOut && !passesDisguise(score),
+    ...applyAct1Multipliers(baseBonus, bonusCutActive, ticoActive),
+  };
+}
+
+export function computeTumblersPayout(safes: TumblerSafe[]): { score: number; safeResults: TumblerSafeResult[] } {
+  const safeResults = safes.map(safe => ({
+    name: safe.name,
+    clicks: safe.clicks,
+    depth: safe.ladder.length,
+    status: safe.status,
+    gold: safe.status === 'banked' || safe.status === 'cracked' ? safeBag(safe) : 0,
+  }));
+  return { score: tumblersScore(safes), safeResults };
 }
 
 export interface JewelCasesPayout {

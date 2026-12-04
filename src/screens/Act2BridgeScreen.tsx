@@ -31,6 +31,7 @@ export function Act2BridgeScreen({
 }: Props) {
   const vaultRecord = act2Record?.variant === 'crack-the-vaults' ? act2Record : null;
   const casesRecord = act2Record?.variant === 'jewel-cases' ? act2Record : null;
+  const safesRecord = act2Record?.variant === 'tumblers' ? act2Record : null;
   const anyBuffActive =
     vaultRecord?.allInActive || vaultRecord?.offshoreAccountActive || vaultRecord?.fuzzyMathActive || casesRecord?.pasteSwapActive || casesRecord?.secondDrawActive;
 
@@ -64,6 +65,48 @@ export function Act2BridgeScreen({
                     </View>
                   )}
                   <Text style={[styles.vaultGold, c.hand !== 'nothing' && styles.vaultGoldExact]}>+{c.gold}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {safesRecord && (
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>SAFE RESULTS</Text>
+            {safesRecord.safes.map((safe, i) => (
+              <View key={i} style={styles.vaultRow}>
+                <View style={styles.vaultRowLeft}>
+                  <Text style={styles.vaultRowLabel}>{safe.name}</Text>
+                  <Text style={styles.vaultRowSub}>
+                    {safe.clicks} / {safe.depth} tumblers
+                  </Text>
+                </View>
+                <View style={styles.vaultRowRight}>
+                  {safe.status === 'cracked' && (
+                    <View style={[styles.resultBadge, styles.resultBadgeExact]}>
+                      <Text style={styles.resultBadgeTextExact}>CRACKED</Text>
+                    </View>
+                  )}
+                  {safe.status === 'banked' && (
+                    <View style={[styles.resultBadge, styles.resultBadgeUnder]}>
+                      <Text style={styles.resultBadgeTextUnder}>BANKED</Text>
+                    </View>
+                  )}
+                  {safe.status === 'jammed' && (
+                    <View style={[styles.resultBadge, styles.resultBadgeBust]}>
+                      <Text style={styles.resultBadgeTextBust}>JAMMED</Text>
+                    </View>
+                  )}
+                  <Text
+                    style={[
+                      styles.vaultGold,
+                      safe.status === 'cracked' && styles.vaultGoldExact,
+                      safe.status === 'jammed' && styles.vaultGoldBust,
+                    ]}
+                  >
+                    {safe.gold > 0 ? `+${safe.gold}` : '0'}
+                  </Text>
                 </View>
               </View>
             ))}

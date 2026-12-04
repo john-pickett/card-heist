@@ -123,7 +123,9 @@ describe('runHeist', () => {
 
   test('records carry alert moves from the escape', () => {
     const r = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock });
-    expect(typeof r.record.act3?.alertMoves).toBe('number');
+    const act3 = r.record.act3;
+    expect(act3?.variant).toBe('escape');
+    if (act3?.variant === 'escape') expect(typeof act3.alertMoves).toBe('number');
   });
 
   test('Act 2 perks are consumed by initGame, bonus cut only when it pays out', () => {

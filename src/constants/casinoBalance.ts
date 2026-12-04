@@ -7,6 +7,8 @@ export const CHASE_POLICE_HAND_SIZE = 12;
 export const CHASE_TRICKS_TO_ESCAPE = 6;
 export const CHASE_TRICKS_TO_CATCH = 5;
 export const CHASE_TRICKS_PER_ROUTE = 3;
+// A clean escape for Notoriety: the police took this many tricks or fewer
+export const CHASE_CLEAN_POLICE_TRICKS = 2;
 
 // Tumblers (Act 2): each safe's ladder is the bag after each right call; the last step cracks it
 export const TUMBLER_SAFES: { name: string; ladder: number[] }[] = [
@@ -20,6 +22,8 @@ export const DISGUISE_GRID_SIZE = 5;
 export const DISGUISE_TIME_MS = 90_000;
 // Below this score the guard spots you, which pays like a timeout
 export const DISGUISE_PASS_SCORE = 40;
+// A disguise this far over the pass line earns the fast break-in Notoriety bonus
+export const DISGUISE_SHARP_OVER = 40;
 // Bonus by points over the pass line
 export const DISGUISE_BONUS_TIERS: { minOver: number; bonus: number }[] = [
   { minOver: 60, bonus: 500 },
