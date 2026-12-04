@@ -6,6 +6,7 @@ import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
 import { BISHOP_MULTIPLIER, exactMultiplier } from '../utils/vaultRules';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER } from '../constants/jewelryBalance';
+import { TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
 import { ACT2_DEPARTURE } from '../constants/actCopy';
 import { VARIANT_NAMES } from '../data/locations';
 import theme from '../theme';
@@ -83,9 +84,14 @@ export function Act2BridgeScreen({
                   </Text>
                 </View>
                 <View style={styles.vaultRowRight}>
-                  {safe.status === 'cracked' && (
+                  {safe.status === 'cracked' && !safe.bishopApplied && (
                     <View style={[styles.resultBadge, styles.resultBadgeExact]}>
                       <Text style={styles.resultBadgeTextExact}>CRACKED</Text>
+                    </View>
+                  )}
+                  {safe.bishopApplied && (
+                    <View style={[styles.resultBadge, styles.resultBadgeBishop]}>
+                      <Text style={styles.resultBadgeTextBishop}>BISHOP ×{TUMBLER_BISHOP_MULTIPLIER}</Text>
                     </View>
                   )}
                   {safe.status === 'banked' && (

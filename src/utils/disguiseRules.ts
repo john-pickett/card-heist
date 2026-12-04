@@ -1,6 +1,6 @@
-import { DISGUISE_BONUS_TIERS, DISGUISE_GRID_SIZE, DISGUISE_PASS_SCORE } from '../constants/casinoBalance';
+import { DISGUISE_BONUS_TIERS, DISGUISE_GRID_SIZE, DISGUISE_LANYARD_MULTIPLIER, DISGUISE_PASS_SCORE } from '../constants/casinoBalance';
 import { Card } from '../types/card';
-import { DisguiseLine } from '../types/disguise';
+import { DisguiseLine, DisguiseLineRef } from '../types/disguise';
 import { PokerHand } from '../types/jewelCases';
 import { evaluateHand } from './pokerHands';
 
@@ -29,13 +29,15 @@ export function scoreLine(cards: Card[]): { hand: PokerHand; points: number } {
   return { hand, points: DISGUISE_POINTS[hand] };
 }
 
-// Scores every full row and column
-export function scoreGrid(grid: (Card | null)[]): DisguiseLine[] {
+// Scores every full row and column; the VIP Lanyard's line scores double
+export function scoreGrid(grid: (Card | null)[], lanyard: DisguiseLineRef | null = null): DisguiseLine[] {
   const lines: DisguiseLine[] = [];
   const add = (kind: DisguiseLine['kind'], index: number, cells: number[]) => {
     const cards = cells.map(i => grid[i]);
     if (cards.some(c => c === null)) return;
-    lines.push({ kind, index, ...scoreLine(cards as Card[]) });
+    const { hand, points } = scoreLine(cards as Card[]);
+    const doubled = lanyard?.kind === kind && lanyard.index === index;
+    lines.push({ kind, index, hand, points: doubled ? points * DISGUISE_LANYARD_MULTIPLIER : points, ...(doubled ? { doubled } : {}) });
   };
   for (let i = 0; i < N; i++) add('row', i, rowCells(i));
   for (let i = 0; i < N; i++) add('column', i, columnCells(i));

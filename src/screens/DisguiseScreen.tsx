@@ -1,16 +1,35 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
+import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
-import { DISGUISE_GRID_SIZE, DISGUISE_PASS_SCORE, DISGUISE_TIME_MS } from '../constants/casinoBalance';
+import { DISGUISE_GRID_SIZE, DISGUISE_KNUCKLES_PREVIEW, DISGUISE_PASS_SCORE, DISGUISE_TIME_MS } from '../constants/casinoBalance';
 import { useCardSound } from '../hooks/useCardSound';
+import { useHeistInventory } from '../hooks/useHeistInventory';
+import { useCrewStore } from '../store/crewStore';
 import { disguiseRemainingMs, useDisguiseStore } from '../store/disguiseStore';
-import { DisguiseLine } from '../types/disguise';
+import { CrewMemberId } from '../types/crew';
+import { DisguiseLine, DisguiseLineRef } from '../types/disguise';
+import { buffInfoFor } from '../utils/buffInfo';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import theme from '../theme';
 
 const END_DELAY_MS = 900;
 const N = DISGUISE_GRID_SIZE;
+
+const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
+  { id: 'second-look', icon: '🔄', initials: 'SL' },
+  { id: 'rehearsal', icon: '🎬', initials: 'RH' },
+  { id: 'forged-papers', icon: '📇', initials: 'FP' },
+  { id: 'false-alarm', icon: '🚨', initials: 'FA' },
+  { id: 'time-freeze', icon: '🧊', initials: 'TF' },
+];
+const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
+  { id: 'knuckles', icon: '🤜', initials: 'KN' },
+  { id: 'tico', icon: '⏱️', initials: 'TC' },
+  { id: 'velvet', icon: '🃏', initials: 'VV' },
+];
 
 function formatTime(ms: number): string {
   const totalSec = Math.floor(ms / 1000);
@@ -25,24 +44,59 @@ interface Props {
   onDismissTutorial: () => void;
 }
 
-function LineScore({ line }: { line: DisguiseLine | undefined }) {
-  if (!line) return <Text style={styles.lineScoreEmpty}>·</Text>;
-  return <Text style={[styles.lineScore, line.points === 0 && styles.lineScoreZero]}>{line.points}</Text>;
+interface LineScoreProps {
+  line: DisguiseLine | undefined;
+  lineRef: DisguiseLineRef;
+  lanyard: DisguiseLineRef | null;
+  choosing: boolean;
+  onChoose: (line: DisguiseLineRef) => void;
+}
+
+function LineScore({ line, lineRef, lanyard, choosing, onChoose }: LineScoreProps) {
+  if (choosing) {
+    return (
+      <TouchableOpacity style={styles.lanyardPick} onPress={() => onChoose(lineRef)} hitSlop={4}>
+        <Text style={styles.lanyardPickText}>×2</Text>
+      </TouchableOpacity>
+    );
+  }
+  const isLanyard = lanyard?.kind === lineRef.kind && lanyard.index === lineRef.index;
+  if (!line) return <Text style={[styles.lineScoreEmpty, isLanyard && styles.lineScoreLanyard]}>{isLanyard ? '×2' : '·'}</Text>;
+  return (
+    <Text style={[styles.lineScore, line.points === 0 && styles.lineScoreZero, isLanyard && styles.lineScoreLanyard]}>
+      {line.points}
+    </Text>
+  );
 }
 
 export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
   const phase = useDisguiseStore(s => s.phase);
   const grid = useDisguiseStore(s => s.grid);
   const current = useDisguiseStore(s => s.current);
-  const deckCount = useDisguiseStore(s => s.deck.length);
+  const deck = useDisguiseStore(s => s.deck);
   const lines = useDisguiseStore(s => s.lines);
   const score = useDisguiseStore(s => s.score);
   const startTime = useDisguiseStore(s => s.startTime);
+  const timeBonusMs = useDisguiseStore(s => s.timeBonusMs);
+  const freezeUntilMs = useDisguiseStore(s => s.freezeUntilMs);
+  const bonusCutActive = useDisguiseStore(s => s.bonusCutActive);
+  const lanyardPending = useDisguiseStore(s => s.lanyardPending);
+  const lanyard = useDisguiseStore(s => s.lanyard);
+  const rehearsalLeft = useDisguiseStore(s => s.rehearsalLeft);
+  const knucklesActive = useDisguiseStore(s => s.knucklesActive);
+  const velvetActive = useDisguiseStore(s => s.velvetActive);
   const placeCard = useDisguiseStore(s => s.placeCard);
+  const chooseLanyardLine = useDisguiseStore(s => s.chooseLanyardLine);
   const timeoutGame = useDisguiseStore(s => s.timeoutGame);
+  const endTimeFreeze = useDisguiseStore(s => s.endTimeFreeze);
+  const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
+  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [now, setNow] = useState(Date.now());
+  const [buffInfoVisible, setBuffInfoVisible] = useState(false);
+  // Forged Papers: null when off, -1 waiting for the first card, else the first card's cell
+  const [swapFrom, setSwapFrom] = useState<number | null>(null);
 
   const running = phase === 'idle' || phase === 'playing';
 
@@ -52,10 +106,11 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
       const t = Date.now();
       setNow(t);
       const state = useDisguiseStore.getState();
-      if (state.phase === 'playing' && disguiseRemainingMs(state, t) <= 0) timeoutGame();
+      if (state.freezeUntilMs !== null && t >= state.freezeUntilMs) endTimeFreeze();
+      if (state.phase === 'playing' && state.freezeUntilMs === null && disguiseRemainingMs(state, t) <= 0) timeoutGame();
     }, 100);
     return () => clearInterval(interval);
-  }, [running, timeoutGame]);
+  }, [running, endTimeFreeze, timeoutGame]);
 
   useEffect(() => {
     if (running) return;
@@ -63,7 +118,12 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
     return () => clearTimeout(timer);
   }, [running, onGameEnd]);
 
-  const remainingMs = disguiseRemainingMs({ startTime }, now);
+  const remainingMs = disguiseRemainingMs({ startTime, timeBonusMs, freezeUntilMs }, now);
+  const totalMs = DISGUISE_TIME_MS + timeBonusMs;
+  const isFrozen = freezeUntilMs !== null && now < freezeUntilMs;
+  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
+  const placedCount = grid.filter(c => c !== null).length;
+  const swapping = swapFrom !== null;
   // Room for five cells plus the row-score column
   const cellWidth = Math.min(62, Math.floor((width - theme.spacing.md * 2 - theme.spacing.xs * N) / (N + 0.6)));
   const rowLine = (row: number) => lines.find(l => l.kind === 'row' && l.index === row);
@@ -71,19 +131,69 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const passed = score >= DISGUISE_PASS_SCORE;
   const bestLine = lines.reduce<DisguiseLine | null>((best, l) => (!best || l.points > best.points ? l : best), null);
 
+  // Knuckles shows the opening deal until the first card lands; Velvet and Rehearsal show what's next
+  const upcomingCount = phase === 'idle' && knucklesActive
+    ? DISGUISE_KNUCKLES_PREVIEW - 1
+    : Math.max(rehearsalLeft, velvetActive ? 1 : 0);
+  const upcoming = running ? deck.slice(0, Math.min(upcomingCount, N * N - placedCount - 1)) : [];
+
+  const useTool = (id: string) => {
+    if (id === 'forged-papers') {
+      setSwapFrom(f => (f === null ? -1 : null));
+      return;
+    }
+    const store = useDisguiseStore.getState();
+    const actions: Record<string, () => boolean> = {
+      'second-look': store.activateSecondLook,
+      rehearsal: store.activateRehearsal,
+      'false-alarm': store.activateFalseAlarm,
+      'time-freeze': store.activateTimeFreeze,
+    };
+    if (actions[id]()) removeItem(id);
+  };
+
+  const tapPlaced = (cell: number) => {
+    if (swapFrom === null) return;
+    if (swapFrom === -1 || swapFrom === cell) {
+      setSwapFrom(swapFrom === cell ? -1 : cell);
+      return;
+    }
+    playTap();
+    if (useDisguiseStore.getState().swapCells(swapFrom, cell)) removeItem('forged-papers');
+    setSwapFrom(null);
+  };
+
+  const chips: BuffChip[] = [];
+  for (const tool of TOOL_CHIPS) {
+    if (qty(tool.id) === 0) continue;
+    const disabled =
+      !running || lanyardPending
+      || (tool.id === 'time-freeze' && (phase !== 'playing' || freezeUntilMs !== null))
+      || (tool.id === 'rehearsal' && rehearsalLeft > 0)
+      || (tool.id === 'forged-papers' && placedCount < 2);
+    chips.push({ ...tool, isActive: tool.id === 'forged-papers' && swapping, isPassive: false, isDisabled: disabled, onPress: () => useTool(tool.id) });
+  }
+  if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
+  if (lanyardPending || lanyard) chips.push({ id: 'vip-lanyard', icon: '🪪', initials: 'VIP', isActive: true, isPassive: true, isDisabled: false });
+  for (const crew of CREW_CHIPS) {
+    if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
+  }
+
   const status =
     phase === 'timeout' ? "⏰ Time's up. The guard has seen enough."
       : phase === 'done' ? (passed ? '🎭 The guard waves you through.' : '👮 The guard spots the forgery.')
-        : phase === 'idle' ? 'Place each card on the grid. Every row and column scores as a poker hand.'
-          : bestLine && bestLine.points > 0 ? `Best line so far: ${POKER_HAND_LABELS[bestLine.hand]} for ${bestLine.points}.`
-            : 'Build pairs, flushes and straights across the rows and columns.';
+        : lanyardPending ? '🪪 Tap ×2 beside a row or under a column. That line scores double.'
+          : swapping ? (swapFrom === -1 ? '📇 Tap the first card to move.' : '📇 Tap the card to swap it with.')
+            : phase === 'idle' ? 'Place each card on the grid. Every row and column scores as a poker hand.'
+              : bestLine && bestLine.points > 0 ? `Best line so far: ${POKER_HAND_LABELS[bestLine.hand]} for ${bestLine.points}.`
+                : 'Build pairs, flushes and straights across the rows and columns.';
 
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.title}>THE DISGUISE</Text>
-        <View style={[styles.badge, remainingMs <= DISGUISE_TIME_MS * 0.15 && running && styles.badgeDanger]}>
-          <Text style={styles.timerText}>{formatTime(remainingMs)}</Text>
+        <View style={[styles.badge, isFrozen && styles.badgeFrozen, !isFrozen && remainingMs <= totalMs * 0.15 && running && styles.badgeDanger]}>
+          <Text style={styles.timerText}>{isFrozen ? '🧊 ' : ''}{formatTime(remainingMs)}</Text>
         </View>
         <View style={styles.badge}>
           <Text style={[styles.scoreText, passed && styles.scorePassed]}>
@@ -92,13 +202,27 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
         </View>
       </View>
 
+      {chips.length > 0 && (
+        <View style={styles.chipBar}>
+          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />
+        </View>
+      )}
+
       <View style={styles.dealRow}>
         <View style={styles.dealSlot}>
           {current ? <PlayingCard card={current.card} width={58} /> : <View style={styles.dealEmpty} />}
         </View>
         <View style={styles.dealInfo}>
           <Text style={styles.dealLabel}>NEXT CARD</Text>
-          <Text style={styles.dealCount}>{current ? `${deckCount + 1} left to place` : 'Grid full'}</Text>
+          <Text style={styles.dealCount}>{current ? `${N * N - placedCount} left to place` : 'Grid full'}</Text>
+          {upcoming.length > 0 && (
+            <View style={styles.upcomingRow}>
+              <Text style={styles.upcomingLabel}>THEN</Text>
+              {upcoming.map(c => (
+                <PlayingCard key={c.instanceId} card={c.card} width={38} />
+              ))}
+            </View>
+          )}
         </View>
       </View>
 
@@ -109,12 +233,14 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
               const cell = row * N + col;
               const placed = grid[cell];
               return placed ? (
-                <PlayingCard key={cell} card={placed.card} width={cellWidth} />
+                <TouchableOpacity key={cell} activeOpacity={0.8} disabled={!swapping} onPress={() => tapPlaced(cell)}>
+                  <PlayingCard card={placed.card} width={cellWidth} style={swapFrom === cell && styles.cardSwapping} />
+                </TouchableOpacity>
               ) : (
                 <TouchableOpacity
                   key={cell}
                   activeOpacity={0.7}
-                  disabled={!running || !current}
+                  disabled={!running || !current || lanyardPending || swapping}
                   onPress={() => {
                     playTap();
                     placeCard(cell);
@@ -124,14 +250,14 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
               );
             })}
             <View style={[styles.lineScoreCell, { width: cellWidth * 0.6 }]}>
-              <LineScore line={rowLine(row)} />
+              <LineScore line={rowLine(row)} lineRef={{ kind: 'row', index: row }} lanyard={lanyard} choosing={lanyardPending} onChoose={chooseLanyardLine} />
             </View>
           </View>
         ))}
         <View style={styles.boardRow}>
           {Array.from({ length: N }, (_, col) => (
             <View key={col} style={[styles.lineScoreCell, { width: cellWidth }]}>
-              <LineScore line={columnLine(col)} />
+              <LineScore line={columnLine(col)} lineRef={{ kind: 'column', index: col }} lanyard={lanyard} choosing={lanyardPending} onChoose={chooseLanyardLine} />
             </View>
           ))}
           <View style={{ width: cellWidth * 0.6 }} />
@@ -148,6 +274,10 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
             <Text style={styles.cancelBtnText}>Cancel Heist</Text>
           </TouchableOpacity>
         </View>
+      )}
+
+      {buffInfoVisible && (
+        <BuffInfoModal visible actTitle="The Disguise" buffList={buffInfoFor(chips)} onClose={() => setBuffInfoVisible(false)} />
       )}
 
       {showTutorial && (
@@ -197,6 +327,9 @@ const styles = StyleSheet.create({
     borderWidth: theme.borderWidths.thin,
     borderColor: theme.colors.borderMedium,
   },
+  badgeFrozen: {
+    borderColor: theme.colors.gold,
+  },
   badgeDanger: {
     backgroundColor: theme.colors.timerDangerBg,
     borderColor: theme.colors.errorRed,
@@ -214,6 +347,39 @@ const styles = StyleSheet.create({
   },
   scorePassed: {
     color: theme.colors.gold,
+  },
+  chipBar: {
+    paddingHorizontal: theme.spacing.md,
+  },
+  upcomingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.xs,
+  },
+  upcomingLabel: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: theme.fontWeights.bold,
+    letterSpacing: 1.2,
+  },
+  cardSwapping: {
+    borderColor: theme.colors.gold,
+    borderWidth: theme.borderWidths.thick,
+  },
+  lanyardPick: {
+    paddingHorizontal: theme.spacing.xs,
+    paddingVertical: theme.spacing.xs,
+    borderRadius: theme.radii.r6,
+    backgroundColor: theme.colors.gold,
+  },
+  lanyardPickText: {
+    color: theme.colors.cardText,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: theme.fontWeights.black,
+  },
+  lineScoreLanyard: {
+    color: theme.colors.gold,
+    textDecorationLine: 'underline',
   },
   dealRow: {
     flexDirection: 'row',

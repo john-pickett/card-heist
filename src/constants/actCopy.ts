@@ -18,7 +18,7 @@ export const ACT3_PREVIEW: BuiltCopy<Act3VariantId> = {
 export const ACT1_ARRIVAL: BuiltCopy<Act1VariantId> = {
   'sneak-in': 'You are inside the bank.',
   showroom: 'The showroom is yours.',
-  disguise: 'The guard waves you onto the floor.',
+  disguise: 'You are on the casino floor.',
 };
 
 export const ACT2_DEPARTURE: BuiltCopy<Act2VariantId> = {

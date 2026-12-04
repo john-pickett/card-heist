@@ -241,9 +241,24 @@ describe('computeTumblersPayout', () => {
     const { score, safeResults } = computeTumblersPayout([safe('cracked', 3), safe('banked', 1), safe('jammed', 2)]);
     expect(score).toBe(600);
     expect(safeResults).toEqual([
-      { name: 'Safe cracked', clicks: 3, depth: 3, status: 'cracked', gold: 500 },
-      { name: 'Safe banked', clicks: 1, depth: 3, status: 'banked', gold: 100 },
-      { name: 'Safe jammed', clicks: 2, depth: 3, status: 'jammed', gold: 0 },
+      { name: 'Safe cracked', clicks: 3, depth: 3, status: 'cracked', gold: 500, bishopApplied: false },
+      { name: 'Safe banked', clicks: 1, depth: 3, status: 'banked', gold: 100, bishopApplied: false },
+      { name: 'Safe jammed', clicks: 2, depth: 3, status: 'jammed', gold: 0, bishopApplied: false },
     ]);
+  });
+
+  test('Bishop pays the richest cracked safe 2.5x and never touches banked ones', () => {
+    const richer = { ...safe('cracked', 3), ladder: [100, 250, 800] };
+    const { score, safeResults, bishopApplied } = computeTumblersPayout([safe('cracked', 3), richer, safe('banked', 2)], true);
+    expect(bishopApplied).toBe(true);
+    expect(safeResults.map(r => r.bishopApplied)).toEqual([false, true, false]);
+    expect(safeResults[1].gold).toBe(2000);
+    expect(score).toBe(500 + 2000 + 250);
+  });
+
+  test('Bishop does nothing without a cracked safe', () => {
+    const { score, bishopApplied } = computeTumblersPayout([safe('banked', 2)], true);
+    expect(bishopApplied).toBe(false);
+    expect(score).toBe(250);
   });
 });

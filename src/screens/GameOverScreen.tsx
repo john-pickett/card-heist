@@ -277,7 +277,7 @@ export function GameOverScreen({
           {act2Record?.variant === 'tumblers' && act2Record.safes.map((safe, i) => (
             <View key={i} style={styles.vaultRow}>
               <Text style={[styles.vaultCell, styles.vaultCellId]}>{safe.name} ({safe.clicks}/{safe.depth})</Text>
-              <Text style={[styles.vaultCell, styles.vaultCellResult]}>{SAFE_STATUS_LABEL[safe.status]}</Text>
+              <Text style={[styles.vaultCell, styles.vaultCellResult]}>{safe.bishopApplied ? 'Bishop' : SAFE_STATUS_LABEL[safe.status]}</Text>
               <Text style={[styles.vaultCell, styles.vaultCellGold]}>{safe.gold}</Text>
             </View>
           ))}

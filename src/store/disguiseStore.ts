@@ -1,9 +1,16 @@
 import { create } from 'zustand';
-import { DISGUISE_GRID_SIZE, DISGUISE_TIME_MS } from '../constants/casinoBalance';
+import {
+  DISGUISE_FALSE_ALARM_MS,
+  DISGUISE_GRID_SIZE,
+  DISGUISE_REHEARSAL_CARDS,
+  DISGUISE_TIME_FREEZE_MS,
+  DISGUISE_TIME_MS,
+} from '../constants/casinoBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Card } from '../types/card';
-import { DisguiseActions, DisguiseCard, DisguiseState } from '../types/disguise';
+import { DisguiseActions, DisguiseCard, DisguiseLineRef, DisguiseState } from '../types/disguise';
 import { scoreGrid } from '../utils/disguiseRules';
+import { useInventoryStore } from './inventoryStore';
 
 const CELLS = DISGUISE_GRID_SIZE * DISGUISE_GRID_SIZE;
 
@@ -17,51 +24,132 @@ const INITIAL_STATE: DisguiseState = {
   current: null,
   startTime: null,
   endTime: null,
+  timeBonusMs: 0,
+  freezeUntilMs: null,
   lines: [],
   score: 0,
+  bonusCutActive: false,
+  lanyardPending: false,
+  lanyard: null,
+  rehearsalLeft: 0,
+  knucklesActive: false,
+  velvetActive: false,
 };
 
 const isActive = (phase: DisguiseState['phase']) => phase === 'idle' || phase === 'playing';
 
-export function disguiseRemainingMs(state: Pick<DisguiseState, 'startTime'>, now: number): number {
-  if (state.startTime === null) return DISGUISE_TIME_MS;
-  return Math.max(0, DISGUISE_TIME_MS - (now - state.startTime));
+export function disguiseRemainingMs(
+  state: Pick<DisguiseState, 'startTime' | 'timeBonusMs' | 'freezeUntilMs'>,
+  now: number,
+): number {
+  const total = DISGUISE_TIME_MS + state.timeBonusMs;
+  if (state.startTime === null) return total;
+  let effectiveNow = now;
+  if (state.freezeUntilMs !== null) {
+    effectiveNow = now < state.freezeUntilMs ? state.freezeUntilMs - DISGUISE_TIME_FREEZE_MS : now - DISGUISE_TIME_FREEZE_MS;
+  }
+  return Math.max(0, total - (effectiveNow - state.startTime));
+}
+
+function scored(grid: DisguiseState['grid'], lanyard: DisguiseLineRef | null) {
+  const lines = scoreGrid(grid.map(c => c?.card ?? null), lanyard);
+  return { lines, score: lines.reduce((sum, l) => sum + l.points, 0) };
 }
 
 export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, get) => ({
   ...INITIAL_STATE,
 
-  // Only the 25 cards that will be dealt are drawn
-  initGame: () => {
-    const [current, ...deck] = shuffleDeck(createDeck()).slice(0, CELLS).map(toInstance);
-    set({ ...INITIAL_STATE, grid: new Array(CELLS).fill(null), deck, current });
+  initGame: (activeCrewIds = [], selectedPerkIds = []) => {
+    const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
+    const selected = (id: string) => selectedPerkIds.includes(id) && owns(id);
+    const lanyard = selected('vip-lanyard');
+    if (lanyard) useInventoryStore.getState().removeItem('vip-lanyard');
+    const [current, ...deck] = shuffleDeck(createDeck()).map(toInstance);
+    set({
+      ...INITIAL_STATE,
+      grid: new Array(CELLS).fill(null),
+      deck,
+      current,
+      bonusCutActive: selected('bonus-cut'),
+      lanyardPending: lanyard,
+      knucklesActive: activeCrewIds.includes('knuckles'),
+      velvetActive: activeCrewIds.includes('velvet'),
+    });
+  },
+
+  chooseLanyardLine: line => {
+    if (!get().lanyardPending || get().phase !== 'idle') return;
+    set({ lanyardPending: false, lanyard: { kind: line.kind, index: line.index } });
   },
 
   // The clock starts with the first placement
   placeCard: cell => {
     const state = get();
-    if (!isActive(state.phase) || !state.current || cell < 0 || cell >= CELLS || state.grid[cell] !== null) return;
+    if (!isActive(state.phase) || state.lanyardPending || !state.current || cell < 0 || cell >= CELLS || state.grid[cell] !== null) return;
     const now = Date.now();
     const grid = state.grid.map((c, i) => (i === cell ? state.current : c));
+    const full = grid.every(c => c !== null);
     const [next = null, ...deck] = state.deck;
-    const full = next === null;
-    // Lines score as they fill, so the running total is always on show
-    const lines = scoreGrid(grid.map(c => c?.card ?? null));
     set({
       grid,
-      deck,
-      current: next,
+      deck: full ? state.deck : deck,
+      current: full ? null : next,
       startTime: state.startTime ?? now,
-      lines,
-      score: lines.reduce((sum, l) => sum + l.points, 0),
+      rehearsalLeft: Math.max(0, state.rehearsalLeft - 1),
+      // Lines score as they fill, so the running total is always on show
+      ...scored(grid, state.lanyard),
       phase: full ? 'done' : 'playing',
       ...(full ? { endTime: now } : {}),
     });
   },
 
   timeoutGame: () => {
-    const { phase, startTime } = get();
+    const { phase, startTime, timeBonusMs } = get();
     if (!isActive(phase)) return;
-    set({ phase: 'timeout', endTime: startTime !== null ? startTime + DISGUISE_TIME_MS : Date.now() });
+    set({ phase: 'timeout', endTime: startTime !== null ? startTime + DISGUISE_TIME_MS + timeBonusMs : Date.now() });
+  },
+
+  activateFalseAlarm: () => {
+    if (!isActive(get().phase)) return false;
+    set({ timeBonusMs: get().timeBonusMs + DISGUISE_FALSE_ALARM_MS });
+    return true;
+  },
+
+  activateTimeFreeze: () => {
+    const { phase, freezeUntilMs } = get();
+    if (phase !== 'playing' || freezeUntilMs !== null) return false;
+    set({ freezeUntilMs: Date.now() + DISGUISE_TIME_FREEZE_MS });
+    return true;
+  },
+
+  endTimeFreeze: () => {
+    const { startTime, freezeUntilMs } = get();
+    if (freezeUntilMs === null) return;
+    set({ freezeUntilMs: null, startTime: startTime !== null ? startTime + DISGUISE_TIME_FREEZE_MS : null });
+  },
+
+  // The dealt card goes back in the shoe's discard and the next one comes up
+  activateSecondLook: () => {
+    const { phase, current, deck, rehearsalLeft } = get();
+    if (!isActive(phase) || !current || deck.length === 0) return false;
+    const [next, ...rest] = deck;
+    set({ current: next, deck: rest, rehearsalLeft: Math.max(0, rehearsalLeft - 1) });
+    return true;
+  },
+
+  activateRehearsal: () => {
+    const { phase, rehearsalLeft, deck } = get();
+    if (!isActive(phase) || rehearsalLeft > 0 || deck.length === 0) return false;
+    set({ rehearsalLeft: Math.min(DISGUISE_REHEARSAL_CARDS, deck.length) });
+    return true;
+  },
+
+  // Forged Papers: two placed cards trade cells
+  swapCells: (a, b) => {
+    const { phase, grid, lanyard } = get();
+    if (!isActive(phase) || a === b || !grid[a] || !grid[b]) return false;
+    const swapped = grid.map((c, i) => (i === a ? grid[b] : i === b ? grid[a] : c));
+    set({ grid: swapped, ...scored(swapped, lanyard) });
+    return true;
   },
 }));

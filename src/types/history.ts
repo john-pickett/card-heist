@@ -111,6 +111,7 @@ export interface TumblerSafeResult {
   depth: number;
   status: SafeStatus;
   gold: number;
+  bishopApplied?: boolean;
 }
 
 export interface TumblersRecord {
@@ -121,6 +122,8 @@ export interface TumblersRecord {
   rightCalls: number;
   deadlockActive: boolean;
   bishopApplied: boolean;
+  featherTouchActive?: boolean;
+  deepPocketsActive?: boolean;
 }
 
 export interface ChaseRecord {

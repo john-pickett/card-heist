@@ -8,27 +8,50 @@ export interface DisguiseCard {
 
 export type DisguisePhase = 'idle' | 'playing' | 'done' | 'timeout';
 
-export interface DisguiseLine {
+export interface DisguiseLineRef {
   kind: 'row' | 'column';
   index: number;
+}
+
+export interface DisguiseLine extends DisguiseLineRef {
   hand: PokerHand;
   points: number;
+  // The VIP Lanyard's line, already counted double in points
+  doubled?: boolean;
 }
 
 export interface DisguiseState {
   phase: DisguisePhase;
   // Row-major, DISGUISE_GRID_SIZE² cells
   grid: (DisguiseCard | null)[];
+  // The rest of the shoe; the deal ends when the grid is full
   deck: DisguiseCard[];
   current: DisguiseCard | null;
   startTime: number | null;
   endTime: number | null;
+  timeBonusMs: number;
+  freezeUntilMs: number | null;
   lines: DisguiseLine[];
   score: number;
+  bonusCutActive: boolean;
+  // VIP Lanyard: true until the player picks the line that scores double
+  lanyardPending: boolean;
+  lanyard: DisguiseLineRef | null;
+  // Rehearsal: how many of the upcoming cards are still on show
+  rehearsalLeft: number;
+  knucklesActive: boolean;
+  velvetActive: boolean;
 }
 
 export interface DisguiseActions {
-  initGame: () => void;
+  initGame: (activeCrewIds?: string[], selectedPerkIds?: string[]) => void;
+  chooseLanyardLine: (line: DisguiseLineRef) => void;
   placeCard: (cell: number) => void;
   timeoutGame: () => void;
+  activateFalseAlarm: () => boolean;
+  activateTimeFreeze: () => boolean;
+  endTimeFreeze: () => void;
+  activateSecondLook: () => boolean;
+  activateRehearsal: () => boolean;
+  swapCells: (a: number, b: number) => boolean;
 }

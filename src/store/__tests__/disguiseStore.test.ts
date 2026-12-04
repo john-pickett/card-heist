@@ -1,4 +1,10 @@
-import { DISGUISE_TIME_MS } from '../../constants/casinoBalance';
+import {
+  DISGUISE_FALSE_ALARM_MS,
+  DISGUISE_REHEARSAL_CARDS,
+  DISGUISE_TIME_FREEZE_MS,
+  DISGUISE_TIME_MS,
+} from '../../constants/casinoBalance';
+import { useInventoryStore } from '../inventoryStore';
 import { Rank, Suit } from '../../types/card';
 import { DisguiseCard } from '../../types/disguise';
 import { disguiseRemainingMs, useDisguiseStore } from '../disguiseStore';
@@ -20,8 +26,16 @@ function resetStore(overrides = {}) {
     current: c('2s'),
     startTime: null,
     endTime: null,
+    timeBonusMs: 0,
+    freezeUntilMs: null,
     lines: [],
     score: 0,
+    bonusCutActive: false,
+    lanyardPending: false,
+    lanyard: null,
+    rehearsalLeft: 0,
+    knucklesActive: false,
+    velvetActive: false,
     ...overrides,
   });
 }
@@ -31,17 +45,18 @@ const s = () => useDisguiseStore.getState();
 describe('disguiseStore', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    useInventoryStore.setState({ items: [] });
     resetStore();
   });
 
-  test('initGame draws the 25 cards for the deal and shows the first', () => {
+  test('initGame shuffles a full shoe and shows the first card', () => {
     s().initGame();
     expect(s().current).not.toBeNull();
-    expect(s().deck).toHaveLength(24);
+    expect(s().deck).toHaveLength(51);
     expect(s().grid.every(cell => cell === null)).toBe(true);
     expect(s().phase).toBe('idle');
     const ids = [s().current!, ...s().deck].map(x => x.card.id);
-    expect(new Set(ids).size).toBe(25);
+    expect(new Set(ids).size).toBe(52);
   });
 
   test('placing a card fills the cell, deals the next and starts the clock', () => {
@@ -95,8 +110,99 @@ describe('disguiseStore', () => {
   });
 
   test('the clock counts down from the first placement', () => {
-    expect(disguiseRemainingMs({ startTime: null }, 99_999)).toBe(DISGUISE_TIME_MS);
-    expect(disguiseRemainingMs({ startTime: 1_000 }, 31_000)).toBe(DISGUISE_TIME_MS - 30_000);
-    expect(disguiseRemainingMs({ startTime: 0 }, DISGUISE_TIME_MS * 2)).toBe(0);
+    const clock = (startTime: number | null) => ({ startTime, timeBonusMs: 0, freezeUntilMs: null });
+    expect(disguiseRemainingMs(clock(null), 99_999)).toBe(DISGUISE_TIME_MS);
+    expect(disguiseRemainingMs(clock(1_000), 31_000)).toBe(DISGUISE_TIME_MS - 30_000);
+    expect(disguiseRemainingMs(clock(0), DISGUISE_TIME_MS * 2)).toBe(0);
+  });
+
+  test('the deal ends when the grid fills, even with cards left in the shoe', () => {
+    const grid = new Array(25).fill(null).map((_, i) => (i === 24 ? null : c('2s')));
+    resetStore({ grid, deck: cards('3h 4d'), current: c('7c'), phase: 'playing', startTime: 0 });
+    s().placeCard(24);
+    expect(s().phase).toBe('done');
+    expect(s().current).toBeNull();
+  });
+
+  describe('perks and crew', () => {
+    test('initGame takes the VIP Lanyard and Bonus Cut only when owned and selected', () => {
+      useInventoryStore.setState({ items: [{ itemId: 'vip-lanyard', quantity: 1 }, { itemId: 'bonus-cut', quantity: 1 }] });
+      s().initGame(['knuckles', 'velvet'], ['vip-lanyard', 'bonus-cut']);
+      expect(s().lanyardPending).toBe(true);
+      expect(s().bonusCutActive).toBe(true);
+      expect(s().knucklesActive).toBe(true);
+      expect(s().velvetActive).toBe(true);
+      expect(useInventoryStore.getState().items.find(e => e.itemId === 'vip-lanyard')?.quantity ?? 0).toBe(0);
+      // Bonus Cut is spent when the act pays out, not at the deal
+      expect(useInventoryStore.getState().items.find(e => e.itemId === 'bonus-cut')?.quantity).toBe(1);
+
+      s().initGame([], ['vip-lanyard']);
+      expect(s().lanyardPending).toBe(false);
+    });
+
+    test('no card can be placed until the lanyard line is picked, and that line scores double', () => {
+      resetStore({ lanyardPending: true });
+      s().placeCard(0);
+      expect(s().grid[0]).toBeNull();
+      s().chooseLanyardLine({ kind: 'row', index: 0 });
+      expect(s().lanyard).toEqual({ kind: 'row', index: 0 });
+
+      const grid = new Array(25).fill(null);
+      cards('2h 2d 9c 9h').forEach((x, i) => (grid[i + 1] = x));
+      useDisguiseStore.setState({ grid, phase: 'playing', startTime: 0 });
+      s().placeCard(0);
+      expect(s().lines).toEqual([{ kind: 'row', index: 0, hand: 'full-house', points: 50, doubled: true }]);
+      expect(s().score).toBe(50);
+    });
+
+    test('the lanyard line is picked once and only before the deal starts', () => {
+      resetStore({ lanyardPending: true, phase: 'playing' });
+      s().chooseLanyardLine({ kind: 'column', index: 2 });
+      expect(s().lanyard).toBeNull();
+    });
+
+    test('False Alarm adds time and Time Freeze holds the clock', () => {
+      resetStore({ phase: 'playing', startTime: 0 });
+      expect(s().activateFalseAlarm()).toBe(true);
+      expect(s().timeBonusMs).toBe(DISGUISE_FALSE_ALARM_MS);
+
+      jest.spyOn(Date, 'now').mockReturnValue(10_000);
+      expect(s().activateTimeFreeze()).toBe(true);
+      expect(s().activateTimeFreeze()).toBe(false);
+      const during = disguiseRemainingMs(s(), 20_000);
+      expect(during).toBe(DISGUISE_TIME_MS + DISGUISE_FALSE_ALARM_MS - 10_000);
+      s().endTimeFreeze();
+      expect(s().startTime).toBe(DISGUISE_TIME_FREEZE_MS);
+    });
+
+    test('Second Look throws back the dealt card for the next one', () => {
+      expect(s().activateSecondLook()).toBe(true);
+      expect(s().current?.card.id).toBe('3-hearts');
+      expect(s().deck.map(x => x.card.id)).toEqual(['4-diamonds', '5-clubs']);
+      resetStore({ deck: [] });
+      expect(s().activateSecondLook()).toBe(false);
+    });
+
+    test('Rehearsal shows the next cards and counts down as they are dealt', () => {
+      resetStore({ deck: cards('3h 4d 5c 6s 7s') });
+      expect(s().activateRehearsal()).toBe(true);
+      expect(s().rehearsalLeft).toBe(DISGUISE_REHEARSAL_CARDS);
+      expect(s().activateRehearsal()).toBe(false);
+      s().placeCard(0);
+      expect(s().rehearsalLeft).toBe(DISGUISE_REHEARSAL_CARDS - 1);
+    });
+
+    test('Forged Papers swaps two placed cards and rescores', () => {
+      const grid = new Array(25).fill(null);
+      cards('2h 2d 9c 9h').forEach((x, i) => (grid[i + 1] = x));
+      grid[5] = c('9s');
+      grid[0] = c('Kc');
+      resetStore({ grid, phase: 'playing', startTime: 0 });
+      expect(s().swapCells(0, 5)).toBe(true);
+      expect(s().grid[0]?.card.id).toBe('9-spades');
+      expect(s().score).toBe(25);
+      expect(s().swapCells(0, 10)).toBe(false);
+      expect(s().swapCells(0, 0)).toBe(false);
+    });
   });
 });

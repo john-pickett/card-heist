@@ -1,9 +1,17 @@
 import { create } from 'zustand';
-import { CHASE_HAND_SIZE, CHASE_POLICE_HAND_SIZE, CHASE_TRICKS_TO_CATCH, CHASE_TRICKS_TO_ESCAPE } from '../constants/casinoBalance';
+import {
+  CHASE_HAND_SIZE,
+  CHASE_POLICE_HAND_SIZE,
+  CHASE_SCANNER_CARDS,
+  CHASE_TRICKS_PER_ROUTE,
+  CHASE_TRICKS_TO_CATCH,
+  CHASE_TRICKS_TO_ESCAPE,
+} from '../constants/casinoBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Suit } from '../types/card';
 import { ChaseActions, ChaseCard, ChaseSide, ChaseState, ChaseTrick } from '../types/chase';
-import { followerWins, legalPlays, policeChoice, trumpForTrick } from '../utils/chaseRules';
+import { followerWins, legalPlays, policeChoice, rankValue, trumpForTrick } from '../utils/chaseRules';
+import { useInventoryStore } from './inventoryStore';
 
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 
@@ -15,14 +23,42 @@ const openTrick = (leader: ChaseSide): ChaseTrick => ({ leader, playerCard: null
 export const currentTrump = (state: Pick<ChaseState, 'route' | 'trickNumber'>): Suit =>
   trumpForTrick(state.route, state.trickNumber);
 
+// The trump after the current stretch, or null on the last one
+export const nextTrump = (state: Pick<ChaseState, 'route' | 'trickNumber'>): Suit | null => {
+  const next = stretchOf(state.trickNumber) + 1;
+  return next < state.route.length ? state.route[next] : null;
+};
+
 export const ledCard = (trick: ChaseTrick): Card | null =>
   (trick.leader === 'player' ? trick.playerCard : trick.policeCard)?.card ?? null;
+
+const stretchOf = (trickNumber: number) => Math.floor((trickNumber - 1) / CHASE_TRICKS_PER_ROUTE);
 
 function trickWinner(trick: ChaseTrick, trump: Suit): ChaseSide {
   const lead = trick.leader === 'player' ? trick.playerCard! : trick.policeCard!;
   const follow = trick.leader === 'player' ? trick.policeCard! : trick.playerCard!;
   const follower: ChaseSide = trick.leader === 'player' ? 'police' : 'player';
   return followerWins(lead.card, follow.card, trump) ? follower : trick.leader;
+}
+
+// Fingers: holding no trump when a route starts, your lowest card is swapped for a hidden trump
+function fingersSwap(hand: ChaseCard[], hidden: ChaseCard[], trump: Suit): { playerHand: ChaseCard[]; hidden: ChaseCard[] } {
+  const trumpCard = hidden.find(c => c.card.suit === trump);
+  if (hand.length === 0 || !trumpCard || hand.some(c => c.card.suit === trump)) return { playerHand: hand, hidden };
+  const low = [...hand].sort((a, b) => rankValue(a.card) - rankValue(b.card))[0];
+  return {
+    playerHand: hand.map(c => (c === low ? trumpCard : c)),
+    hidden: hidden.map(c => (c === trumpCard ? low : c)),
+  };
+}
+
+// Cards Fake Plates could replay the lost trick with
+export function fakePlatesOptions(state: Pick<ChaseState, 'phase' | 'trick' | 'playerHand'>): ChaseCard[] {
+  const { phase, trick, playerHand } = state;
+  if (phase !== 'trick_complete' || trick.winner !== 'police' || !trick.playerCard) return [];
+  const hand = [...playerHand, trick.playerCard];
+  const led = trick.leader === 'police' ? trick.policeCard?.card ?? null : null;
+  return legalPlays(hand, led).filter(c => c.instanceId !== trick.playerCard!.instanceId);
 }
 
 const INITIAL_STATE: ChaseState = {
@@ -38,7 +74,16 @@ const INITIAL_STATE: ChaseState = {
   policeTricks: 0,
   trumpWins: 0,
   playerVoids: [],
+  nitroActive: false,
+  fingersActive: false,
+  wheelsActive: false,
+  scannedIds: [],
+  smokeBombArmed: false,
+  lastTrickSmoked: false,
+  replayBannedId: null,
 };
+
+const inPlay = (phase: ChaseState['phase']) => phase === 'player_turn' || phase === 'police_turn';
 
 export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
   // Once both cards are down, the trick waits on the table until collectTrick
@@ -53,20 +98,31 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
   return {
     ...INITIAL_STATE,
 
-    initGame: () => {
+    initGame: (activeCrewIds = [], selectedPerkIds = []) => {
+      const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
+      const nitroActive = selectedPerkIds.includes('nitro') && owns('nitro');
+      if (nitroActive) useInventoryStore.getState().removeItem('nitro');
+      const fingersActive = activeCrewIds.includes('fingers');
       const deck = shuffleDeck(createDeck()).map(toInstance);
+      const route = shuffleDeck(SUITS);
+      let playerHand = deck.slice(0, CHASE_HAND_SIZE);
+      let hidden = deck.slice(CHASE_HAND_SIZE + CHASE_POLICE_HAND_SIZE);
+      if (fingersActive) ({ playerHand, hidden } = fingersSwap(playerHand, hidden, route[0]));
       set({
         ...INITIAL_STATE,
-        playerHand: deck.slice(0, CHASE_HAND_SIZE),
+        playerHand,
         policeHand: deck.slice(CHASE_HAND_SIZE, CHASE_HAND_SIZE + CHASE_POLICE_HAND_SIZE),
-        hidden: deck.slice(CHASE_HAND_SIZE + CHASE_POLICE_HAND_SIZE),
-        route: shuffleDeck(SUITS),
+        hidden,
+        route,
+        nitroActive,
+        fingersActive,
+        wheelsActive: activeCrewIds.includes('wheels'),
       });
     },
 
     playCard: instanceId => {
       const state = get();
-      if (state.phase !== 'player_turn') return;
+      if (state.phase !== 'player_turn' || instanceId === state.replayBannedId) return;
       const led = ledCard(state.trick);
       const card = legalPlays(state.playerHand, led).find(c => c.instanceId === instanceId);
       if (!card) return;
@@ -74,6 +130,7 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
       set({
         playerHand: state.playerHand.filter(c => c.instanceId !== instanceId),
         playerVoids: showsVoid ? [...state.playerVoids, led.suit] : state.playerVoids,
+        replayBannedId: null,
       });
       afterPlay({ ...state.trick, playerCard: card }, 'police_turn');
     },
@@ -97,9 +154,10 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
       const { trick } = state;
       if (state.phase !== 'trick_complete' || !trick.winner || !trick.playerCard || !trick.policeCard) return;
       const playerWon = trick.winner === 'player';
-      const playerTricks = state.playerTricks + (playerWon ? 1 : 0);
-      const policeTricks = state.policeTricks + (playerWon ? 0 : 1);
       const trumpWin = playerWon && trick.playerCard.card.suit === currentTrump(state);
+      const smoked = !playerWon && state.smokeBombArmed;
+      const playerTricks = state.playerTricks + (playerWon ? (trumpWin && state.nitroActive ? 2 : 1) : 0);
+      const policeTricks = state.policeTricks + (playerWon || smoked ? 0 : 1);
       const outOfCards = state.playerHand.length === 0 || state.policeHand.length === 0;
       const phase =
         playerTricks >= CHASE_TRICKS_TO_ESCAPE
@@ -109,15 +167,84 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
             : playerWon
               ? 'player_turn'
               : 'police_turn';
+      const trickNumber = state.trickNumber + 1;
+      const routeChanges = stretchOf(trickNumber) !== stretchOf(state.trickNumber);
+      const swapped = state.fingersActive && routeChanges
+        ? fingersSwap(state.playerHand, state.hidden, trumpForTrick(state.route, trickNumber))
+        : { playerHand: state.playerHand, hidden: state.hidden };
       set({
         phase,
+        ...swapped,
         played: [...state.played, trick.playerCard, trick.policeCard],
         playerTricks,
         policeTricks,
         trumpWins: state.trumpWins + (trumpWin ? 1 : 0),
-        trickNumber: state.trickNumber + 1,
+        trickNumber,
         trick: openTrick(trick.winner),
+        smokeBombArmed: state.smokeBombArmed && !smoked,
+        lastTrickSmoked: smoked,
       });
+    },
+
+    activateScanner: () => {
+      const { phase, policeHand, scannedIds } = get();
+      const unseen = policeHand.filter(c => !scannedIds.includes(c.instanceId));
+      if (phase === 'won' || phase === 'lost' || unseen.length === 0) return false;
+      const picked = shuffleDeck(unseen).slice(0, CHASE_SCANNER_CARDS).map(c => c.instanceId);
+      set({ scannedIds: [...scannedIds, ...picked] });
+      return true;
+    },
+
+    // The chosen suit trades places with whatever was due next on the route
+    activateShortcut: suit => {
+      const state = get();
+      const next = stretchOf(state.trickNumber) + 1;
+      if (state.phase === 'won' || state.phase === 'lost' || next >= state.route.length) return false;
+      const at = state.route.indexOf(suit);
+      if (at < next) return false;
+      const route = [...state.route];
+      [route[next], route[at]] = [route[at], route[next]];
+      set({ route });
+      return true;
+    },
+
+    // Rewind a lost trick: your card goes back to your hand and you must play another
+    activateFakePlates: () => {
+      const state = get();
+      if (fakePlatesOptions(state).length === 0) return false;
+      const { trick } = state;
+      const playerCard = trick.playerCard!;
+      const policeLed = trick.leader === 'police';
+      set({
+        playerHand: [...state.playerHand, playerCard],
+        policeHand: policeLed ? state.policeHand : [...state.policeHand, trick.policeCard!],
+        trick: policeLed ? { ...trick, playerCard: null, winner: null } : openTrick('player'),
+        phase: 'player_turn',
+        replayBannedId: playerCard.instanceId,
+      });
+      return true;
+    },
+
+    activateFalseTrail: () => {
+      const { phase, policeTricks } = get();
+      if (!inPlay(phase) || policeTricks === 0) return false;
+      set({ policeTricks: policeTricks - 1 });
+      return true;
+    },
+
+    activateSmokeBomb: () => {
+      const { phase, smokeBombArmed } = get();
+      if (!inPlay(phase) || smokeBombArmed) return false;
+      set({ smokeBombArmed: true });
+      return true;
+    },
+
+    activateExMachina: () => {
+      const { phase, playerTricks } = get();
+      if (!inPlay(phase)) return false;
+      const next = playerTricks + 1;
+      set({ playerTricks: next, ...(next >= CHASE_TRICKS_TO_ESCAPE ? { phase: 'won' as const } : {}) });
+      return true;
     },
   };
 });

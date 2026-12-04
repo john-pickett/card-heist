@@ -1,11 +1,12 @@
 import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER, SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
+import { TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
 import { getLocation } from '../data/locations';
 import { JewelCase } from '../types/jewelCases';
 import { LocationId } from '../types/location';
 import { Act2VaultResult, JewelCaseResult, TumblerSafeResult } from '../types/history';
 import { TumblerSafe } from '../types/tumblers';
 import { disguiseBaseBonus, passesDisguise } from './disguiseRules';
-import { safeBag, tumblersScore } from './tumblerRules';
+import { safeBag } from './tumblerRules';
 import { Vault } from '../types/vault';
 import { handRankIndex, JEWEL_PAYTABLE } from './pokerHands';
 import { isInExactZone, vaultGold } from './vaultRules';
@@ -138,15 +139,27 @@ export function computeDisguisePayout(params: {
   };
 }
 
-export function computeTumblersPayout(safes: TumblerSafe[]): { score: number; safeResults: TumblerSafeResult[] } {
-  const safeResults = safes.map(safe => ({
-    name: safe.name,
-    clicks: safe.clicks,
-    depth: safe.ladder.length,
-    status: safe.status,
-    gold: safe.status === 'banked' || safe.status === 'cracked' ? safeBag(safe) : 0,
-  }));
-  return { score: tumblersScore(safes), safeResults };
+// Bishop: the richest cracked safe pays 2.5x
+export function computeTumblersPayout(
+  safes: TumblerSafe[],
+  bishopActive = false,
+): { score: number; safeResults: TumblerSafeResult[]; bishopApplied: boolean } {
+  const paid = (safe: TumblerSafe) => (safe.status === 'banked' || safe.status === 'cracked' ? safeBag(safe) : 0);
+  const bishopSafe = bishopActive
+    ? safes.filter(s => s.status === 'cracked').reduce<TumblerSafe | null>((best, s) => (!best || safeBag(s) > safeBag(best) ? s : best), null)
+    : null;
+  const safeResults = safes.map(safe => {
+    const bishopApplied = safe === bishopSafe;
+    return {
+      name: safe.name,
+      clicks: safe.clicks,
+      depth: safe.ladder.length,
+      status: safe.status,
+      gold: bishopApplied ? Math.round(paid(safe) * TUMBLER_BISHOP_MULTIPLIER) : paid(safe),
+      bishopApplied,
+    };
+  });
+  return { score: safeResults.reduce((sum, s) => sum + s.gold, 0), safeResults, bishopApplied: bishopSafe !== null };
 }
 
 export interface JewelCasesPayout {

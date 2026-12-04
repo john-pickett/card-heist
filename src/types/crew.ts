@@ -10,7 +10,10 @@ export type CrewMemberId =
   | 'jinx'
   | 'magpie'
   | 'morrow'
-  | 'spider';
+  | 'spider'
+  | 'velvet'
+  | 'whisper'
+  | 'wheels';
 
 export interface CrewMember {
   id: CrewMemberId;

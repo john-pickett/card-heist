@@ -460,11 +460,13 @@ export default function App() {
     const inventory = useInventoryStore.getState().items;
     const config = runConfigRef.current;
     const variant = act === 'Act One' ? config.act1 : act === 'Act Two' ? config.act2 : config.act3;
+    const crew = useCrewStore.getState().activeHeistCrew;
     return MARKET_ITEMS.filter(
       item => item.type === 'perk'
         && item.act === act
         && itemWorksIn(item, variant)
         && inventory.some(e => e.itemId === item.id && e.quantity > 0)
+        && !(item.id === 'feather-touch' && crew.includes('deadlock'))
     );
   }
 
@@ -537,7 +539,7 @@ export default function App() {
         useShowroomStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
       case 'disguise':
-        useDisguiseStore.getState().initGame();
+        useDisguiseStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
       default:
         throw new Error(`Act 1 variant not built: ${variant}`);
@@ -555,7 +557,7 @@ export default function App() {
         useJewelCasesStore.getState().initGame(perkIds);
         break;
       case 'tumblers':
-        useTumblersStore.getState().initGame();
+        useTumblersStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
       default:
         throw new Error(`Act 2 variant not built: ${variant}`);
@@ -573,7 +575,7 @@ export default function App() {
         useRooftopStore.getState().initGame(perkIds);
         break;
       case 'the-chase':
-        useChaseStore.getState().initGame();
+        useChaseStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
       default:
         throw new Error(`Act 3 variant not built: ${variant}`);
@@ -785,7 +787,7 @@ export default function App() {
       startTime: state.startTime,
       endTime: state.endTime,
       timedOut,
-      bonusCutActive: false,
+      bonusCutActive: state.bonusCutActive,
       ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
     });
     if (practiceRef.current) {
@@ -798,6 +800,7 @@ export default function App() {
       );
       return;
     }
+    if (payout.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
     setAct1TimeBonus(payout.timingBonus);
     setAct1Record({ variant: 'disguise', ...payout, timedOut, score: state.score });
     setGameFlow('act1-bridge');
@@ -872,7 +875,10 @@ export default function App() {
 
   const handleTumblersEnd = () => {
     const state = useTumblersStore.getState();
-    const { score, safeResults } = computeTumblersPayout(state.safes);
+    const { score, safeResults, bishopApplied } = computeTumblersPayout(
+      state.safes,
+      useCrewStore.getState().activeHeistCrew.includes('bishop'),
+    );
     if (practiceRef.current) {
       finishPractice(`The safes paid ${score.toLocaleString()} gold, with ${safeResults.filter(s => s.status === 'cracked').length} cracked.`);
       return;
@@ -885,8 +891,10 @@ export default function App() {
       safes: safeResults,
       calls: state.calls,
       rightCalls: state.rightCalls,
-      deadlockActive: false,
-      bishopApplied: false,
+      deadlockActive: state.deadlockActive,
+      bishopApplied,
+      featherTouchActive: state.featherTouchActive,
+      deepPocketsActive: state.deepPocketsActive,
     });
     setGameFlow('act2-bridge');
   };
@@ -1115,7 +1123,7 @@ export default function App() {
             timingBonus={act1Record?.timingBonus ?? 0}
             bonusCutApplied={act1Record?.bonusCutApplied ?? false}
             ticoApplied={act1Record?.ticoApplied ?? false}
-            crewIds={activeHeistCrew.filter(id => id === 'knuckles' || id === 'tico' || id === 'magpie')}
+            crewIds={activeHeistCrew.filter(id => id === 'knuckles' || id === 'tico' || id === 'magpie' || id === 'velvet')}
             cumulativeGold={act1Bonus}
             onContinue={handleContinueToAct2}
           />
@@ -1152,7 +1160,7 @@ export default function App() {
             cumulativeGold={totalScore}
             vaultResults={act2VaultResults}
             act2Record={act2Record}
-            crewIds={activeHeistCrew.filter(id => id === 'bishop' || id === 'deadlock' || id === 'morrow')}
+            crewIds={activeHeistCrew.filter(id => id === 'bishop' || id === 'deadlock' || id === 'morrow' || id === 'whisper')}
             onContinue={handleContinueToAct3}
           />
         );

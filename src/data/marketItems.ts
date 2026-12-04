@@ -27,7 +27,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     effect: 'Extend timer by one minute.',
     cost: 300,
     type: 'tool',
-    variants: ['sneak-in', 'showroom']
+    variants: ['sneak-in', 'showroom', 'disguise']
   },
   {
     id: 'inside-switch',
@@ -46,10 +46,10 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🔥',
     title: 'Burn the Evidence',
     flavor: 'Card? What card?',
-    effect: 'Discard one card (drawn now or already played).',
+    effect: 'Discard one card (drawn now or already played). At Tumblers, turn up the next card without a call.',
     cost: 50,
     type: 'tool',
-    variants: ['crack-the-vaults']
+    variants: ['crack-the-vaults', 'tumblers']
   },
   {
     id: 'false-trail',
@@ -57,10 +57,10 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🧭',
     title: 'False Trail',
     flavor: 'Can this be right?',
-    effect: 'Move police back one step.',
+    effect: 'Move police back one step. In The Chase, take back one police trick.',
     cost: 100,
     type: 'tool',
-    variants: ['escape', 'rooftop-run']
+    variants: ['escape', 'rooftop-run', 'the-chase']
   },
   // Premium tier 1
   {
@@ -73,7 +73,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 250,
     premiumTierId: 'tier1',
     type: 'tool',
-    variants: ['sneak-in', 'showroom']
+    variants: ['sneak-in', 'showroom', 'disguise']
   },
   {
     id: 'peek-blueprint',
@@ -117,11 +117,11 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '💨',
     title: 'Smoke Bomb',
     flavor: "Where'd they go?",
-    effect: 'Make police skip their next turn (does not apply to alert level move).',
+    effect: 'Make police skip their next turn (does not apply to alert level move). In The Chase, the next trick they win does not count.',
     cost: 100,
     premiumTierId: 'tier1',
     type: 'tool',
-    variants: ['escape', 'rooftop-run']
+    variants: ['escape', 'rooftop-run', 'the-chase']
   },
   // Premium tier 2
   {
@@ -146,7 +146,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 150,
     premiumTierId: 'tier2',
     type: 'perk',
-    variants: ['sneak-in', 'showroom']
+    variants: ['sneak-in', 'showroom', 'disguise']
   },
   {
     id: 'offshore-account',
@@ -178,11 +178,11 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🪄',
     title: 'Ex Machina',
     flavor: 'A little extra help.',
-    effect: 'Jump forward one step towards the exit.',
+    effect: 'Jump forward one step towards the exit. In The Chase, win a free trick.',
     cost: 150,
     premiumTierId: 'tier2',
     type: 'tool',
-    variants: ['escape', 'rooftop-run']
+    variants: ['escape', 'rooftop-run', 'the-chase']
   },
   // Jewelry Store
   {
@@ -288,6 +288,147 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     premiumTierId: 'tier2',
     type: 'perk',
     variants: ['rooftop-run']
+  },
+  // Casino
+  {
+    id: 'second-look',
+    act: 'Act One',
+    icon: '🔄',
+    title: 'Second Look',
+    flavor: 'Wrong face for this badge. Try another.',
+    effect: 'In The Disguise, throw back the dealt card and take the next one.',
+    cost: 250,
+    type: 'tool',
+    variants: ['disguise']
+  },
+  {
+    id: 'stethoscope',
+    act: 'Act Two',
+    icon: '🩺',
+    title: 'Stethoscope',
+    flavor: 'Listen before you turn the dial.',
+    effect: 'At Tumblers, learn whether the next card is high (8–K) or low (A–7).',
+    cost: 250,
+    type: 'tool',
+    variants: ['tumblers']
+  },
+  {
+    id: 'spare-pick',
+    act: 'Act Two',
+    icon: '🪛',
+    title: 'Spare Pick',
+    flavor: 'Always bring two.',
+    effect: 'Un-jam a Tumblers safe. Its lost bag stays lost; it starts again from the first tumbler.',
+    cost: 350,
+    type: 'tool',
+    variants: ['tumblers']
+  },
+  {
+    id: 'police-scanner',
+    act: 'Act Three',
+    icon: '📻',
+    title: 'Police Scanner',
+    flavor: 'Every unit, every channel.',
+    effect: 'In The Chase, reveal three cards in the police hand.',
+    cost: 300,
+    type: 'tool',
+    variants: ['the-chase']
+  },
+  {
+    id: 'forged-papers',
+    act: 'Act One',
+    icon: '📇',
+    title: 'Forged Papers',
+    flavor: 'A little correction fluid goes a long way.',
+    effect: 'In The Disguise, swap two cards already on the grid.',
+    cost: 300,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['disguise']
+  },
+  {
+    id: 'rehearsal',
+    act: 'Act One',
+    icon: '🎬',
+    title: 'Rehearsal',
+    flavor: 'You have walked this floor before.',
+    effect: 'In The Disguise, see the next three cards in the deal.',
+    cost: 300,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['disguise']
+  },
+  {
+    id: 'feather-touch',
+    act: 'Act Two',
+    icon: '🪶',
+    title: 'Feather Touch',
+    flavor: 'The dial barely notices you.',
+    effect: 'At Tumblers, a tie neither clicks nor jams the safe.',
+    cost: 400,
+    premiumTierId: 'tier1',
+    type: 'perk',
+    variants: ['tumblers']
+  },
+  {
+    id: 'shortcut',
+    act: 'Act Three',
+    icon: '🛣️',
+    title: 'Shortcut',
+    flavor: 'You know a road they do not.',
+    effect: 'In The Chase, choose the trump suit for the next stretch of the route.',
+    cost: 400,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['the-chase']
+  },
+  {
+    id: 'fake-plates',
+    act: 'Act Three',
+    icon: '🚗',
+    title: 'Fake Plates',
+    flavor: 'Wrong car, officer.',
+    effect: 'In The Chase, replay a trick you just lost with a different card.',
+    cost: 400,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['the-chase']
+  },
+  {
+    id: 'vip-lanyard',
+    act: 'Act One',
+    icon: '🪪',
+    title: 'VIP Lanyard',
+    flavor: 'Nobody questions the lanyard.',
+    effect: 'In The Disguise, pick one row or column before the deal. It scores double.',
+    cost: 450,
+    premiumTierId: 'tier2',
+    type: 'perk',
+    variants: ['disguise']
+  },
+  {
+    id: 'deep-pockets',
+    act: 'Act Two',
+    icon: '💼',
+    title: 'Deep Pockets',
+    flavor: 'Room for one more stack.',
+    effect: 'At Tumblers, a safe banked at 3 or more tumblers pays one step further up its ladder.',
+    cost: 500,
+    premiumTierId: 'tier2',
+    type: 'perk',
+    variants: ['tumblers']
+  },
+  {
+    id: 'nitro',
+    act: 'Act Three',
+    icon: '🏎️',
+    title: 'Nitro',
+    flavor: 'Hold on to something.',
+    effect: 'In The Chase, a trick won with a trump counts as two.',
+    cost: 500,
+    premiumTierId: 'tier2',
+    type: 'perk',
+    variants: ['the-chase']
   },
 ];
 
