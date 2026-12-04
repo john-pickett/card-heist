@@ -47,6 +47,12 @@ export interface ChaseProfile {
   samples: number;
 }
 
+export interface TumblersProfile {
+  strategy: 'naive' | 'one-step' | 'optimal';
+  // Naive play banks a safe once it has this many clicks
+  bankAt: number;
+}
+
 export interface SkillProfile {
   level: SkillLevel;
   act1: Act1Profile;
@@ -56,6 +62,7 @@ export interface SkillProfile {
   jewelCases: JewelCasesProfile;
   rooftop: RooftopProfile;
   chase: ChaseProfile;
+  tumblers: TumblersProfile;
 }
 
 // Timings are estimates of human pace, not measurements. Calibrate them against
@@ -78,6 +85,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     jewelCases: { strategy: 'pairs-only' },
     rooftop: { strategy: 'random', missChance: 0.2 },
     chase: { strategy: 'random', samples: 0 },
+    tumblers: { strategy: 'naive', bankAt: 2 },
   },
   average: {
     level: 'average',
@@ -96,6 +104,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     jewelCases: { strategy: 'basic' },
     rooftop: { strategy: 'greedy', missChance: 0.07 },
     chase: { strategy: 'basic', samples: 0 },
+    tumblers: { strategy: 'one-step', bankAt: 0 },
   },
   expert: {
     level: 'expert',
@@ -114,5 +123,6 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     jewelCases: { strategy: 'sharp' },
     rooftop: { strategy: 'sharp', missChance: 0 },
     chase: { strategy: 'counting', samples: 24 },
+    tumblers: { strategy: 'optimal', bankAt: 0 },
   },
 };
