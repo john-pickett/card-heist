@@ -7,6 +7,7 @@ import {
   countedGuesses,
   crackedWithinPar,
   fitsClues,
+  nextCrackWorth,
   remainingCodes,
   vaultLoot,
 } from '../combinationRules';
@@ -95,5 +96,13 @@ describe('combinationRules', () => {
     expect(fitsClues(ranks('2 4 6'), { ...v, crossedOff: ranks('6') }, plain)).toBe(false);
     expect(fitsClues(ranks('2 4 6'), { ...v, uvRanks: ranks('2 4 6') }, plain)).toBe(true);
     expect(fitsClues(ranks('2 4 4'), { ...v, uvRanks: ranks('2 4 6') }, plain)).toBe(false);
+  });
+
+  test('what the next guess is worth if it cracks the vault', () => {
+    const v = vault('1 2 3'.replace(/1/g, 'A'), { guesses: [guess('4 5 6', 'A 2 3'), guess('4 5 6', 'A 2 3')] });
+    expect(nextCrackWorth(v, false)).toBe(300);
+    const late = { ...v, guesses: [...v.guesses, guess('4 5 6', 'A 2 3')] };
+    expect(nextCrackWorth(late, false)).toBe(200);
+    expect(nextCrackWorth(late, true)).toBe(300);
   });
 });

@@ -15,6 +15,7 @@ import {
   homeCount,
   isCaught,
   isLegalMove,
+  legalTargets,
   legalMoves,
   maxMoveSize,
   movableRun,
@@ -201,5 +202,16 @@ describe('sewerRules', () => {
       restore();
     }
     expect(found).toBeGreaterThanOrEqual(17);
+  });
+
+  test('legal targets for a selected card: home, empty cells and columns it stacks on', () => {
+    const b = board(['3s 2h', '3c', '', '4d'], [null, '7s', null], { hearts: 1 });
+    const targets = legalTargets(b, { kind: 'column', index: 0 }, 1);
+    expect(targets).toEqual(
+      expect.arrayContaining([{ kind: 'foundation' }, { kind: 'cell', index: 0 }, { kind: 'column', index: 1 }, { kind: 'column', index: 2 }]),
+    );
+    expect(targets).not.toContainEqual({ kind: 'cell', index: 1 });
+    expect(targets).not.toContainEqual({ kind: 'column', index: 3 });
+    expect(legalTargets(b, { kind: 'column', index: 0 }, 2)).toEqual([{ kind: 'column', index: 2 }, { kind: 'column', index: 3 }]);
   });
 });

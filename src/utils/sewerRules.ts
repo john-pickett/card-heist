@@ -358,3 +358,13 @@ class MinHeap<T> {
     return top.value;
   }
 }
+
+// Every place the selected cards can legally go
+export function legalTargets(board: SewerBoard, from: SewerSource, count: number): SewerTarget[] {
+  const targets: SewerTarget[] = [
+    { kind: 'foundation' },
+    ...board.cells.map((_, index) => ({ kind: 'cell' as const, index })),
+    ...board.columns.map((_, index) => ({ kind: 'column' as const, index })),
+  ];
+  return targets.filter(to => isLegalMove(board, { from, to, count }));
+}

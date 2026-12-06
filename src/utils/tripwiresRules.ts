@@ -75,3 +75,17 @@ export function tripwiresBaseBonus(score: number, sensors: number): number {
   if (!passesTripwires(sensors)) return 0;
   return TRIPWIRES_BONUS_TIERS.find(t => score >= t.minScore)?.bonus ?? 0;
 }
+
+export const slotRow = (slot: number): number => (slot < 3 ? 0 : slot < 9 ? 1 : slot < BASE_ROW_START ? 2 : 3);
+
+// Where a card's centre sits across the table, in card widths: halfway between the two cards on top of it
+export function slotCenter(slot: number): number {
+  if (slot >= BASE_ROW_START) return slot - BASE_ROW_START + 0.5;
+  const [a, b] = COVERED_BY[slot];
+  return (slotCenter(a) + slotCenter(b)) / 2;
+}
+
+export const peakOf = (slot: number): number | null => {
+  const peak = [0, 1, 2].find(p => peakSlots(p).includes(slot));
+  return peak ?? null;
+};

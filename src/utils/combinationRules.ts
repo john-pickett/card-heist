@@ -67,3 +67,7 @@ export function fitsClues(candidate: Rank[], vault: CombinationVault, rules: Clu
 
 export const remainingCodes = (vault: CombinationVault, rules: ClueRules): Rank[][] =>
   allCodes(vault.dial, vault.code.length).filter(c => fitsClues(c, vault, rules));
+
+// What the vault pays if the next guess cracks it
+export const nextCrackWorth = (vault: CombinationVault, free: boolean): number =>
+  vaultLoot({ ...vault, cracked: true, guesses: [...vault.guesses, { ranks: [], clues: [], free }] });

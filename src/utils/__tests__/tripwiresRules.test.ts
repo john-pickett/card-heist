@@ -14,8 +14,11 @@ import {
   isMatch,
   isUncovered,
   passesTripwires,
+  peakOf,
   peakSlots,
   playableSlots,
+  slotCenter,
+  slotRow,
   sensorsDown,
   TRIPWIRES_SLOTS,
   tripwiresBaseBonus,
@@ -97,5 +100,16 @@ describe('tripwiresRules', () => {
     expect(tripwiresBaseBonus(0, 1)).toBe(TRIPWIRES_BONUS_TIERS[TRIPWIRES_BONUS_TIERS.length - 1].bonus);
     const middle = TRIPWIRES_BONUS_TIERS[2];
     expect(tripwiresBaseBonus(middle.minScore, 1)).toBe(middle.bonus);
+  });
+
+  test('layout: rows, peaks and each card centred over the two it covers', () => {
+    expect([0, 3, 9, 18].map(slotRow)).toEqual([0, 1, 2, 3]);
+    expect(slotCenter(18)).toBe(0.5);
+    expect(slotCenter(27)).toBe(9.5);
+    expect(slotCenter(9)).toBe(1);
+    expect([0, 1, 2].map(slotCenter)).toEqual([2, 5, 8]);
+    expect(peakOf(10)).toBe(0);
+    expect(peakOf(7)).toBe(2);
+    expect(peakOf(20)).toBeNull();
   });
 });

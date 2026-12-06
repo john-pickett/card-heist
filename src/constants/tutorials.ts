@@ -8,7 +8,10 @@ export type TutorialAct =
   | 'rooftop-run'
   | 'disguise'
   | 'tumblers'
-  | 'the-chase';
+  | 'the-chase'
+  | 'tripwires'
+  | 'combination'
+  | 'sewer-tunnels';
 export type TutorialSeen = Record<TutorialAct, boolean>;
 
 export const TUTORIALS_STORAGE_KEY = 'solitaire:tutorials-seen-v1';
@@ -22,4 +25,7 @@ export const DEFAULT_TUTORIALS: TutorialSeen = {
   disguise: false,
   tumblers: false,
   'the-chase': false,
+  tripwires: false,
+  combination: false,
+  'sewer-tunnels': false,
 };
