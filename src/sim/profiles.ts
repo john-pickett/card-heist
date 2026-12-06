@@ -68,6 +68,13 @@ export interface SewerProfile {
   searchNodes: number;
 }
 
+export interface CombinationProfile {
+  // greens-only ignores yellow clues; consistent guesses any code that fits; splitting picks the most telling guess
+  strategy: 'greens-only' | 'consistent' | 'splitting';
+  // Chance a guess forgets the yellow clues
+  slipChance: number;
+}
+
 export interface SkillProfile {
   level: SkillLevel;
   act1: Act1Profile;
@@ -80,6 +87,7 @@ export interface SkillProfile {
   tumblers: TumblersProfile;
   disguise: DisguiseProfile;
   sewer: SewerProfile;
+  combination: CombinationProfile;
 }
 
 // Timings are estimates of human pace, not measurements. Calibrate them against
@@ -105,6 +113,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     tumblers: { strategy: 'naive', bankAt: 2 },
     disguise: { strategy: 'greedy', mistakeChance: 0.4, placeMs: 3_200 },
     sewer: { strategy: 'lookahead', mistakeChance: 0.3, searchNodes: 0 },
+    combination: { strategy: 'greens-only', slipChance: 0 },
   },
   average: {
     level: 'average',
@@ -126,6 +135,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     tumblers: { strategy: 'one-step', bankAt: 0 },
     disguise: { strategy: 'greedy', mistakeChance: 0.15, placeMs: 2_400 },
     sewer: { strategy: 'lookahead', mistakeChance: 0, searchNodes: 0 },
+    combination: { strategy: 'consistent', slipChance: 0.25 },
   },
   expert: {
     level: 'expert',
@@ -147,5 +157,6 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     tumblers: { strategy: 'optimal', bankAt: 0 },
     disguise: { strategy: 'greedy', mistakeChance: 0, placeMs: 1_800 },
     sewer: { strategy: 'search', mistakeChance: 0, searchNodes: 10 },
+    combination: { strategy: 'splitting', slipChance: 0 },
   },
 };

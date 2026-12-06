@@ -1,10 +1,12 @@
 // The Museum's games on their own, until the Museum is live in the main sim.
-// npx ts-node -P tsconfig.sim.json scripts/sim/museum.ts [--game sewer|solver] [--runs n] [--seed n] [--crew id,id]
+// npx ts-node -P tsconfig.sim.json scripts/sim/museum.ts [--game combination|sewer|solver] [--runs n] [--seed n] [--crew id,id]
 import './shims';
+import { playCombination } from '../../src/sim/combinationBot';
 import { playSewerTunnels } from '../../src/sim/sewerBot';
 import { SKILL_LEVELS, SKILL_PROFILES } from '../../src/sim/profiles';
 import { deriveSeed, seedGlobalRandom } from '../../src/sim/rng';
 import { percentile } from '../../src/sim/stats';
+import { useCombinationStore } from '../../src/store/combinationStore';
 import { useSewerTunnelsStore } from '../../src/store/sewerTunnelsStore';
 import { SEWER_CLEAN_GAP, SEWER_FREE_CELLS, SEWER_MOVES_PER_POLICE_SECTION, SEWER_SOLVER_NODE_LIMIT } from '../../src/constants/museumBalance';
 import { dealSewer, solveSewer } from '../../src/utils/sewerRules';
@@ -63,6 +65,33 @@ function runSewer() {
   }
 }
 
+function runCombination() {
+  console.log(`The Combination, ${runs} games per skill${crew.length ? ` (crew: ${crew.join(', ')})` : ''}\n`);
+  console.log('skill     loot avg  p10 / p50 / p90  cracked  in par  guesses per vault   pool left');
+  for (const skill of SKILL_LEVELS) {
+    const loot: number[] = [];
+    let cracked = 0;
+    let withinPar = 0;
+    let poolLeft = 0;
+    const guesses = [0, 0, 0];
+    for (let i = 0; i < runs; i++) {
+      const result = seeded(i, () => {
+        useCombinationStore.getState().initGame(crew);
+        return playCombination(SKILL_PROFILES[skill].combination);
+      });
+      loot.push(result.loot);
+      cracked += result.cracked;
+      withinPar += result.withinPar;
+      poolLeft += result.poolLeft;
+      result.guesses.forEach((g, v) => (guesses[v] += g));
+    }
+    const avg = loot.reduce((a, b) => a + b, 0) / runs;
+    console.log(
+      `${skill.padEnd(8)}  ${Math.round(avg).toString().padStart(8)}  ${spreadOf(loot).padEnd(15)}  ${(cracked / runs).toFixed(2).padStart(7)}  ${(withinPar / runs).toFixed(2).padStart(6)}  ${guesses.map(g => (g / runs).toFixed(1)).join(' / ').padEnd(18)}  ${(poolLeft / runs).toFixed(1).padStart(9)}`,
+    );
+  }
+}
+
 // How often a fresh deal can be escaped at all, and how long the solver takes to say so
 function runSolver() {
   console.log(`Solver on ${runs} fresh deals, node limit ${SEWER_SOLVER_NODE_LIMIT}\n`);
@@ -81,7 +110,7 @@ function runSolver() {
   console.log(`ms per deal p10/p50/p90: ${spreadOf(times)}   max ${Math.max(...times)}   (${seconds(started)})`);
 }
 
-const games: Record<string, () => void> = { sewer: runSewer, solver: runSolver };
+const games: Record<string, () => void> = { combination: runCombination, sewer: runSewer, solver: runSolver };
 for (const [name, run] of Object.entries(games)) {
   if (game && game !== name) continue;
   run();
