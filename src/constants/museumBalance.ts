@@ -1,0 +1,25 @@
+// Starting values for the Museum games; tune with the Museum harness (scripts/sim/museum.ts) until the Museum is live
+import { Rank } from '../types/card';
+
+// Sewer Tunnels (Act 3): a short-deck FreeCell against a police move count
+export const SEWER_RANKS: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8'];
+export const SEWER_COLUMNS = 6;
+export const SEWER_FREE_CELLS = 3;
+export const SEWER_CARDS_PER_SECTION = 4;
+export const SEWER_SECTIONS = 8;
+// The police start this many sections behind and move one section per this many moves
+export const SEWER_POLICE_START_GAP = 3;
+export const SEWER_MOVES_PER_POLICE_SECTION = 3;
+// A clean escape for Notoriety: the police never got closer than this many sections
+export const SEWER_CLEAN_GAP = 2;
+
+// Sewer Tunnels perks and crew
+export const SEWER_STORM_DRAIN_CELLS = 4;
+export const SEWER_FLASHLIGHT_UNDO = 3;
+export const SEWER_SMOKE_BOMB_MOVES = 4;
+// Rat King knows the tunnels: the police need this many moves per section
+export const SEWER_RAT_KING_MOVES_PER_SECTION = 4;
+// Fingers: no ace is dealt under more than this many other cards
+export const SEWER_FINGERS_ACE_DEPTH = 2;
+export const SEWER_FINGERS_MAX_DEALS = 20;
+export const SEWER_SOLVER_NODE_LIMIT = 20_000;

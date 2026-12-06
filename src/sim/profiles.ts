@@ -60,6 +60,14 @@ export interface DisguiseProfile {
   placeMs: number;
 }
 
+export interface SewerProfile {
+  strategy: 'lookahead' | 'search';
+  // Chance a move is picked at random instead of the best-looking one
+  mistakeChance: number;
+  // Positions looked at before each move when searching
+  searchNodes: number;
+}
+
 export interface SkillProfile {
   level: SkillLevel;
   act1: Act1Profile;
@@ -71,6 +79,7 @@ export interface SkillProfile {
   chase: ChaseProfile;
   tumblers: TumblersProfile;
   disguise: DisguiseProfile;
+  sewer: SewerProfile;
 }
 
 // Timings are estimates of human pace, not measurements. Calibrate them against
@@ -95,6 +104,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     chase: { strategy: 'random', samples: 0 },
     tumblers: { strategy: 'naive', bankAt: 2 },
     disguise: { strategy: 'greedy', mistakeChance: 0.4, placeMs: 3_200 },
+    sewer: { strategy: 'lookahead', mistakeChance: 0.3, searchNodes: 0 },
   },
   average: {
     level: 'average',
@@ -115,6 +125,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     chase: { strategy: 'basic', samples: 0 },
     tumblers: { strategy: 'one-step', bankAt: 0 },
     disguise: { strategy: 'greedy', mistakeChance: 0.15, placeMs: 2_400 },
+    sewer: { strategy: 'lookahead', mistakeChance: 0, searchNodes: 0 },
   },
   expert: {
     level: 'expert',
@@ -135,5 +146,6 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     chase: { strategy: 'counting', samples: 24 },
     tumblers: { strategy: 'optimal', bankAt: 0 },
     disguise: { strategy: 'greedy', mistakeChance: 0, placeMs: 1_800 },
+    sewer: { strategy: 'search', mistakeChance: 0, searchNodes: 10 },
   },
 };
