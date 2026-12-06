@@ -75,6 +75,15 @@ export interface CombinationProfile {
   slipChance: number;
 }
 
+export interface TripwiresProfile {
+  // random clears any match; greedy looks one clear ahead; planner searches the face-up cards for the longest chain
+  strategy: 'random' | 'greedy' | 'planner';
+  // Time per tap, thinking included
+  actionMs: number;
+  // Chance of not spotting a match and drawing instead
+  missChance: number;
+}
+
 export interface SkillProfile {
   level: SkillLevel;
   act1: Act1Profile;
@@ -88,6 +97,7 @@ export interface SkillProfile {
   disguise: DisguiseProfile;
   sewer: SewerProfile;
   combination: CombinationProfile;
+  tripwires: TripwiresProfile;
 }
 
 // Timings are estimates of human pace, not measurements. Calibrate them against
@@ -114,6 +124,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     disguise: { strategy: 'greedy', mistakeChance: 0.4, placeMs: 3_200 },
     sewer: { strategy: 'lookahead', mistakeChance: 0.3, searchNodes: 0 },
     combination: { strategy: 'greens-only', slipChance: 0 },
+    tripwires: { strategy: 'random', actionMs: 2_000, missChance: 0.15 },
   },
   average: {
     level: 'average',
@@ -136,6 +147,7 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     disguise: { strategy: 'greedy', mistakeChance: 0.15, placeMs: 2_400 },
     sewer: { strategy: 'lookahead', mistakeChance: 0, searchNodes: 0 },
     combination: { strategy: 'consistent', slipChance: 0.25 },
+    tripwires: { strategy: 'greedy', actionMs: 1_500, missChance: 0.05 },
   },
   expert: {
     level: 'expert',
@@ -158,5 +170,6 @@ export const SKILL_PROFILES: Record<SkillLevel, SkillProfile> = {
     disguise: { strategy: 'greedy', mistakeChance: 0, placeMs: 1_800 },
     sewer: { strategy: 'search', mistakeChance: 0, searchNodes: 10 },
     combination: { strategy: 'splitting', slipChance: 0 },
+    tripwires: { strategy: 'planner', actionMs: 1_100, missChance: 0 },
   },
 };

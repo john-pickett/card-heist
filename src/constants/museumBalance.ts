@@ -42,3 +42,31 @@ export const COMBINATION_VAULTS: {
 ];
 // Smudge Powder: this many ranks that aren't in the code are crossed off one vault's dial
 export const COMBINATION_SMUDGE_RANKS = 3;
+
+// Tripwires (Act 1): TriPeaks against a clock that starts on the first tap
+export const TRIPWIRES_TIME_MS = 90_000;
+export const TRIPWIRES_CARD_POINTS = 10;
+export const TRIPWIRES_SENSOR_POINTS = 50;
+// A chain of n clears without drawing adds this × (n − 2), from n = 3
+export const TRIPWIRES_CHAIN_POINTS = 5;
+// Clearing all 28 cards adds this per second left on the clock
+export const TRIPWIRES_CLEAR_POINTS_PER_SECOND = 2;
+// All three sensors with this much time left earns the fast break-in Notoriety bonus
+export const TRIPWIRES_FAST_LEFT_MS = 30_000;
+// Bonus by entry score, once at least one sensor is down
+export const TRIPWIRES_BONUS_TIERS: { minScore: number; bonus: number }[] = [
+  { minScore: 460, bonus: 500 },
+  { minScore: 390, bonus: 475 },
+  { minScore: 330, bonus: 450 },
+  { minScore: 280, bonus: 400 },
+  { minScore: 220, bonus: 300 },
+  { minScore: 0, bonus: 150 },
+];
+
+// Tripwires perks and crew
+export const TRIPWIRES_FALSE_ALARM_MS = 60_000;
+export const TRIPWIRES_TIME_FREEZE_MS = 15_000;
+// Bypass Loop: a card this many ranks away also clears
+export const TRIPWIRES_BYPASS_REACH = 2;
+// Lacey knows where the gaps are: each sensor is worth this many times its points
+export const TRIPWIRES_LACEY_SENSOR_MULTIPLIER = 2;
