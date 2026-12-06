@@ -31,8 +31,8 @@ export const LOCATION_STORIES: Partial<Record<LocationId, LocationStory>> = {
     lead: 'A painting that hides a door.',
     paragraphs: [
       'In a back gallery of the Halloway hangs a forgotten oil, The Ferryman at Dusk. The Notary wants it. So does everyone who knows what is painted under the varnish.',
-      'Lacey Voss built the museum\'s laser grids. She says she remembers where the gaps are. She also says the code vault under the east wing was never on her plans.',
-      'The way out is the old storm drains. Bring a light.',
+      'Lacey Voss built the museum\'s laser grids. She says she remembers where the gaps are. She also says the code vault under the east wing was never on her plans, but an old professor who takes his tea in the museum café has been studying it for years.',
+      'The way out is the old storm drains. The Rat King knows every tunnel down there. Bring a light.',
     ],
   },
   mint: {

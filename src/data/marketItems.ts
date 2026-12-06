@@ -27,7 +27,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     effect: 'Extend timer by one minute.',
     cost: 300,
     type: 'tool',
-    variants: ['sneak-in', 'showroom', 'disguise']
+    variants: ['sneak-in', 'showroom', 'disguise', 'tripwires']
   },
   {
     id: 'inside-switch',
@@ -57,10 +57,10 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🧭',
     title: 'False Trail',
     flavor: 'Can this be right?',
-    effect: 'Move police back one step. In The Chase, take back one police trick.',
+    effect: 'Move police back one step. In The Chase, take back one police trick. In Sewer Tunnels, the police fall back one section.',
     cost: 100,
     type: 'tool',
-    variants: ['escape', 'rooftop-run', 'the-chase']
+    variants: ['escape', 'rooftop-run', 'the-chase', 'sewer-tunnels']
   },
   // Premium tier 1
   {
@@ -73,7 +73,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 250,
     premiumTierId: 'tier1',
     type: 'tool',
-    variants: ['sneak-in', 'showroom', 'disguise']
+    variants: ['sneak-in', 'showroom', 'disguise', 'tripwires']
   },
   {
     id: 'peek-blueprint',
@@ -117,11 +117,11 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '💨',
     title: 'Smoke Bomb',
     flavor: "Where'd they go?",
-    effect: 'Make police skip their next turn (does not apply to alert level move). In The Chase, the next trick they win does not count.',
+    effect: 'Make police skip their next turn (does not apply to alert level move). In The Chase, the next trick they win does not count. In Sewer Tunnels, your next 4 moves do not count.',
     cost: 100,
     premiumTierId: 'tier1',
     type: 'tool',
-    variants: ['escape', 'rooftop-run', 'the-chase']
+    variants: ['escape', 'rooftop-run', 'the-chase', 'sewer-tunnels']
   },
   // Premium tier 2
   {
@@ -146,7 +146,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     cost: 150,
     premiumTierId: 'tier2',
     type: 'perk',
-    variants: ['sneak-in', 'showroom', 'disguise']
+    variants: ['sneak-in', 'showroom', 'disguise', 'tripwires']
   },
   {
     id: 'offshore-account',
@@ -178,11 +178,11 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🪄',
     title: 'Ex Machina',
     flavor: 'A little extra help.',
-    effect: 'Jump forward one step towards the exit. In The Chase, win a free trick.',
+    effect: 'Jump forward one step towards the exit. In The Chase, win a free trick. In Sewer Tunnels, clear one section for free.',
     cost: 150,
     premiumTierId: 'tier2',
     type: 'tool',
-    variants: ['escape', 'rooftop-run', 'the-chase']
+    variants: ['escape', 'rooftop-run', 'the-chase', 'sewer-tunnels']
   },
   // Jewelry Store
   {
@@ -429,6 +429,147 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     premiumTierId: 'tier2',
     type: 'perk',
     variants: ['the-chase']
+  },
+  // Museum
+  {
+    id: 'wire-cutters',
+    act: 'Act One',
+    icon: '✂️',
+    title: 'Wire Cutters',
+    flavor: 'Snip the right one.',
+    effect: 'In Tripwires, clear any uncovered card without a match. Your chain keeps going.',
+    cost: 250,
+    type: 'tool',
+    variants: ['tripwires']
+  },
+  {
+    id: 'smudge-powder',
+    act: 'Act Two',
+    icon: '🖐️',
+    title: 'Smudge Powder',
+    flavor: 'Clean keys were never pressed.',
+    effect: 'In The Combination, cross three ranks off one vault\'s dial that are not in its code.',
+    cost: 250,
+    type: 'tool',
+    variants: ['combination']
+  },
+  {
+    id: 'flashlight',
+    act: 'Act Three',
+    icon: '🔦',
+    title: 'Flashlight',
+    flavor: 'Wrong tunnel. Back up.',
+    effect: 'In Sewer Tunnels, undo your last three moves. The police give them back.',
+    cost: 250,
+    type: 'tool',
+    variants: ['sewer-tunnels']
+  },
+  {
+    id: 'rat-bait',
+    act: 'Act Three',
+    icon: '🧀',
+    title: 'Rat Bait',
+    flavor: 'Follow the squeaking.',
+    effect: 'In Sewer Tunnels, the police take a wrong turn and drop back to three sections behind you.',
+    cost: 300,
+    type: 'tool',
+    variants: ['sewer-tunnels']
+  },
+  {
+    id: 'thermal-goggles',
+    act: 'Act One',
+    icon: '🥽',
+    title: 'Thermal Goggles',
+    flavor: 'Warm wires glow.',
+    effect: 'In Tripwires, turn every face-down card in one peak face up.',
+    cost: 300,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['tripwires']
+  },
+  {
+    id: 'spare-key',
+    act: 'Act One',
+    icon: '🔑',
+    title: 'Spare Key',
+    flavor: 'Hold that thought.',
+    effect: 'In Tripwires, set the top discard aside and play on the card under it. Bring it back later to start a new chain.',
+    cost: 300,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['tripwires']
+  },
+  {
+    id: 'uv-lamp',
+    act: 'Act Two',
+    icon: '💡',
+    title: 'UV Lamp',
+    flavor: 'Fingerprints on the right numbers.',
+    effect: 'In The Combination, see which ranks are in one vault\'s code, but not where.',
+    cost: 300,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['combination']
+  },
+  {
+    id: 'practice-run',
+    act: 'Act Two',
+    icon: '🗒️',
+    title: 'Practice Run',
+    flavor: 'You built a copy of the dial at home.',
+    effect: 'In The Combination, your next guess is free: it uses no guess from the pool and does not count against par.',
+    cost: 350,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['combination']
+  },
+  {
+    id: 'crowbar',
+    act: 'Act Three',
+    icon: '🪝',
+    title: 'Crowbar',
+    flavor: 'Some cards need persuading.',
+    effect: 'In Sewer Tunnels, pull any buried card out into an empty free cell.',
+    cost: 350,
+    premiumTierId: 'tier1',
+    type: 'tool',
+    variants: ['sewer-tunnels']
+  },
+  {
+    id: 'bypass-loop',
+    act: 'Act One',
+    icon: '🔁',
+    title: 'Bypass Loop',
+    flavor: 'The grid sees what it expects to see.',
+    effect: 'In Tripwires, a card two ranks away also clears (a 7 plays on a 5 or a 9).',
+    cost: 450,
+    premiumTierId: 'tier2',
+    type: 'perk',
+    variants: ['tripwires']
+  },
+  {
+    id: 'code-book',
+    act: 'Act Two',
+    icon: '📖',
+    title: 'Code Book',
+    flavor: 'The curator writes everything down.',
+    effect: 'In The Combination, every slot that is not right shows whether the code is higher or lower.',
+    cost: 500,
+    premiumTierId: 'tier2',
+    type: 'perk',
+    variants: ['combination']
+  },
+  {
+    id: 'storm-drain-map',
+    act: 'Act Three',
+    icon: '🗺️',
+    title: 'Storm Drain Map',
+    flavor: 'Drawn in 1911. Still right.',
+    effect: 'In Sewer Tunnels, you get a fourth free cell.',
+    cost: 500,
+    premiumTierId: 'tier2',
+    type: 'perk',
+    variants: ['sewer-tunnels']
   },
 ];
 

@@ -18,9 +18,9 @@ import theme from '../theme';
 const END_DELAY_MS = 1_200;
 
 const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
-  { id: 'smudge-powder', icon: '🫧', initials: 'SP' },
-  { id: 'uv-lamp', icon: '🔦', initials: 'UV' },
-  { id: 'practice-run', icon: '🎯', initials: 'PR' },
+  { id: 'smudge-powder', icon: '🖐️', initials: 'SP' },
+  { id: 'uv-lamp', icon: '💡', initials: 'UV' },
+  { id: 'practice-run', icon: '🗒️', initials: 'PR' },
 ];
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'professor', icon: '🎓', initials: 'PF' },
@@ -142,7 +142,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
   const status = done
     ? `🗝️ You leave the vaults with ${loot.toLocaleString()} gold.`
     : vault.cracked ? `🔓 The ${vault.name} is open.`
-      : freeNext(vault) ? (practiceRunArmed ? '🎯 Practice Run: your next guess is free.' : "🎓 The Professor's first guess here is on the house.")
+      : freeNext(vault) ? (practiceRunArmed ? '🗒️ Practice Run: your next guess is free.' : "🎓 The Professor's first guess here is on the house.")
         : poolLeft === 0 ? 'Out of guesses.'
           : !lastGuess ? 'Dial in a guess. Green is right, gold is in the code somewhere else, grey is not in the code.'
             : 'Every guess comes out of the same pool. Spend them where the gold is.';
@@ -180,7 +180,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
         <View style={styles.panel}>
           <Text style={styles.panelTitle}>{vault.name.toUpperCase()}</Text>
           <Text style={styles.panelSub}>{vaultLine(vault, freeNext(vault))}</Text>
-          {vault.uvRanks && <Text style={styles.uvText}>🔦 In the code: {vault.uvRanks.join(', ')}</Text>}
+          {vault.uvRanks && <Text style={styles.uvText}>💡 In the code: {vault.uvRanks.join(', ')}</Text>}
 
           {vault.guesses.map((g, i) => (
             <View key={i} style={styles.guessRow}>
