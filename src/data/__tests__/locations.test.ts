@@ -10,8 +10,11 @@ import {
   LOCATION_IDS,
   LOCATIONS,
   locationStatus,
+  MINT_READY,
   openLocations,
 } from '../locations';
+
+const ALL_VARIANTS = [...ACT1_VARIANTS, ...ACT2_VARIANTS, ...ACT3_VARIANTS];
 
 describe('locations', () => {
   test('ladder order: notoriety, fee and payout all rise', () => {
@@ -50,11 +53,13 @@ describe('locations', () => {
     expect(() => getLocation('moon' as never)).toThrow(/Unknown location/);
   });
 
-  test('the Bank, the Jewelry Store and the Casino are playable', () => {
-    expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank', 'jewelry', 'casino']);
+  test('every location but the Mint is playable', () => {
+    expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
   });
 
-  test('the Mint stays closed until every game exists', () => {
+  test('the Mint stays closed until its own features exist, even with every game built', () => {
+    expect(ALL_VARIANTS.every(v => BUILT_VARIANTS.has(v))).toBe(true);
+    expect(MINT_READY).toBe(false);
     expect(isLocationPlayable('mint')).toBe(false);
     expect(() => buildRunConfig('mint')).toThrow(/not playable/);
   });
@@ -65,7 +70,8 @@ describe('locations', () => {
     expect(locationStatus('jewelry', 4)).toBe('open');
     expect(locationStatus('casino', 7)).toBe('locked');
     expect(locationStatus('casino', 8)).toBe('open');
-    expect(locationStatus('museum', 13)).toBe('coming-soon');
+    expect(locationStatus('museum', 12)).toBe('locked');
+    expect(locationStatus('museum', 13)).toBe('open');
     expect(locationStatus('mint', 19)).toBe('locked');
     expect(locationStatus('mint', 25)).toBe('coming-soon');
   });
@@ -75,7 +81,8 @@ describe('locations', () => {
     expect(openLocations(3)).toEqual(['bank']);
     expect(openLocations(4)).toEqual(['bank', 'jewelry']);
     expect(openLocations(8)).toEqual(['bank', 'jewelry', 'casino']);
-    expect(openLocations(30)).toEqual(['bank', 'jewelry', 'casino']);
+    expect(openLocations(13)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
+    expect(openLocations(30)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
   });
 
   test('risk stars rise with the ladder', () => {
@@ -87,8 +94,8 @@ describe('locations', () => {
     expect(buildRunConfig('bank', () => 0.99)).toEqual(BANK_RUN);
   });
 
-  test('buildRunConfig refuses unbuilt locations', () => {
-    expect(() => buildRunConfig('museum')).toThrow(/not playable/);
+  test('the Museum always runs its own three games', () => {
+    expect(buildRunConfig('museum')).toEqual({ locationId: 'museum', act1: 'tripwires', act2: 'combination', act3: 'sewer-tunnels' });
   });
 
   test('the Jewelry Store always runs its own three games', () => {

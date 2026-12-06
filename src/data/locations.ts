@@ -37,7 +37,13 @@ export const BUILT_VARIANTS: ReadonlySet<string> = new Set([
   'disguise',
   'tumblers',
   'the-chase',
+  'tripwires',
+  'combination',
+  'sewer-tunnels',
 ]);
+
+// The Mint has features of its own still to build, so it stays shut even though every game it rolls exists
+export const MINT_READY = false;
 
 export const LOCATIONS: HeistLocation[] = [
   {
@@ -100,8 +106,9 @@ export function getLocation(id: LocationId): HeistLocation {
   return location;
 }
 
-// Every game a location can roll must exist, so the Mint opens only when all of them do
+// Every game a location can roll must exist, so the Mint opens only when all of them do (and MINT_READY)
 export function isLocationPlayable(id: LocationId): boolean {
+  if (id === 'mint' && !MINT_READY) return false;
   const { variantPool } = getLocation(id);
   return [...variantPool.act1, ...variantPool.act2, ...variantPool.act3].every(v => BUILT_VARIANTS.has(v));
 }

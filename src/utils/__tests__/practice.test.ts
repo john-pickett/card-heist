@@ -15,10 +15,12 @@ describe('practiceGames', () => {
     ]);
   });
 
-  test('unbuilt games never appear, and each game appears once even when the Mint is open', () => {
+  test('each game appears once, and a location\'s games appear once it is open', () => {
     const variants = practiceGames(30).map(g => g.variant);
     expect(new Set(variants).size).toBe(variants.length);
-    expect(variants).not.toContain('combination');
+    expect(variants).toHaveLength(12);
+    expect(practiceGames(12).map(g => g.variant)).not.toContain('combination');
+    expect(practiceGames(13).map(g => g.variant)).toContain('combination');
   });
 
   test('each game carries its display name', () => {

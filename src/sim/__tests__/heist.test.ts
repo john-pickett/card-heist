@@ -90,10 +90,19 @@ describe('runHeist', () => {
     expect(used.has('stethoscope') || used.has('burn-evidence')).toBe(true);
   });
 
-  test('refuses a location whose games are not built', () => {
-    expect(() => runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 1, clock, locationId: 'museum' })).toThrow(
+  test('refuses a location that is not playable', () => {
+    expect(() => runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 1, clock, locationId: 'mint' })).toThrow(
       /not playable/,
     );
+  });
+
+  test('a Museum heist plays all three Museum games and records them', () => {
+    const r = runHeist({ profile: SKILL_PROFILES.expert, crew: ['bishop', 'professor'], seed: 4, clock, locationId: 'museum' });
+    expect(r.record.variants).toEqual({ act1: 'tripwires', act2: 'combination', act3: 'sewer-tunnels' });
+    expect(r.record.act1.variant).toBe('tripwires');
+    expect(r.record.act2.variant).toBe('combination');
+    expect(r.record.act3?.variant).toBe('sewer-tunnels');
+    expect(r.payoutGold).toBe(r.record.totalGold - r.tipGold);
   });
 
   test('without an Obol policy, Obols are never spent', () => {
@@ -227,6 +236,8 @@ describe('modes', () => {
   test('pickLocation climbs to the best open location it can afford', () => {
     useNotorietyStore.setState({ xp: 1_000_000 });
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
+    expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('museum');
+    useHistoryStore.setState({ lifetimeGold: 9_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('casino');
     useHistoryStore.setState({ lifetimeGold: 2_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('jewelry');
@@ -239,7 +250,7 @@ describe('modes', () => {
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
     useTipStore.setState({ tip: { locationId: 'bank', bonus: 1_500 }, heistsSinceTip: 3 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
-    expect(pickLocation({ ...DEFAULT_SHOP_POLICY, followTips: false })).toBe('casino');
+    expect(pickLocation({ ...DEFAULT_SHOP_POLICY, followTips: false })).toBe('museum');
     useTipStore.getState().resetTips();
   });
 
