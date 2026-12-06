@@ -31,7 +31,7 @@ const MARK_STYLE: Record<SlotMark, object> = {
   exact: { backgroundColor: theme.colors.greenSuccess },
   present: { backgroundColor: theme.colors.goldDim },
   near: { backgroundColor: theme.colors.orange },
-  absent: { backgroundColor: theme.colors.xpTrack },
+  absent: { backgroundColor: theme.colors.gray },
 };
 
 interface Props {

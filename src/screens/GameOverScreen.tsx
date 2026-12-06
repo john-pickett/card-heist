@@ -239,7 +239,14 @@ export function GameOverScreen({
             <Text style={styles.statLabel}>Time</Text>
             <Text style={styles.statValue}>{act1Record ? formatElapsed(act1Record.elapsedMs) : '—'}</Text>
           </View>
-          {act1Record?.variant === 'disguise' ? (
+          {act1Record?.variant === 'tripwires' ? (
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Entry score</Text>
+              <Text style={styles.statValue}>
+                {act1Record.spotted ? `🚨 ${act1Record.score} (spotted)` : `🔴 ${act1Record.score} · ${act1Record.sensors}/3 sensors`}
+              </Text>
+            </View>
+          ) : act1Record?.variant === 'disguise' ? (
             <View style={styles.statRow}>
               <Text style={styles.statLabel}>Disguise score</Text>
               <Text style={styles.statValue}>
@@ -272,6 +279,15 @@ export function GameOverScreen({
               <Text style={[styles.vaultCell, styles.vaultCellId]}>Case {i + 1}</Text>
               <Text style={[styles.vaultCell, styles.vaultCellResult]}>{POKER_HAND_LABELS[c.hand]}</Text>
               <Text style={[styles.vaultCell, styles.vaultCellGold]}>{c.gold}</Text>
+            </View>
+          ))}
+          {act2Record?.variant === 'combination' && act2Record.vaults.map((vault, i) => (
+            <View key={i} style={styles.vaultRow}>
+              <Text style={[styles.vaultCell, styles.vaultCellId]}>{vault.name}</Text>
+              <Text style={[styles.vaultCell, styles.vaultCellResult]}>
+                {vault.bishopApplied ? 'Bishop' : vault.cracked ? `${vault.guesses}/${vault.par} guesses` : 'Locked'}
+              </Text>
+              <Text style={[styles.vaultCell, styles.vaultCellGold]}>{vault.gold}</Text>
             </View>
           ))}
           {act2Record?.variant === 'tumblers' && act2Record.safes.map((safe, i) => (

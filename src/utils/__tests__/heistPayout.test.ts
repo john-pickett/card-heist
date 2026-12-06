@@ -1,13 +1,17 @@
 import { DISGUISE_BONUS_TIERS, DISGUISE_PASS_SCORE } from '../../constants/casinoBalance';
+import { COMBINATION_BISHOP_MULTIPLIER, TRIPWIRES_BONUS_TIERS } from '../../constants/museumBalance';
+import { CombinationVault } from '../../types/combination';
 import { TumblerSafe } from '../../types/tumblers';
 import { Vault } from '../../types/vault';
 import {
   computeAct1Payout,
   computeAct2Payout,
+  computeCombinationPayout,
   computeDisguisePayout,
   computeHeistPayout,
   computeJewelCasesPayout,
   computeShowroomPayout,
+  computeTripwiresPayout,
   computeTumblersPayout,
   getBaseAct1Bonus,
   locationHaul,
@@ -260,5 +264,70 @@ describe('computeTumblersPayout', () => {
     const { score, bishopApplied } = computeTumblersPayout([safe('banked', 2)], true);
     expect(bishopApplied).toBe(false);
     expect(score).toBe(250);
+  });
+});
+
+describe('computeTripwiresPayout', () => {
+  const base = { startTime: 0, endTime: 50_000, timedOut: false, bonusCutActive: false, ticoActive: false };
+  const top = TRIPWIRES_BONUS_TIERS[0];
+
+  test('pays by entry score once a sensor is down', () => {
+    expect(computeTripwiresPayout({ ...base, score: top.minScore, sensors: 1 })).toMatchObject({
+      elapsedMs: 50_000,
+      baseBonus: top.bonus,
+      timingBonus: top.bonus,
+      spotted: false,
+    });
+  });
+
+  test('a timeout still pays for what was cleared', () => {
+    const p = computeTripwiresPayout({ ...base, score: top.minScore, sensors: 2, timedOut: true });
+    expect(p).toMatchObject({ elapsedMs: null, baseBonus: top.bonus, spotted: false });
+  });
+
+  test('no sensor down is spotted and pays nothing, multipliers included', () => {
+    const p = computeTripwiresPayout({ ...base, score: 999, sensors: 0, bonusCutActive: true, ticoActive: true });
+    expect(p).toMatchObject({ spotted: true, timingBonus: 0, bonusCutApplied: false, ticoApplied: false });
+  });
+
+  test('Bonus Cut and Tico multiply the bonus', () => {
+    const p = computeTripwiresPayout({ ...base, score: top.minScore, sensors: 3, bonusCutActive: true, ticoActive: true });
+    expect(p.timingBonus).toBe(Math.round(top.bonus * 2 * 1.5));
+  });
+});
+
+describe('computeCombinationPayout', () => {
+  const guesses = (n: number) => Array.from({ length: n }, () => ({ ranks: [], clues: [], free: false }));
+  const vault = (name: string, value: number, cracked: boolean, used: number): CombinationVault => ({
+    id: 0,
+    name,
+    dial: [],
+    par: 3,
+    value,
+    step: 100,
+    floor: 50,
+    code: [],
+    guesses: guesses(used),
+    crossedOff: [],
+    uvRanks: null,
+    cracked,
+  });
+
+  test('each vault pays its loot; a locked one pays nothing', () => {
+    const { score, vaultResults, bishopApplied } = computeCombinationPayout([vault('A', 300, true, 3), vault('B', 500, true, 5), vault('C', 800, false, 4)]);
+    expect(vaultResults.map(v => [v.gold, v.withinPar])).toEqual([[300, true], [300, false], [0, false]]);
+    expect(vaultResults[1]).toMatchObject({ name: 'B', cracked: true, guesses: 5, par: 3 });
+    expect(score).toBe(600);
+    expect(bishopApplied).toBe(false);
+  });
+
+  test('Bishop pays the richest vault cracked within par, never one cracked late', () => {
+    const { score, vaultResults } = computeCombinationPayout([vault('A', 300, true, 2), vault('B', 900, true, 4)], true);
+    expect(vaultResults.map(v => v.bishopApplied)).toEqual([true, false]);
+    expect(score).toBe(Math.round(300 * COMBINATION_BISHOP_MULTIPLIER) + 800);
+  });
+
+  test('Bishop does nothing when no vault is cracked within par', () => {
+    expect(computeCombinationPayout([vault('A', 300, true, 5)], true).bishopApplied).toBe(false);
   });
 });

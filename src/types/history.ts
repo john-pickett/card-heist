@@ -136,10 +136,55 @@ export interface ChaseRecord {
   tricksPlayed: number;
 }
 
+export interface TripwiresRecord {
+  variant: 'tripwires';
+  elapsedMs: number | null; // null = timeout
+  timedOut: boolean;
+  spotted: boolean; // no sensor down: pays nothing
+  score: number;
+  sensors: number;
+  cleared: number;
+  remainingMs: number; // clock left at the end, 0 on a timeout
+  baseBonus: number;
+  timingBonus: number;
+  bonusCutApplied: boolean;
+  ticoApplied: boolean;
+}
+
+export interface CombinationVaultResult {
+  name: string;
+  cracked: boolean;
+  guesses: number; // counted guesses (free ones left out)
+  par: number;
+  withinPar: boolean;
+  gold: number;
+  bishopApplied: boolean;
+}
+
+export interface CombinationRecord {
+  variant: 'combination';
+  score: number;
+  vaults: CombinationVaultResult[];
+  poolLeft: number;
+  codeBookActive: boolean;
+  deadlockActive: boolean;
+  professorActive: boolean;
+  bishopApplied: boolean;
+}
+
+export interface SewerTunnelsRecord {
+  variant: 'sewer-tunnels';
+  won: boolean;
+  jinxApplied?: boolean;
+  cardsHome: number;
+  movesMade: number;
+  closestGap: number; // the fewest sections the police were behind
+}
+
 // Tagged unions: add a member per new act variant
-export type Act1Record = SneakInRecord | ShowroomRecord | DisguiseRecord;
-export type Act2Record = CrackTheVaultsRecord | JewelCasesRecord | TumblersRecord;
-export type Act3Record = EscapeRecord | RooftopRecord | ChaseRecord;
+export type Act1Record = SneakInRecord | ShowroomRecord | DisguiseRecord | TripwiresRecord;
+export type Act2Record = CrackTheVaultsRecord | JewelCasesRecord | TumblersRecord | CombinationRecord;
+export type Act3Record = EscapeRecord | RooftopRecord | ChaseRecord | SewerTunnelsRecord;
 
 export interface HeistRecord {
   id: string;

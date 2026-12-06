@@ -14,8 +14,12 @@ import { useRooftopStore } from '../store/rooftopStore';
 import { useDisguiseStore } from '../store/disguiseStore';
 import { useTumblersStore } from '../store/tumblersStore';
 import { useChaseStore } from '../store/chaseStore';
+import { useTripwiresStore } from '../store/tripwiresStore';
+import { useCombinationStore } from '../store/combinationStore';
+import { useSewerTunnelsStore } from '../store/sewerTunnelsStore';
 import { PokerHand } from '../types/jewelCases';
 import { handRankIndex } from '../utils/pokerHands';
+import { homeCount } from '../utils/sewerRules';
 import { CrewMemberId } from '../types/crew';
 import { Act1Record, Act2Record, HeistRecord } from '../types/history';
 import { Act1VariantId, Act2VariantId, Act3VariantId, LocationId, RunConfig } from '../types/location';
@@ -25,10 +29,12 @@ import { SecondChanceState } from '../types/secondChance';
 import {
   computeAct1Payout,
   computeAct2Payout,
+  computeCombinationPayout,
   computeDisguisePayout,
   computeHeistPayout,
   computeJewelCasesPayout,
   computeShowroomPayout,
+  computeTripwiresPayout,
   computeTumblersPayout,
   locationHaul,
 } from '../utils/heistPayout';
@@ -50,6 +56,9 @@ import { playRooftop } from './rooftopBot';
 import { playDisguise } from './disguiseBot';
 import { playTumblers } from './tumblersBot';
 import { playChase } from './chaseBot';
+import { playTripwires } from './tripwiresBot';
+import { playCombination } from './combinationBot';
+import { playSewerTunnels } from './sewerBot';
 import { SimClock } from './clock';
 import { SkillLevel, SkillProfile } from './profiles';
 import { deriveSeed, mulberry32, seedGlobalRandom } from './rng';
@@ -210,6 +219,45 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
         record: { variant, ...pay, timedOut: bot.timedOut, score: state.score },
       };
     }
+    case 'tripwires': {
+      useTripwiresStore.getState().initGame(crew, perks);
+      const bot = playTripwires(profile.tripwires, clock);
+      const state = useTripwiresStore.getState();
+      const pay = computeTripwiresPayout({
+        score: bot.score,
+        sensors: bot.sensors,
+        startTime: state.startTime,
+        endTime: state.endTime,
+        timedOut: bot.timedOut,
+        bonusCutActive: state.bonusCutActive,
+        ticoActive: crew.includes('tico'),
+      });
+      if (pay.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
+      return {
+        result: {
+          // A full clear counts as completed; being spotted pays nothing, so it counts as tripped
+          completed: bot.cleared === state.tableau.length,
+          timedOut: bot.timedOut,
+          tripped: pay.spotted,
+          placements: bot.cleared,
+          backtracks: 0,
+          toolsUsed: bot.toolsUsed,
+          elapsedMs: pay.elapsedMs,
+          baseBonus: pay.baseBonus,
+          gold: pay.timingBonus,
+          totalMoves: bot.cleared,
+        },
+        record: {
+          variant,
+          ...pay,
+          timedOut: bot.timedOut,
+          score: bot.score,
+          sensors: bot.sensors,
+          cleared: bot.cleared,
+          remainingMs: bot.remainingMs,
+        },
+      };
+    }
     default:
       return unbuilt('Act 1', variant);
   }
@@ -326,6 +374,39 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
         },
       };
     }
+    case 'combination': {
+      useCombinationStore.getState().initGame(crew, perks);
+      const bot = playCombination(profile.combination);
+      const state = useCombinationStore.getState();
+      const pay = computeCombinationPayout(state.vaults, crew.includes('bishop'));
+      return {
+        // Vaults cracked within par stand in for exact hits, uncracked ones for busts
+        result: {
+          cardsPlaced: bot.guesses.reduce((a, b) => a + b, 0),
+          manualStands: 0,
+          forcedBusts: 0,
+          toolsUsed: bot.toolsUsed,
+          gold: pay.score,
+          exactHits: bot.withinPar,
+          busts: state.vaults.length - bot.cracked,
+          aceOnes: 0,
+          aceElevens: 0,
+          bishopApplied: pay.bishopApplied,
+          vaults: [],
+          hands: [],
+        },
+        record: {
+          variant,
+          score: pay.score,
+          vaults: pay.vaultResults,
+          poolLeft: state.poolLeft,
+          codeBookActive: state.codeBookActive,
+          deadlockActive: state.deadlockActive,
+          professorActive: state.professorActive,
+          bishopApplied: pay.bishopApplied,
+        },
+      };
+    }
     default:
       return unbuilt('Act 2', variant);
   }
@@ -365,6 +446,20 @@ function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, crew: Cr
         hitTurnLimit: false,
       };
     }
+    case 'sewer-tunnels': {
+      useSewerTunnelsStore.getState().initGame(crew, perks);
+      const bot = playSewerTunnels(profile.sewer);
+      return {
+        won: bot.won,
+        turns: bot.movesMade,
+        melds: bot.cardsHome,
+        fourCardMelds: 0,
+        discardTurns: 0,
+        cardsDiscarded: 0,
+        toolsUsed: bot.toolsUsed,
+        hitTurnLimit: false,
+      };
+    }
     default:
       return unbuilt('Act 3', variant);
   }
@@ -372,6 +467,17 @@ function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, crew: Cr
 
 // Reads the store the act's last game left behind, so it reflects a retry
 function act3Record(variant: Act3VariantId, won: boolean, jinxApplied: boolean): HeistRecord['act3'] {
+  if (variant === 'sewer-tunnels') {
+    const sewer = useSewerTunnelsStore.getState();
+    return {
+      variant,
+      won,
+      jinxApplied,
+      cardsHome: homeCount(sewer.board),
+      movesMade: sewer.movesMade,
+      closestGap: sewer.closestGap,
+    };
+  }
   if (variant === 'the-chase') {
     const chase = useChaseStore.getState();
     return {

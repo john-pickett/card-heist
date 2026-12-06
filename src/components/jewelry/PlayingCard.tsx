@@ -10,11 +10,13 @@ interface Props {
   card: Card;
   faceDown?: boolean;
   width: number;
+  // Rank and suit side by side along the top edge, so the card reads when others overlap it
+  corner?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: React.ReactNode;
 }
 
-export function PlayingCard({ card, faceDown = false, width, style, children }: Props) {
+export function PlayingCard({ card, faceDown = false, width, corner = false, style, children }: Props) {
   const height = Math.round(width * 1.4);
   if (faceDown) {
     return (
@@ -25,6 +27,15 @@ export function PlayingCard({ card, faceDown = false, width, style, children }: 
     );
   }
   const color = RED.has(card.suit) ? theme.colors.red : theme.colors.cardText;
+  if (corner) {
+    return (
+      <View style={[styles.card, styles.face, styles.corner, { width, height }, style]}>
+        <Text style={[styles.rank, { color, fontSize: Math.round(width * 0.3) }]}>{card.rank}</Text>
+        <Text style={{ color, fontSize: Math.round(width * 0.26) }}>{SUIT_SYMBOL[card.suit]}</Text>
+        {children}
+      </View>
+    );
+  }
   return (
     <View style={[styles.card, styles.face, { width, height }, style]}>
       <Text style={[styles.rank, { color, fontSize: Math.round(width * 0.36) }]}>{card.rank}</Text>
@@ -57,6 +68,13 @@ const styles = StyleSheet.create({
     borderRadius: theme.radii.sm,
     borderWidth: theme.borderWidths.thin,
     borderColor: theme.colors.text50,
+  },
+  corner: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    gap: theme.spacing.two,
+    paddingTop: theme.spacing.two,
   },
   rank: {
     fontWeight: theme.fontWeights.black,

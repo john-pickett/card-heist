@@ -18,7 +18,7 @@ import theme from '../theme';
 
 const END_DELAY_MS = 1_200;
 // How much of each covered card shows in a column
-const STACK_OFFSET = 0.34;
+const STACK_OFFSET = 0.3;
 const SUIT_SYMBOL: Record<Suit, string> = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
 
 const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
@@ -274,6 +274,7 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
                       <PlayingCard
                         card={entry.card}
                         width={cardWidth}
+                        corner={!last}
                         style={[
                           selectedFrom !== -1 && i >= selectedFrom && styles.cardSelected,
                           lit && last && styles.cardLit,

@@ -9,7 +9,11 @@ import {
   ShowroomRecord,
   SneakInRecord,
   TumblersRecord,
+  TripwiresRecord,
+  CombinationRecord,
+  SewerTunnelsRecord,
 } from '../../types/history';
+import { SEWER_CLEAN_GAP, TRIPWIRES_FAST_LEFT_MS } from '../../constants/museumBalance';
 import {
   CAUGHT_XP_RATE,
   CLEAN_ESCAPE_XP,
@@ -140,6 +144,38 @@ const CHASE: ChaseRecord = {
   trumpWins: 2,
   tricksPlayed: 6 + CHASE_CLEAN_POLICE_TRICKS,
 };
+
+const TRIPWIRES: TripwiresRecord = {
+  variant: 'tripwires',
+  elapsedMs: 55_000,
+  timedOut: false,
+  spotted: false,
+  score: 480,
+  sensors: 3,
+  cleared: 28,
+  remainingMs: TRIPWIRES_FAST_LEFT_MS,
+  baseBonus: 500,
+  timingBonus: 500,
+  bonusCutApplied: false,
+  ticoApplied: false,
+};
+
+const COMBINATION: CombinationRecord = {
+  variant: 'combination',
+  score: 1_000,
+  vaults: [
+    { name: 'A', cracked: true, guesses: 3, par: 3, withinPar: true, gold: 320, bishopApplied: false },
+    { name: 'B', cracked: true, guesses: 5, par: 3, withinPar: false, gold: 160, bishopApplied: false },
+    { name: 'C', cracked: false, guesses: 4, par: 4, withinPar: false, gold: 0, bishopApplied: false },
+  ],
+  poolLeft: 4,
+  codeBookActive: false,
+  deadlockActive: false,
+  professorActive: false,
+  bishopApplied: false,
+};
+
+const SEWER: SewerTunnelsRecord = { variant: 'sewer-tunnels', won: true, cardsHome: 32, movesMade: 30, closestGap: SEWER_CLEAN_GAP };
 
 function heist(overrides: Partial<NotorietyInput> = {}): NotorietyInput {
   return { locationId: 'bank', won: true, act1: BANK_ACT1, act2: BANK_ACT2, act3: BANK_ACT3, ...overrides };
@@ -391,5 +427,24 @@ describe('otherUnlocksBetween', () => {
 
   test('nothing when no level was gained', () => {
     expect(otherUnlocksBetween(6, 6)).toEqual([]);
+  });
+});
+
+describe('Museum Notoriety', () => {
+  const museum = (overrides: Partial<NotorietyInput> = {}) =>
+    heist({ locationId: 'museum', act1: TRIPWIRES, act2: COMBINATION, act3: SEWER, ...overrides });
+
+  test('all three sensors with time to spare, vaults within par and a clean drain run all count', () => {
+    const r = computeHeistNotoriety(museum());
+    expect(r).toMatchObject({ base: 300, fastBreakIn: FAST_BREAK_IN_XP, perfectHits: PERFECT_HIT_XP, cleanEscape: CLEAN_ESCAPE_XP });
+  });
+
+  test('the fast break-in needs every sensor and enough clock left', () => {
+    expect(computeHeistNotoriety(museum({ act1: { ...TRIPWIRES, sensors: 2 } })).fastBreakIn).toBe(0);
+    expect(computeHeistNotoriety(museum({ act1: { ...TRIPWIRES, remainingMs: TRIPWIRES_FAST_LEFT_MS - 1 } })).fastBreakIn).toBe(0);
+  });
+
+  test('a clean escape needs the police kept far enough back', () => {
+    expect(computeHeistNotoriety(museum({ act3: { ...SEWER, closestGap: SEWER_CLEAN_GAP - 1 } })).cleanEscape).toBe(0);
   });
 });

@@ -11,6 +11,8 @@ import { ACT1_ARRIVAL, ACT2_PREVIEW, ACT3_PREVIEW } from '../constants/actCopy';
 import { SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
 import { DISGUISE_BONUS_TIERS, DISGUISE_PASS_SCORE } from '../constants/casinoBalance';
 import { ACT1_BONUS_TIERS } from '../utils/heistPayout';
+import { TRIPWIRES_BONUS_TIERS } from '../constants/museumBalance';
+import { SENSOR_SLOTS } from '../utils/tripwiresRules';
 
 type TimingGrade = 'excellent' | 'superb' | 'great' | 'solid' | 'notbad' | 'timeout';
 type TimingRating = { grade: TimingGrade; label: string; bonus: number };
@@ -47,6 +49,13 @@ function getDisguiseRating(score: number, timedOut: boolean): TimingRating {
   return { ...GRADES[Math.min(idx, GRADES.length - 1)], bonus: DISGUISE_BONUS_TIERS[idx].bonus };
 }
 
+// Tripwires is graded by entry score; a timeout still pays for the sensors cut
+function getTripwiresRating(score: number, spotted: boolean): TimingRating {
+  if (spotted) return { grade: 'timeout', label: 'Spotted', bonus: 0 };
+  const idx = Math.max(0, TRIPWIRES_BONUS_TIERS.findIndex(t => score >= t.minScore));
+  return { ...GRADES[Math.min(idx, GRADES.length - 1)], bonus: TRIPWIRES_BONUS_TIERS[idx].bonus };
+}
+
 const GRADE_COLORS: Record<TimingGrade, string> = {
   excellent: theme.colors.goldBright,
   superb:    theme.colors.gold,
@@ -61,6 +70,7 @@ interface Props {
   timedOut: boolean;
   tripped?: boolean;
   disguiseScore?: number | null;
+  tripwires?: { score: number; sensors: number; spotted: boolean } | null;
   variants: ActVariants;
   baseBonus: number;
   timingBonus: number;
@@ -71,10 +81,12 @@ interface Props {
   onContinue: () => void;
 }
 
-export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguiseScore = null, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, onContinue }: Props) {
+export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguiseScore = null, tripwires = null, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, onContinue }: Props) {
   const tiers = variants.act1 === 'showroom' ? SHOWROOM_BONUS_TIERS : ACT1_BONUS_TIERS;
   const rating =
-    disguiseScore !== null
+    tripwires !== null
+      ? getTripwiresRating(tripwires.score, tripwires.spotted)
+      : disguiseScore !== null
       ? getDisguiseRating(disguiseScore, timedOut)
       : getTimingRating(elapsedMs ?? 0, timedOut || tripped, tripped, tiers);
   const sneakInSolution = useSneakInStore(s => s.solution);
@@ -94,7 +106,14 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguis
 
         {/* Performance summary */}
         <View style={styles.perfBlock}>
-          {disguiseScore !== null ? (
+          {tripwires !== null ? (
+            <>
+              <Text style={styles.perfTimeLabel}>
+                {`ENTRY SCORE · ${tripwires.sensors}/${SENSOR_SLOTS.length} SENSORS CUT${timedOut ? " · TIME'S UP" : ''}`}
+              </Text>
+              <Text style={styles.perfTimeValue}>{tripwires.score}</Text>
+            </>
+          ) : disguiseScore !== null ? (
             <>
               <Text style={styles.perfTimeLabel}>{timedOut ? "TIME'S UP" : `DISGUISE SCORE · ${DISGUISE_PASS_SCORE} TO PASS`}</Text>
               <Text style={styles.perfTimeValue}>{timedOut ? '—' : disguiseScore}</Text>

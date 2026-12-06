@@ -8,6 +8,8 @@ import { HeistRecord } from '../types/history';
 import { LocationId } from '../types/location';
 import { handRankIndex } from './pokerHands';
 import { LadderMilestone, LadderRung, LevelProgress, LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
+import { SEWER_CLEAN_GAP, TRIPWIRES_FAST_LEFT_MS } from '../constants/museumBalance';
+import { SENSOR_SLOTS } from './tripwiresRules';
 
 export const NOTORIETY_BASE_XP: Record<LocationId, number> = {
   bank: 100,
@@ -53,6 +55,9 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
     case 'disguise':
       if (!heist.act1.timedOut && heist.act1.score >= DISGUISE_PASS_SCORE + DISGUISE_SHARP_OVER) fastBreakIn = FAST_BREAK_IN_XP;
       break;
+    case 'tripwires':
+      if (heist.act1.sensors === SENSOR_SLOTS.length && heist.act1.remainingMs >= TRIPWIRES_FAST_LEFT_MS) fastBreakIn = FAST_BREAK_IN_XP;
+      break;
   }
 
   let perfectHits = 0;
@@ -66,6 +71,9 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
     case 'tumblers':
       perfectHits = heist.act2.safes.filter(s => s.status === 'cracked').length * PERFECT_HIT_XP;
       break;
+    case 'combination':
+      perfectHits = heist.act2.vaults.filter(v => v.withinPar).length * PERFECT_HIT_XP;
+      break;
   }
 
   let cleanEscape = 0;
@@ -78,6 +86,9 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
         break;
       case 'the-chase':
         if (heist.act3.policeTricks <= CHASE_CLEAN_POLICE_TRICKS) cleanEscape = CLEAN_ESCAPE_XP;
+        break;
+      case 'sewer-tunnels':
+        if (heist.act3.closestGap >= SEWER_CLEAN_GAP) cleanEscape = CLEAN_ESCAPE_XP;
         break;
     }
   }

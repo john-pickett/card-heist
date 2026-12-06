@@ -7,6 +7,7 @@ import { BISHOP_MULTIPLIER, exactMultiplier } from '../utils/vaultRules';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER } from '../constants/jewelryBalance';
 import { TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
+import { COMBINATION_BISHOP_MULTIPLIER } from '../constants/museumBalance';
 import { ACT2_DEPARTURE } from '../constants/actCopy';
 import { VARIANT_NAMES } from '../data/locations';
 import theme from '../theme';
@@ -33,8 +34,9 @@ export function Act2BridgeScreen({
   const vaultRecord = act2Record?.variant === 'crack-the-vaults' ? act2Record : null;
   const casesRecord = act2Record?.variant === 'jewel-cases' ? act2Record : null;
   const safesRecord = act2Record?.variant === 'tumblers' ? act2Record : null;
+  const combinationRecord = act2Record?.variant === 'combination' ? act2Record : null;
   const anyBuffActive =
-    vaultRecord?.allInActive || vaultRecord?.offshoreAccountActive || vaultRecord?.fuzzyMathActive || casesRecord?.pasteSwapActive || casesRecord?.secondDrawActive;
+    vaultRecord?.allInActive || vaultRecord?.offshoreAccountActive || vaultRecord?.fuzzyMathActive || casesRecord?.pasteSwapActive || casesRecord?.secondDrawActive || combinationRecord?.codeBookActive;
 
   return (
     <View style={styles.screen}>
@@ -69,6 +71,47 @@ export function Act2BridgeScreen({
                 </View>
               </View>
             ))}
+          </View>
+        )}
+
+        {combinationRecord && (
+          <View style={styles.panel}>
+            <Text style={styles.panelTitle}>VAULT RESULTS</Text>
+            {combinationRecord.vaults.map((vault, i) => (
+              <View key={i} style={styles.vaultRow}>
+                <View style={styles.vaultRowLeft}>
+                  <Text style={styles.vaultRowLabel}>{vault.name}</Text>
+                  <Text style={styles.vaultRowSub}>
+                    {vault.cracked ? `${vault.guesses} ${vault.guesses === 1 ? 'guess' : 'guesses'} · par ${vault.par}` : 'Still locked'}
+                  </Text>
+                </View>
+                <View style={styles.vaultRowRight}>
+                  {vault.bishopApplied ? (
+                    <View style={[styles.resultBadge, styles.resultBadgeBishop]}>
+                      <Text style={styles.resultBadgeTextBishop}>BISHOP ×{COMBINATION_BISHOP_MULTIPLIER}</Text>
+                    </View>
+                  ) : vault.withinPar ? (
+                    <View style={[styles.resultBadge, styles.resultBadgeExact]}>
+                      <Text style={styles.resultBadgeTextExact}>WITHIN PAR</Text>
+                    </View>
+                  ) : vault.cracked ? (
+                    <View style={[styles.resultBadge, styles.resultBadgeUnder]}>
+                      <Text style={styles.resultBadgeTextUnder}>CRACKED</Text>
+                    </View>
+                  ) : (
+                    <View style={[styles.resultBadge, styles.resultBadgeBust]}>
+                      <Text style={styles.resultBadgeTextBust}>LOCKED</Text>
+                    </View>
+                  )}
+                  <Text style={[styles.vaultGold, vault.withinPar && styles.vaultGoldExact, !vault.cracked && styles.vaultGoldBust]}>
+                    {vault.gold > 0 ? `+${vault.gold}` : '0'}
+                  </Text>
+                </View>
+              </View>
+            ))}
+            {combinationRecord.poolLeft > 0 && (
+              <Text style={styles.vaultRowSub}>{combinationRecord.poolLeft} guesses left unused</Text>
+            )}
           </View>
         )}
 
@@ -181,6 +224,13 @@ export function Act2BridgeScreen({
         {anyBuffActive && (
           <View style={styles.panel}>
             <Text style={styles.panelTitle}>BUFFS ACTIVE</Text>
+            {combinationRecord?.codeBookActive && (
+              <View style={styles.buffRow}>
+                <Text style={styles.buffIcon}>📖</Text>
+                <Text style={styles.buffLabel}>Code Book</Text>
+                <Text style={styles.buffDesc}>Clues showed higher or lower</Text>
+              </View>
+            )}
             {casesRecord?.secondDrawActive && (
               <View style={styles.buffRow}>
                 <Text style={styles.buffIcon}>🔁</Text>

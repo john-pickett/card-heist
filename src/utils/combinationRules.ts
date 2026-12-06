@@ -1,3 +1,4 @@
+import { CombinationVaultResult } from '../types/history';
 import { Rank } from '../types/card';
 import { CombinationVault, SlotClue } from '../types/combination';
 
@@ -71,3 +72,13 @@ export const remainingCodes = (vault: CombinationVault, rules: ClueRules): Rank[
 // What the vault pays if the next guess cracks it
 export const nextCrackWorth = (vault: CombinationVault, free: boolean): number =>
   vaultLoot({ ...vault, cracked: true, guesses: [...vault.guesses, { ranks: [], clues: [], free }] });
+
+export const combinationVaultResult = (vault: CombinationVault): CombinationVaultResult => ({
+  name: vault.name,
+  cracked: vault.cracked,
+  guesses: countedGuesses(vault),
+  par: vault.par,
+  withinPar: crackedWithinPar(vault),
+  gold: vaultLoot(vault),
+  bishopApplied: false,
+});

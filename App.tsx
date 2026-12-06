@@ -34,12 +34,20 @@ import { RooftopRunScreen } from './src/screens/RooftopRunScreen';
 import { DisguiseScreen } from './src/screens/DisguiseScreen';
 import { TumblersScreen } from './src/screens/TumblersScreen';
 import { ChaseScreen } from './src/screens/ChaseScreen';
+import { TripwiresScreen } from './src/screens/TripwiresScreen';
+import { CombinationScreen } from './src/screens/CombinationScreen';
+import { SewerTunnelsScreen } from './src/screens/SewerTunnelsScreen';
 import { useShowroomStore } from './src/store/showroomStore';
 import { useJewelCasesStore } from './src/store/jewelCasesStore';
 import { useRooftopStore } from './src/store/rooftopStore';
 import { useDisguiseStore } from './src/store/disguiseStore';
 import { useTumblersStore } from './src/store/tumblersStore';
 import { useChaseStore } from './src/store/chaseStore';
+import { tripwiresRemainingMs, useTripwiresStore } from './src/store/tripwiresStore';
+import { useCombinationStore } from './src/store/combinationStore';
+import { useSewerTunnelsStore } from './src/store/sewerTunnelsStore';
+import { sensorsDown, tripwiresScore } from './src/utils/tripwiresRules';
+import { homeCount } from './src/utils/sewerRules';
 import { CallingCardScreen } from './src/screens/CallingCardScreen';
 import { SecondChanceScreen } from './src/screens/SecondChanceScreen';
 import { JobBoardScreen } from './src/screens/JobBoardScreen';
@@ -80,9 +88,11 @@ import { InventoryEntry } from './src/store/inventoryStore';
 import {
   computeAct1Payout,
   computeAct2Payout,
+  computeCombinationPayout,
   computeDisguisePayout,
   computeJewelCasesPayout,
   computeShowroomPayout,
+  computeTripwiresPayout,
   computeTumblersPayout,
   computeHeistPayout,
   getBaseAct1Bonus,
@@ -541,6 +551,9 @@ export default function App() {
       case 'disguise':
         useDisguiseStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
+      case 'tripwires':
+        useTripwiresStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
+        break;
       default:
         throw new Error(`Act 1 variant not built: ${variant}`);
     }
@@ -559,6 +572,9 @@ export default function App() {
       case 'tumblers':
         useTumblersStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
+      case 'combination':
+        useCombinationStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
+        break;
       default:
         throw new Error(`Act 2 variant not built: ${variant}`);
     }
@@ -576,6 +592,9 @@ export default function App() {
         break;
       case 'the-chase':
         useChaseStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
+        break;
+      case 'sewer-tunnels':
+        useSewerTunnelsStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
         break;
       default:
         throw new Error(`Act 3 variant not built: ${variant}`);
@@ -806,6 +825,42 @@ export default function App() {
     setGameFlow('act1-bridge');
   };
 
+  const handleTripwiresEnd = () => {
+    const state = useTripwiresStore.getState();
+    const timedOut = state.phase === 'timeout';
+    const score = tripwiresScore(state);
+    const sensors = sensorsDown(state.tableau);
+    const payout = computeTripwiresPayout({
+      score,
+      sensors,
+      startTime: state.startTime,
+      endTime: state.endTime,
+      timedOut,
+      bonusCutActive: state.bonusCutActive,
+      ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
+    });
+    if (practiceRef.current) {
+      finishPractice(
+        payout.spotted
+          ? `Every sensor was still live. Spotted with ${score} points.`
+          : `${score} points with ${sensors} of 3 sensors cut. On a real job that's a ${payout.timingBonus.toLocaleString()} gold break-in.`,
+      );
+      return;
+    }
+    if (payout.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
+    setAct1TimeBonus(payout.timingBonus);
+    setAct1Record({
+      variant: 'tripwires',
+      ...payout,
+      timedOut,
+      score,
+      sensors,
+      cleared: state.cleared,
+      remainingMs: timedOut ? 0 : tripwiresRemainingMs(state, state.endTime ?? Date.now()),
+    });
+    setGameFlow('act1-bridge');
+  };
+
   const handleContinueToAct2 = () => {
     const perks = getActPerksInInventory('Act Two');
     if (perks.length > 0) {
@@ -899,6 +954,31 @@ export default function App() {
     setGameFlow('act2-bridge');
   };
 
+  const handleCombinationEnd = () => {
+    const state = useCombinationStore.getState();
+    const { score, vaultResults, bishopApplied } = computeCombinationPayout(
+      state.vaults,
+      useCrewStore.getState().activeHeistCrew.includes('bishop'),
+    );
+    if (practiceRef.current) {
+      finishPractice(`The vaults paid ${score.toLocaleString()} gold, with ${vaultResults.filter(v => v.cracked).length} of 3 cracked.`);
+      return;
+    }
+    setAct2Score(score);
+    setAct2VaultResults([]);
+    setAct2Record({
+      variant: 'combination',
+      score,
+      vaults: vaultResults,
+      poolLeft: state.poolLeft,
+      codeBookActive: state.codeBookActive,
+      deadlockActive: state.deadlockActive,
+      professorActive: state.professorActive,
+      bishopApplied,
+    });
+    setGameFlow('act2-bridge');
+  };
+
   const handleContinueToAct3 = () => {
     const perks = getActPerksInInventory('Act Three');
     if (perks.length > 0) {
@@ -952,6 +1032,8 @@ export default function App() {
         return useRooftopStore.getState().phase === 'won';
       case 'the-chase':
         return useChaseStore.getState().phase === 'won';
+      case 'sewer-tunnels':
+        return useSewerTunnelsStore.getState().phase === 'won';
       default:
         return useEscapeStore.getState().phase === 'won';
     }
@@ -969,6 +1051,17 @@ export default function App() {
         eightsPlayed: rooftop.eightsPlayed,
         turnsPlayed: rooftop.turnsPlayed,
         alertMoves: rooftop.alertMoves,
+      };
+    }
+    if (runConfigRef.current.act3 === 'sewer-tunnels') {
+      const sewer = useSewerTunnelsStore.getState();
+      return {
+        variant: 'sewer-tunnels',
+        won,
+        jinxApplied,
+        cardsHome: homeCount(sewer.board),
+        movesMade: sewer.movesMade,
+        closestGap: sewer.closestGap,
       };
     }
     if (runConfigRef.current.act3 === 'the-chase') {
@@ -1085,6 +1178,15 @@ export default function App() {
   const renderHomeTab = () => {
     switch (gameFlow) {
       case 'act1':
+        if (runConfigRef.current.act1 === 'tripwires') {
+          return (
+            <TripwiresScreen
+              onGameEnd={handleTripwiresEnd}
+              onCancelHeist={handleCancelActOne}
+              {...tutorialProps('tripwires')}
+            />
+          );
+        }
         if (runConfigRef.current.act1 === 'disguise') {
           return (
             <DisguiseScreen
@@ -1119,16 +1221,25 @@ export default function App() {
             timedOut={act1Record?.timedOut ?? false}
             tripped={act1Record?.variant === 'showroom' && act1Record.tripped}
             disguiseScore={act1Record?.variant === 'disguise' ? act1Record.score : null}
+            tripwires={act1Record?.variant === 'tripwires' ? { score: act1Record.score, sensors: act1Record.sensors, spotted: act1Record.spotted } : null}
             baseBonus={act1Record?.baseBonus ?? 0}
             timingBonus={act1Record?.timingBonus ?? 0}
             bonusCutApplied={act1Record?.bonusCutApplied ?? false}
             ticoApplied={act1Record?.ticoApplied ?? false}
-            crewIds={activeHeistCrew.filter(id => id === 'knuckles' || id === 'tico' || id === 'magpie' || id === 'velvet')}
+            crewIds={activeHeistCrew.filter(id => id === 'knuckles' || id === 'tico' || id === 'magpie' || id === 'velvet' || id === 'lacey')}
             cumulativeGold={act1Bonus}
             onContinue={handleContinueToAct2}
           />
         );
       case 'act2':
+        if (runConfigRef.current.act2 === 'combination') {
+          return (
+            <CombinationScreen
+              onGameEnd={handleCombinationEnd}
+              {...tutorialProps('combination')}
+            />
+          );
+        }
         if (runConfigRef.current.act2 === 'tumblers') {
           return (
             <TumblersScreen
@@ -1160,11 +1271,19 @@ export default function App() {
             cumulativeGold={totalScore}
             vaultResults={act2VaultResults}
             act2Record={act2Record}
-            crewIds={activeHeistCrew.filter(id => id === 'bishop' || id === 'deadlock' || id === 'morrow' || id === 'whisper')}
+            crewIds={activeHeistCrew.filter(id => id === 'bishop' || id === 'deadlock' || id === 'morrow' || id === 'whisper' || id === 'professor')}
             onContinue={handleContinueToAct3}
           />
         );
       case 'act3':
+        if (runConfigRef.current.act3 === 'sewer-tunnels') {
+          return (
+            <SewerTunnelsScreen
+              onGameOver={handleAct3GameOver}
+              {...tutorialProps('sewer-tunnels')}
+            />
+          );
+        }
         if (runConfigRef.current.act3 === 'the-chase') {
           return (
             <ChaseScreen

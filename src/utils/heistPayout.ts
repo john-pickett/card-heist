@@ -1,9 +1,13 @@
 import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER, SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
 import { TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
+import { COMBINATION_BISHOP_MULTIPLIER } from '../constants/museumBalance';
+import { CombinationVault } from '../types/combination';
+import { combinationVaultResult } from './combinationRules';
+import { passesTripwires, tripwiresBaseBonus } from './tripwiresRules';
 import { getLocation } from '../data/locations';
 import { JewelCase } from '../types/jewelCases';
 import { LocationId } from '../types/location';
-import { Act2VaultResult, JewelCaseResult, TumblerSafeResult } from '../types/history';
+import { Act2VaultResult, CombinationVaultResult, JewelCaseResult, TumblerSafeResult } from '../types/history';
 import { TumblerSafe } from '../types/tumblers';
 import { disguiseBaseBonus, passesDisguise } from './disguiseRules';
 import { safeBag } from './tumblerRules';
@@ -137,6 +141,46 @@ export function computeDisguisePayout(params: {
     spotted: !timedOut && !passesDisguise(score),
     ...applyAct1Multipliers(baseBonus, bonusCutActive, ticoActive),
   };
+}
+
+export interface TripwiresPayout extends Act1Payout {
+  spotted: boolean;
+}
+
+// The bonus comes from the entry score; a timeout still pays for what you cleared. No sensor down pays nothing
+export function computeTripwiresPayout(params: {
+  score: number;
+  sensors: number;
+  startTime: number | null;
+  endTime: number | null;
+  timedOut: boolean;
+  bonusCutActive: boolean;
+  ticoActive: boolean;
+}): TripwiresPayout {
+  const { score, sensors, startTime, endTime, timedOut, bonusCutActive, ticoActive } = params;
+  const elapsedMs = !timedOut && startTime !== null && endTime !== null ? endTime - startTime : null;
+  const baseBonus = tripwiresBaseBonus(score, sensors);
+  return {
+    elapsedMs,
+    baseBonus,
+    spotted: !passesTripwires(sensors),
+    ...applyAct1Multipliers(baseBonus, bonusCutActive, ticoActive),
+  };
+}
+
+// Bishop: the richest vault cracked within par pays 2.5x
+export function computeCombinationPayout(
+  vaults: CombinationVault[],
+  bishopActive = false,
+): { score: number; vaultResults: CombinationVaultResult[]; bishopApplied: boolean } {
+  const results = vaults.map(combinationVaultResult);
+  const bishopIndex = bishopActive
+    ? results.reduce((best, r, i) => (r.withinPar && (best === -1 || r.gold > results[best].gold) ? i : best), -1)
+    : -1;
+  const vaultResults = results.map((r, i) =>
+    i === bishopIndex ? { ...r, gold: Math.round(r.gold * COMBINATION_BISHOP_MULTIPLIER), bishopApplied: true } : r,
+  );
+  return { score: vaultResults.reduce((sum, r) => sum + r.gold, 0), vaultResults, bishopApplied: bishopIndex !== -1 };
 }
 
 // Bishop: the richest cracked safe pays 2.5x

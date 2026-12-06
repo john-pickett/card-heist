@@ -40,6 +40,8 @@ export const COMBINATION_VAULTS: {
   { name: "Curator's Safe", slots: 4, dial: ['2', '3', '4', '5', '6', '7'], par: 3, value: 520, step: 180, floor: 100 },
   { name: 'East Wing Vault', slots: 4, dial: ['6', '7', '8', '9', '10', 'J', 'Q', 'K'], par: 4, value: 860, step: 300, floor: 160 },
 ];
+// Bishop: the richest vault cracked within par pays this many times its loot
+export const COMBINATION_BISHOP_MULTIPLIER = 2.5;
 // Smudge Powder: this many ranks that aren't in the code are crossed off one vault's dial
 export const COMBINATION_SMUDGE_RANKS = 3;
 
