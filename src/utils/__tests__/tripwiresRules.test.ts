@@ -102,6 +102,13 @@ describe('tripwiresRules', () => {
     expect(tripwiresBaseBonus(middle.minScore, 1)).toBe(middle.bonus);
   });
 
+  test('higher score tiers always pay more', () => {
+    for (let i = 1; i < TRIPWIRES_BONUS_TIERS.length; i++) {
+      expect(TRIPWIRES_BONUS_TIERS[i].minScore).toBeLessThan(TRIPWIRES_BONUS_TIERS[i - 1].minScore);
+      expect(TRIPWIRES_BONUS_TIERS[i].bonus).toBeLessThan(TRIPWIRES_BONUS_TIERS[i - 1].bonus);
+    }
+  });
+
   test('layout: rows, peaks and each card centred over the two it covers', () => {
     expect([0, 3, 9, 18].map(slotRow)).toEqual([0, 1, 2, 3]);
     expect(slotCenter(18)).toBe(0.5);

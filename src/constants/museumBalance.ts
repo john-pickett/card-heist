@@ -41,7 +41,7 @@ export const COMBINATION_VAULTS: {
   { name: 'East Wing Vault', slots: 4, dial: ['6', '7', '8', '9', '10', 'J', 'Q', 'K'], par: 4, value: 860, step: 300, floor: 160 },
 ];
 // Bishop: the richest vault cracked within par pays this many times its loot
-export const COMBINATION_BISHOP_MULTIPLIER = 2.5;
+export const COMBINATION_BISHOP_MULTIPLIER = 2;
 // Smudge Powder: this many ranks that aren't in the code are crossed off one vault's dial
 export const COMBINATION_SMUDGE_RANKS = 3;
 
@@ -53,10 +53,16 @@ export const TRIPWIRES_SENSOR_POINTS = 50;
 export const TRIPWIRES_CHAIN_POINTS = 5;
 // Clearing all 28 cards adds this per second left on the clock
 export const TRIPWIRES_CLEAR_POINTS_PER_SECOND = 2;
+// Every score from here up grades Excellent on the bridge
+export const TRIPWIRES_EXCELLENT_SCORE = 460;
 // All three sensors with this much time left earns the fast break-in Notoriety bonus
 export const TRIPWIRES_FAST_LEFT_MS = 30_000;
-// Bonus by entry score, once at least one sensor is down
+// Bonus by entry score, once at least one sensor is down. The tiers above 460 leave room for crew and perks to pay
 export const TRIPWIRES_BONUS_TIERS: { minScore: number; bonus: number }[] = [
+  { minScore: 700, bonus: 850 },
+  { minScore: 640, bonus: 750 },
+  { minScore: 580, bonus: 650 },
+  { minScore: 520, bonus: 575 },
   { minScore: 460, bonus: 500 },
   { minScore: 390, bonus: 475 },
   { minScore: 330, bonus: 450 },

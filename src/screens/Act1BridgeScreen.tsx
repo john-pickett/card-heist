@@ -11,7 +11,7 @@ import { ACT1_ARRIVAL, ACT2_PREVIEW, ACT3_PREVIEW } from '../constants/actCopy';
 import { SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
 import { DISGUISE_BONUS_TIERS, DISGUISE_PASS_SCORE } from '../constants/casinoBalance';
 import { ACT1_BONUS_TIERS } from '../utils/heistPayout';
-import { TRIPWIRES_BONUS_TIERS } from '../constants/museumBalance';
+import { TRIPWIRES_BONUS_TIERS, TRIPWIRES_EXCELLENT_SCORE } from '../constants/museumBalance';
 import { SENSOR_SLOTS } from '../utils/tripwiresRules';
 
 type TimingGrade = 'excellent' | 'superb' | 'great' | 'solid' | 'notbad' | 'timeout';
@@ -53,7 +53,9 @@ function getDisguiseRating(score: number, timedOut: boolean): TimingRating {
 function getTripwiresRating(score: number, spotted: boolean): TimingRating {
   if (spotted) return { grade: 'timeout', label: 'Spotted', bonus: 0 };
   const idx = Math.max(0, TRIPWIRES_BONUS_TIERS.findIndex(t => score >= t.minScore));
-  return { ...GRADES[Math.min(idx, GRADES.length - 1)], bonus: TRIPWIRES_BONUS_TIERS[idx].bonus };
+  const excellentIdx = TRIPWIRES_BONUS_TIERS.findIndex(t => t.minScore === TRIPWIRES_EXCELLENT_SCORE);
+  const grade = GRADES[Math.min(Math.max(0, idx - excellentIdx), GRADES.length - 1)];
+  return { ...grade, bonus: TRIPWIRES_BONUS_TIERS[idx].bonus };
 }
 
 const GRADE_COLORS: Record<TimingGrade, string> = {
