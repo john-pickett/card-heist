@@ -11,11 +11,31 @@ import {
   marketTierOpen,
 } from '../marketRules';
 
+import { setMintPreview } from '../../data/locations';
+
 const item = (id: string) => MARKET_ITEMS.find(i => i.id === id)!;
 
 describe('marketRules', () => {
-  test('every item works in at least one game', () => {
-    for (const i of MARKET_ITEMS) expect(i.variants.length).toBeGreaterThan(0);
+  test('every item works in at least one game, or on a job', () => {
+    for (const i of MARKET_ITEMS) {
+      if (i.act === 'The Job') expect(i.locationIds?.length).toBeGreaterThan(0);
+      else expect(i.variants.length).toBeGreaterThan(0);
+    }
+  });
+
+  test('job items are in the market once their location is open, and never in Gear Up', () => {
+    for (const id of ['fixers-call', 'scout-the-job']) {
+      expect(itemInMarket(item(id), 25)).toBe(false);
+      setMintPreview(true);
+      try {
+        expect(itemForSale(item(id), 20)).toBe(true);
+        expect(itemInMarket(item(id), 19)).toBe(false);
+        expect(heistShopItems(MARKET_ITEMS, { act1: 'sneak-in', act2: 'tumblers', act3: 'escape' }, 20).map(i => i.id))
+          .not.toContain(id);
+      } finally {
+        setMintPreview(false);
+      }
+    }
   });
 
   test('Bank items are always in the market', () => {

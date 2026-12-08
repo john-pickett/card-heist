@@ -12,6 +12,7 @@ import {
   locationStatus,
   mintRunConfig,
   rollMintJob,
+  scoutMintJob,
   setMintPreview,
   MINT_READY,
   openLocations,
@@ -100,6 +101,24 @@ describe('locations', () => {
       expect(ACT3_VARIANTS).toContain(job.act3);
       expect([job.act1, job.act2, job.act3]).toContain(getJobModifier(job.modifier).variant);
     }
+  });
+
+  test('scoutMintJob swaps one act for a different game and keeps the heat elsewhere', () => {
+    const job = { act1: 'tripwires', act2: 'tumblers', act3: 'the-chase', modifier: 'trimmed-deck' } as const;
+    for (const r of [0, 0.4, 0.99]) {
+      const scouted = scoutMintJob(job, 'act1', () => r);
+      expect(scouted.act1).not.toBe('tripwires');
+      expect(ACT1_VARIANTS).toContain(scouted.act1);
+      expect(scouted).toMatchObject({ act2: 'tumblers', act3: 'the-chase', modifier: 'trimmed-deck' });
+    }
+  });
+
+  test('scoutMintJob rerolls the heat when it was on the scouted act', () => {
+    const job = { act1: 'tripwires', act2: 'tumblers', act3: 'the-chase', modifier: 'trimmed-deck' } as const;
+    const scouted = scoutMintJob(job, 'act2', () => 0);
+    expect(scouted.act2).toBe('crack-the-vaults');
+    expect([scouted.act1, scouted.act2, scouted.act3]).toContain(getJobModifier(scouted.modifier).variant);
+    expect(scouted.modifier).not.toBe('trimmed-deck');
   });
 
   test('the Mint plays the job it is given', () => {

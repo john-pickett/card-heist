@@ -1,4 +1,5 @@
 import {
+  ActVariants,
   Act1VariantId,
   Act2VariantId,
   Act3VariantId,
@@ -8,7 +9,7 @@ import {
   MintJob,
   RunConfig,
 } from '../types/location';
-import { rollJobModifier } from './jobModifiers';
+import { getJobModifier, rollJobModifier } from './jobModifiers';
 
 export const ACT1_VARIANTS: Act1VariantId[] = ['sneak-in', 'showroom', 'disguise', 'tripwires'];
 export const ACT2_VARIANTS: Act2VariantId[] = ['crack-the-vaults', 'jewel-cases', 'tumblers', 'combination'];
@@ -137,6 +138,15 @@ function pickFrom<T extends string>(pool: T[], random: () => number): T {
 export function rollMintJob(random: () => number = Math.random): MintJob {
   const acts = { act1: pickFrom(ACT1_VARIANTS, random), act2: pickFrom(ACT2_VARIANTS, random), act3: pickFrom(ACT3_VARIANTS, random) };
   return { ...acts, modifier: rollJobModifier(acts, random) };
+}
+
+// Swap one act's game for a different one. A modifier on that act rerolls over the new job
+export function scoutMintJob(job: MintJob, act: keyof ActVariants, random: () => number = Math.random): MintJob {
+  const pool: string[] = act === 'act1' ? ACT1_VARIANTS : act === 'act2' ? ACT2_VARIANTS : ACT3_VARIANTS;
+  const others = pool.filter(v => v !== job[act]);
+  const acts = { act1: job.act1, act2: job.act2, act3: job.act3, [act]: pickFrom(others, random) } as ActVariants;
+  const heatOnAct = getJobModifier(job.modifier).variant === job[act];
+  return { ...acts, modifier: heatOnAct ? rollJobModifier(acts, random) : job.modifier };
 }
 
 export function mintRunConfig({ modifier, ...acts }: MintJob): RunConfig {

@@ -2,6 +2,8 @@ import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { LOCATIONS, locationStatus } from '../data/locations';
 import { useHistoryStore } from '../store/historyStore';
+import { FIXERS_CALL_ID, SCOUT_THE_JOB_ID } from '../data/marketItems';
+import { useInventoryStore } from '../store/inventoryStore';
 import { useMintStore } from '../store/mintStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useTipStore } from '../store/tipStore';
@@ -25,6 +27,10 @@ export function JobBoardList({ onSelect }: Props) {
   const mintJob = useMintStore(s => s.job);
   const rerollPrice = mintRerollPrice(useMintStore(s => s.rerolls));
   const rerollJob = useMintStore(s => s.rerollJob);
+  const callFixer = useMintStore(s => s.callFixer);
+  const scoutAct = useMintStore(s => s.scoutAct);
+  const inventory = useInventoryStore(s => s.items);
+  const owned = (id: string) => inventory.find(e => e.itemId === id)?.quantity ?? 0;
 
   // Tonight's job is rolled the first time the Mint's card is shown, then kept until it's played
   useEffect(() => {
@@ -47,6 +53,10 @@ export function JobBoardList({ onSelect }: Props) {
               rerollPrice={rerollPrice}
               canAffordReroll={availableGold >= rerollPrice}
               onRework={() => rerollJob()}
+              fixerCount={owned(FIXERS_CALL_ID)}
+              scoutCount={owned(SCOUT_THE_JOB_ID)}
+              onFixer={() => callFixer()}
+              onScout={act => scoutAct(act)}
             />
           ) : undefined}
         />

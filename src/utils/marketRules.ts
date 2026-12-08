@@ -9,7 +9,8 @@ export function playableVariants(notorietyLevel: number): Set<GameVariantId> {
   return out;
 }
 
-export function itemInMarket(item: Pick<MarketItemDefinition, 'variants'>, notorietyLevel: number): boolean {
+export function itemInMarket(item: Pick<MarketItemDefinition, 'variants' | 'locationIds'>, notorietyLevel: number): boolean {
+  if (item.locationIds) return item.locationIds.some(id => openLocations(notorietyLevel).includes(id));
   const playable = playableVariants(notorietyLevel);
   return item.variants.some(v => playable.has(v));
 }
@@ -24,7 +25,7 @@ export function marketTierOpen(tierId: MarketTierId, notorietyLevel: number, leg
 }
 
 export function itemForSale(
-  item: Pick<MarketItemDefinition, 'variants' | 'premiumTierId'>,
+  item: Pick<MarketItemDefinition, 'variants' | 'premiumTierId' | 'locationIds'>,
   notorietyLevel: number,
   legacyUnlockedTiers: string[] = [],
 ): boolean {

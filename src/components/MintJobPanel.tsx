@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { MintJob } from '../types/location';
+import { ActVariants, MintJob } from '../types/location';
 import { mintJobRows } from '../utils/mintJob';
 import theme from '../theme';
 
@@ -9,22 +9,39 @@ interface Props {
   rerollPrice: number;
   canAffordReroll: boolean;
   onRework: () => void;
+  fixerCount: number;
+  scoutCount: number;
+  onFixer: () => void;
+  onScout: (act: keyof ActVariants) => void;
 }
 
+type Pending = 'rework' | 'fixer' | 'scout' | null;
+
 // Tonight's Mint job on its Job Board card. Reworking asks once before it takes the gold
-export function MintJobPanel({ job, rerollPrice, canAffordReroll, onRework }: Props) {
-  const [confirming, setConfirming] = useState(false);
+export function MintJobPanel({ job, rerollPrice, canAffordReroll, onRework, fixerCount, scoutCount, onFixer, onScout }: Props) {
+  const [pending, setPending] = useState<Pending>(null);
   const price = `${rerollPrice.toLocaleString()} gold`;
+  const confirm = (action: () => void) => () => {
+    setPending(null);
+    action();
+  };
 
   return (
     <View style={styles.box}>
       <Text style={styles.heading}>TONIGHT'S JOB</Text>
       {mintJobRows(job).map(row => (
         <View key={row.act} style={styles.row}>
-          <Text style={styles.game}>
-            <Text style={styles.act}>{row.act} · </Text>
-            {row.game}
-          </Text>
+          <View style={styles.rowHeader}>
+            <Text style={styles.game}>
+              <Text style={styles.act}>{row.act} · </Text>
+              {row.game}
+            </Text>
+            {pending === 'scout' && (
+              <TouchableOpacity style={styles.scoutChip} onPress={confirm(() => onScout(row.key))} activeOpacity={0.85}>
+                <Text style={styles.buttonConfirmText}>🎯 Scout</Text>
+              </TouchableOpacity>
+            )}
+          </View>
           {row.heat && (
             <Text style={styles.heat}>
               <Text style={styles.heatName}>🔥 {row.heat.name}: </Text>
@@ -33,34 +50,55 @@ export function MintJobPanel({ job, rerollPrice, canAffordReroll, onRework }: Pr
           )}
         </View>
       ))}
-      {confirming ? (
-        <View style={styles.confirmRow}>
+      {pending === 'rework' || pending === 'fixer' ? (
+        <View style={styles.buttonRow}>
           <TouchableOpacity
             style={[styles.button, styles.buttonConfirm]}
-            onPress={() => {
-              setConfirming(false);
-              onRework();
-            }}
+            onPress={confirm(pending === 'rework' ? onRework : onFixer)}
             activeOpacity={0.85}
           >
-            <Text style={styles.buttonConfirmText}>Pay {price}</Text>
+            <Text style={styles.buttonConfirmText}>{pending === 'rework' ? `Pay ${price}` : "Use Fixer's Call"}</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={styles.button} onPress={() => setConfirming(false)} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.button} onPress={() => setPending(null)} activeOpacity={0.85}>
             <Text style={styles.buttonText}>Keep this job</Text>
           </TouchableOpacity>
         </View>
-      ) : (
-        <TouchableOpacity
-          style={[styles.button, !canAffordReroll && styles.buttonDisabled]}
-          onPress={() => setConfirming(true)}
-          disabled={!canAffordReroll}
-          activeOpacity={0.85}
-        >
-          <Text style={styles.buttonText}>Rework the job · {price}</Text>
+      ) : pending === 'scout' ? (
+        <TouchableOpacity style={styles.button} onPress={() => setPending(null)} activeOpacity={0.85}>
+          <Text style={styles.buttonText}>Keep this job</Text>
         </TouchableOpacity>
+      ) : (
+        <>
+          <TouchableOpacity
+            style={[styles.button, !canAffordReroll && styles.buttonDisabled]}
+            onPress={() => setPending('rework')}
+            disabled={!canAffordReroll}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.buttonText}>Rework the job · {price}</Text>
+          </TouchableOpacity>
+          {(fixerCount > 0 || scoutCount > 0) && (
+            <View style={styles.buttonRow}>
+              {fixerCount > 0 && (
+                <TouchableOpacity style={styles.button} onPress={() => setPending('fixer')} activeOpacity={0.85}>
+                  <Text style={styles.buttonText}>☎️ Fixer's Call ×{fixerCount}</Text>
+                </TouchableOpacity>
+              )}
+              {scoutCount > 0 && (
+                <TouchableOpacity style={styles.button} onPress={() => setPending('scout')} activeOpacity={0.85}>
+                  <Text style={styles.buttonText}>🎯 Scout the Job ×{scoutCount}</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          )}
+        </>
       )}
       <Text style={styles.terms}>
-        {canAffordReroll ? 'New games and new heat. Each rework costs more.' : `Need ${price} to rework the job.`}
+        {pending === 'scout'
+          ? 'Pick the act to swap for a different game.'
+          : canAffordReroll
+            ? 'New games and new heat. Each rework costs more.'
+            : `Need ${price} to rework the job.`}
       </Text>
     </View>
   );
@@ -101,9 +139,20 @@ const styles = StyleSheet.create({
     color: theme.colors.errorRed,
     fontWeight: theme.fontWeights.bold,
   },
-  confirmRow: {
+  buttonRow: {
     flexDirection: 'row',
     gap: theme.spacing.sm,
+  },
+  rowHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  scoutChip: {
+    backgroundColor: theme.colors.gold,
+    borderRadius: theme.radii.md,
+    paddingVertical: theme.spacing.xs,
+    paddingHorizontal: theme.spacing.md,
   },
   button: {
     flex: 1,

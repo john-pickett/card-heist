@@ -1,5 +1,6 @@
 import { MintJob } from '../../types/location';
 import { useHistoryStore } from '../historyStore';
+import { useInventoryStore } from '../inventoryStore';
 import { useMintStore } from '../mintStore';
 
 const JOB: MintJob = { act1: 'disguise', act2: 'combination', act3: 'rooftop-run', modifier: 'sharp-eyes' };
@@ -13,7 +14,10 @@ function sequence(values: number[]): () => number {
 function resetStores(gold: number, overrides: Partial<ReturnType<typeof useMintStore.getState>> = {}) {
   useHistoryStore.setState({ records: [], lifetimeGold: gold, spentGold: 0, unlockedPremiumTiers: [] });
   useMintStore.setState({ job: null, rerolls: 0, rerollGold: 0, ...overrides });
+  useInventoryStore.setState({ items: [] });
 }
+
+const quantity = (id: string) => useInventoryStore.getState().items.find(e => e.itemId === id)?.quantity ?? 0;
 
 describe('mintStore', () => {
   beforeEach(() => resetStores(10_000));
@@ -67,5 +71,39 @@ describe('mintStore', () => {
     expect(job.act1).toBe('sneak-in');
     expect(rerollGold).toBe(0);
     expect(useMintStore.getState().job).toBeNull();
+  });
+
+  test("Fixer's Call rolls a new job for free, uses the item and keeps the rework price", () => {
+    resetStores(10_000, { job: JOB, rerolls: 1, rerollGold: 500 });
+    useInventoryStore.setState({ items: [{ itemId: 'fixers-call', quantity: 2 }] });
+    expect(useMintStore.getState().callFixer(() => 0)).toBe(true);
+    expect(useMintStore.getState()).toMatchObject({
+      job: { act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape', modifier: 'silent-alarm' },
+      rerolls: 1,
+      rerollGold: 500,
+    });
+    expect(quantity('fixers-call')).toBe(1);
+    expect(useHistoryStore.getState().spentGold).toBe(0);
+  });
+
+  test('Scout the Job swaps one act and uses the item', () => {
+    resetStores(10_000, { job: JOB });
+    useInventoryStore.setState({ items: [{ itemId: 'scout-the-job', quantity: 1 }] });
+    expect(useMintStore.getState().scoutAct('act3', () => 0)).toBe(true);
+    expect(useMintStore.getState().job).toEqual({ ...JOB, act3: 'escape' });
+    expect(quantity('scout-the-job')).toBe(0);
+  });
+
+  test('job items do nothing without the item or a job', () => {
+    resetStores(10_000, { job: JOB });
+    expect(useMintStore.getState().callFixer()).toBe(false);
+    expect(useMintStore.getState().scoutAct('act1')).toBe(false);
+    expect(useMintStore.getState().job).toBe(JOB);
+    resetStores(10_000);
+    useInventoryStore.setState({ items: [{ itemId: 'fixers-call', quantity: 1 }, { itemId: 'scout-the-job', quantity: 1 }] });
+    expect(useMintStore.getState().callFixer()).toBe(false);
+    expect(useMintStore.getState().scoutAct('act1')).toBe(false);
+    expect(quantity('fixers-call')).toBe(1);
+    expect(quantity('scout-the-job')).toBe(1);
   });
 });

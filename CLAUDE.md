@@ -118,8 +118,9 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `mintStore` holds a `MintJob` (`rollMintJob` in `locations.ts`) from the moment it's shown until a Mint heist starts with it (`takeJob`); leaving never rerolls it for free
 - `rerollJob` charges `mintRerollPrice(rerolls)` (500 → 1,000 → 2,000, then 2,000; `MINT_REROLL_PRICES`) through `historyStore.spendGold`. The price resets when the job is taken. Reroll gold is never refunded
 - The Mint's Job Board card shows the job and Rework the job (`MintJobPanel`, rows from `mintJobRows`); `JobBoardList` rolls it on first show. Reworking asks once before charging. Game Over shows the reroll gold
+- Job items (`act: 'The Job'`, `locationIds: ['mint']`, no `variants`): Fixer's Call (`callFixer`, a free full rework that leaves the price alone) and Scout the Job (`scoutAct`, swaps one act for a different game via `scoutMintJob`; heat on that act rerolls). Used up only when the job changes. `itemInMarket` shows them once their location is open; they never reach Gear Up or the perk pickers
 - `buildRunConfig('mint', random, job)` plays the given job. App's `beginHeistAt` takes the job, and the record carries `rerollGold`
-- Sim campaigns rework poor jobs with `ShopPolicy.mintRerolls`: each bot values games and modifiers from its own fresh Mint heists (`src/sim/mintJobs.ts`). `scripts/sim/mintRerolls.ts` compares the same jobs as rolled and reworked
+- Sim campaigns rework poor jobs with `ShopPolicy.mintRerolls`: each bot values games and modifiers from its own fresh Mint heists (`src/sim/mintJobs.ts`); `takeMintJob` uses Fixer's Call, then Scout the Job on the weakest act, then paid rerolls. `scripts/sim/mintRerolls.ts` compares the same jobs as rolled, reworked, and with each item in hand
 
 ### Notoriety & Obols
 

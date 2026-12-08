@@ -22,7 +22,8 @@ import { dist, Dist, rate } from './stats';
 import { crewMet, crewWorksAt, hideoutOpen } from '../utils/crewRules';
 import { blackMarketOpen, itemForSale, marketTierOpen } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
-import { MintJob } from '../types/location';
+import { ActVariants, MintJob } from '../types/location';
+import { getJobModifier } from '../data/jobModifiers';
 import { mintRerollPrice } from '../utils/mintJob';
 import { MintJobValues, mintJobValue, mintJobValuesFrom, MintRerollPolicy } from './mintJobs';
 
@@ -273,7 +274,7 @@ export interface CampaignResult {
   bankedGold: number[];
   milestones: Record<Milestone, number | null>;
   spend: { consumables: number; crew: number; locationFees: number; mintRerolls: number };
-  mint: { jobs: number; rerolls: number };
+  mint: { jobs: number; rerolls: number; fixerCalls: number; scouts: number };
   itemsBought: Record<string, number>;
   heistsByLocation: Partial<Record<LocationId, number>>;
   xp: number[];
@@ -377,25 +378,52 @@ export function mintJobValuesFor(profile: SkillProfile, clock: SimClock): MintJo
 }
 
 // Rework tonight's job while it looks poor and a reroll is affordable, keeping the fee in hand
+export interface MintJobTaken {
+  job: MintJob;
+  rerollGold: number;
+  rerolls: number;
+  fixerCalls: number;
+  scouts: number;
+}
+
+// Rework tonight's job while it looks poor: Fixer's Call first, then Scout the Job on the weakest act,
+// then paid rerolls while affordable, keeping the fee in hand
 export function takeMintJob(
   policy: MintRerollPolicy | null,
   values: MintJobValues | null,
   fee: number,
   random: () => number,
-): { job: MintJob; rerollGold: number; rerolls: number } {
+): MintJobTaken {
   const store = useMintStore.getState;
-  let job = store().ensureJob(random);
-  let rerolls = 0;
+  const counts = { rerolls: 0, fixerCalls: 0, scouts: 0 };
+  store().ensureJob(random);
   if (policy && values) {
-    while (mintJobValue(job, values) < policy.rerollBelow) {
+    while (mintJobValue(store().job!, values) < policy.rerollBelow) {
+      if (store().callFixer(random)) {
+        counts.fixerCalls++;
+        continue;
+      }
+      if (store().scoutAct(weakestAct(store().job!, values), random)) {
+        counts.scouts++;
+        continue;
+      }
       const price = mintRerollPrice(store().rerolls);
       if (price > policy.maxPrice || availableGold() - fee < price) break;
       if (!store().rerollJob(random)) break;
-      job = store().job!;
-      rerolls++;
+      counts.rerolls++;
     }
   }
-  return { ...store().takeJob(random), rerolls };
+  return { ...store().takeJob(random), ...counts };
+}
+
+function weakestAct(job: MintJob, values: MintJobValues): keyof ActVariants {
+  const acts: (keyof ActVariants)[] = ['act1', 'act2', 'act3'];
+  const worth = (act: keyof ActVariants) => {
+    const game = job[act];
+    const heat = getJobModifier(job.modifier).variant === game ? (values.modifiers[job.modifier] ?? 0) : 0;
+    return (values.games[game] ?? 0) + heat;
+  };
+  return acts.reduce((worst, act) => (worth(act) < worth(worst) ? act : worst));
 }
 
 export function runCampaign(params: {
@@ -417,7 +445,7 @@ export function runCampaign(params: {
     bankedGold: [],
     milestones: { marketEntry: null, tier1: null, tier2: null, firstCrew: null, allCrew: null },
     spend: { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0 },
-    mint: { jobs: 0, rerolls: 0 },
+    mint: { jobs: 0, rerolls: 0, fixerCalls: 0, scouts: 0 },
     itemsBought: {},
     heistsByLocation: {},
     xp: [],
@@ -438,6 +466,8 @@ export function runCampaign(params: {
     if (mint) {
       campaign.mint.jobs++;
       campaign.mint.rerolls += mint.rerolls;
+      campaign.mint.fixerCalls += mint.fixerCalls;
+      campaign.mint.scouts += mint.scouts;
       campaign.spend.mintRerolls += mint.rerollGold;
     }
     if (fee > 0) {

@@ -6,7 +6,34 @@ export const BLACK_MARKET_LEVEL = 3;
 export const MARKET_TIER_LEVELS: Record<MarketTierId, number> = { tier1: 3, tier2: 5 };
 export const MARKET_TIER_IDS: MarketTierId[] = ['tier1', 'tier2'];
 
+export const FIXERS_CALL_ID = 'fixers-call';
+export const SCOUT_THE_JOB_ID = 'scout-the-job';
+
 export const MARKET_ITEMS: MarketItemDefinition[] = [
+  {
+    id: FIXERS_CALL_ID,
+    act: 'The Job',
+    icon: '☎️',
+    title: "Fixer's Call",
+    flavor: 'Someone owes you. Tonight they pay up.',
+    effect: "A free rework of tonight's Mint job. Doesn't raise the rework price.",
+    cost: 300,
+    type: 'tool',
+    variants: [],
+    locationIds: ['mint'],
+  },
+  {
+    id: SCOUT_THE_JOB_ID,
+    act: 'The Job',
+    icon: '🎯',
+    title: 'Scout the Job',
+    flavor: 'A week of watching, for one better way in.',
+    effect: "Swap one act of tonight's Mint job for a different game. The heat rerolls if it was on that act.",
+    cost: 600,
+    type: 'tool',
+    variants: [],
+    locationIds: ['mint'],
+  },
   {
     id: 'inside-tip',
     act: 'Act One',
@@ -573,4 +600,4 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
   },
 ];
 
-export const MARKET_ACT_ORDER: MarketItemDefinition['act'][] = ['Act One', 'Act Two', 'Act Three'];
+export const MARKET_ACT_ORDER: MarketItemDefinition['act'][] = ['The Job', 'Act One', 'Act Two', 'Act Three'];
