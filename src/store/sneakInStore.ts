@@ -15,6 +15,8 @@ import {
   SneakInSolutionEntry,
   SneakInState,
 } from '../types/sneakin';
+import { modifierActive } from './jobStore';
+import { SILENT_ALARM_TIME_MS } from '../constants/modifierBalance';
 
 let instanceCounter = 0;
 function nextId(): string {
@@ -196,7 +198,7 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
       endTime: null,
       totalMoves: 0,
       solution,
-      timeBonusMs: 0,
+      timeBonusMs: modifierActive('silent-alarm') ? SILENT_ALARM_TIME_MS : 0,
       insideTipHint: null,
       blueprintHint: null,
       freezeUntilMs: null,

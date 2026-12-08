@@ -2,6 +2,8 @@ import { create } from 'zustand';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Rank } from '../types/card';
 import { useCrewStore } from './crewStore';
+import { modifierActive } from './jobStore';
+import { DOUBLE_PATROL_ALERT_START } from '../constants/modifierBalance';
 import {
   ESCAPE_EXIT_POSITION,
   ESCAPE_POLICE_ALERT_THRESHOLD,
@@ -233,6 +235,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       deck,
       playerHand,
       policeHand: [],
+      policeAlertLevel: modifierActive('double-patrol') ? DOUBLE_PATROL_ALERT_START : 0,
       fingersActive,
     });
   },

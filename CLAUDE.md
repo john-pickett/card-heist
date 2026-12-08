@@ -76,6 +76,7 @@ export const useMyStore = create<StoreState>()(
 - `notorietyStore` — Notoriety XP, rewarded level, calling-card flag, persisted
 - `obolStore` — Obol balance plus earned/purchased/spent totals, persisted
 - `tipStore` — The active tonight-only tip and heists since the last one, persisted
+- `jobStore` — Tonight's job modifiers (not persisted); App and the sim set it from the run, act stores read it in `initGame`
 
 ### Navigation
 
@@ -103,6 +104,14 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - The entry fee ("crew expenses") is paid when the heist starts and refunded only if the player cancels in Act 1
 - Payouts use `locationHaul(runScore(act1, act2, run), locationId)` (score × the location's multiplier) before the win/loss rate — in App and the sim. At the Mint, `runScore` scales each game's score by its factor in `src/constants/mintBalance.ts` so every game pays at Museum level
 - First visit to a location shows its story (`src/constants/locationStories.ts`); seen intros live in `notorietyStore.locationIntrosSeen`
+
+### Job Modifiers ("heat")
+
+- One per game in `src/data/jobModifiers.ts`, numbers in `src/constants/modifierBalance.ts`. The Mint's `buildRunConfig` rolls one onto `RunConfig.modifiers`; Bankrolled jobs will reuse them
+- App's `setRun` and the sim's `runHeist` copy the run's modifiers into `jobStore`. Each act store reads `modifierActive(id)` in `initGame` and copies the changed number into its own state (e.g. `passScore`, `poolSize`, `appraiserActive`); screens and bots read that state, never the modifier
+- Prefer modifiers that only move starting numbers. The Disguise pass mark and The Appraiser also reach the payout (`computeDisguisePayout`'s `passScore`, `jewelHandGold`)
+- Recorded on `HeistRecord.modifiers`; named on the bridges (`HeatNotice`) and Game Over
+- A new game needs at least one modifier, wired into its store's `initGame`, with a case in `src/store/__tests__/jobModifiers.test.ts`
 
 ### Notoriety & Obols
 
@@ -268,6 +277,7 @@ export default function MyScreen({ onComplete }: Props) {
 - Each act is reseeded independently per heist so ROI comparisons stay paired
 - `--location <id>` runs heists at a location; unbuilt locations are refused
 - `--mint` opens the Mint in the sim while `MINT_READY` is false (`setMintPreview`), for tuning it
+- `scripts/sim/modifiers.ts` measures each job modifier: paired same-seed heists at the game's home location, with and without it (`runHeist`'s `modifiers` override)
 - Progression campaigns climb to the best open location whose fee is at most 25% of banked gold (`pickLocation`); `--location` pins one instead
 - Obol spending follows an `ObolPolicy`: none in `fresh`, retry + buy out hauls of 2,000+ in `progression`; `roi` reports gold per Obol for each option
 - A new act variant needs a bot driving its store, a profile entry in `profiles.ts`, and a case in `playActNVariant` in `src/sim/heist.ts`

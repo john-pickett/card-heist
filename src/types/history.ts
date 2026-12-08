@@ -1,3 +1,4 @@
+import { JobModifierId } from './jobModifier';
 import { PokerHand } from './jewelCases';
 import { ActVariants, LocationId } from './location';
 import { SecondChanceState } from './secondChance';
@@ -99,6 +100,7 @@ export interface DisguiseRecord {
   timedOut: boolean;
   spotted: boolean; // finished the grid below the pass score
   score: number;
+  passScore?: number; // absent on records from before job modifiers: the standard pass score
   baseBonus: number;
   timingBonus: number; // final bonus after bonus-cut and/or Tico multipliers
   bonusCutApplied: boolean;
@@ -199,5 +201,6 @@ export interface HeistRecord {
   secondChance?: SecondChanceState; // absent when no Obols were spent
   entryFee?: number; // gold paid to start; absent on free (Bank) heists
   tipBonus?: number; // tip gold paid on top of the haul; absent when none was paid
+  modifiers?: JobModifierId[]; // job modifiers in play; absent when there were none
   durationMs: number;
 }

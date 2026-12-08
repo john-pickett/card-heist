@@ -11,6 +11,8 @@ import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Suit } from '../types/card';
 import { RooftopActions, RooftopCard, RooftopState } from '../types/rooftop';
 import { useCrewStore } from './crewStore';
+import { modifierActive } from './jobStore';
+import { SPOTTER_HAND_CUT } from '../constants/modifierBalance';
 import { useInventoryStore } from './inventoryStore';
 
 let instanceCounter = 0;
@@ -102,9 +104,10 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       if (parkourActive) useInventoryStore.getState().removeItem('parkour');
       const crew = useCrewStore.getState().activeHeistCrew;
       let deck = shuffleDeck(createDeck()).map(toInstance);
-      const playerHand = deck.slice(0, ROOFTOP_HAND_SIZE);
-      const policeHand = deck.slice(ROOFTOP_HAND_SIZE, ROOFTOP_HAND_SIZE * 2);
-      deck = deck.slice(ROOFTOP_HAND_SIZE * 2);
+      const handSize = ROOFTOP_HAND_SIZE - (modifierActive('spotter') ? SPOTTER_HAND_CUT : 0);
+      const playerHand = deck.slice(0, handSize);
+      const policeHand = deck.slice(handSize, handSize + ROOFTOP_HAND_SIZE);
+      deck = deck.slice(handSize + ROOFTOP_HAND_SIZE);
       // Never open on a wild 8
       const startIdx = deck.findIndex(c => c.card.rank !== '8');
       const starter = deck[startIdx];

@@ -26,6 +26,8 @@ import {
   stepRace,
 } from '../utils/sewerRules';
 import { useInventoryStore } from './inventoryStore';
+import { modifierActive } from './jobStore';
+import { FLOODED_TUNNEL_POLICE_MOVES } from '../constants/modifierBalance';
 
 const emptyBoard = (): SewerBoard => ({
   columns: [],
@@ -89,12 +91,15 @@ export const useSewerTunnelsStore = create<SewerTunnelsState & SewerTunnelsActio
     const fingersActive = activeCrewIds.includes('fingers');
     const cellCount = stormDrainActive ? SEWER_STORM_DRAIN_CELLS : SEWER_FREE_CELLS;
     const movesPerSection = ratKingActive ? SEWER_RAT_KING_MOVES_PER_SECTION : SEWER_MOVES_PER_POLICE_SECTION;
-    const race: SewerRace = { policeSteps: 0, bonusSections: 0, smokeMovesLeft: 0, movesPerSection };
+    // Flooded Tunnel: the police start with a head start of a few moves
+    const policeSteps = modifierActive('flooded-tunnel') ? FLOODED_TUNNEL_POLICE_MOVES : 0;
+    const race: SewerRace = { policeSteps, bonusSections: 0, smokeMovesLeft: 0, movesPerSection };
     const board = fingersActive ? fingersDeal(cellCount, race) : dealSewer(cellCount);
     set({
       ...INITIAL_STATE,
       board,
       movesPerSection,
+      policeSteps,
       phase: settle(board, race),
       closestGap: policeGap({ ...race, board }),
       stormDrainActive,

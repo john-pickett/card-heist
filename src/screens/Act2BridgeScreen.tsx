@@ -10,6 +10,10 @@ import { TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
 import { COMBINATION_BISHOP_MULTIPLIER } from '../constants/museumBalance';
 import { ACT2_DEPARTURE } from '../constants/actCopy';
 import { VARIANT_NAMES } from '../data/locations';
+import { HeatNotice } from '../components/HeatNotice';
+import { JobModifierId } from '../types/jobModifier';
+import { Act3VariantId } from '../types/location';
+import { MintRates } from '../utils/heistPayout';
 import theme from '../theme';
 
 interface Props {
@@ -19,6 +23,10 @@ interface Props {
   vaultResults: Act2VaultResult[];
   act2Record: Act2Record | null;
   crewIds: CrewMemberId[];
+  // The Mint's rates for tonight's games; act gold here is already at these rates
+  mintRates?: MintRates | null;
+  modifiers?: JobModifierId[];
+  act3Variant?: Act3VariantId;
   onContinue: () => void;
 }
 
@@ -29,6 +37,9 @@ export function Act2BridgeScreen({
   vaultResults,
   act2Record,
   crewIds,
+  mintRates = null,
+  modifiers,
+  act3Variant,
   onContinue,
 }: Props) {
   const vaultRecord = act2Record?.variant === 'crack-the-vaults' ? act2Record : null;
@@ -271,11 +282,11 @@ export function Act2BridgeScreen({
 
         <View style={styles.panel}>
           <View style={styles.row}>
-            <Text style={styles.label}>Act 1 gold</Text>
+            <Text style={styles.label}>Act 1 gold{mintRates ? ` (Mint ×${mintRates.act1})` : ''}</Text>
             <Text style={styles.value}>{act1Gold}</Text>
           </View>
           <View style={styles.row}>
-            <Text style={styles.label}>Act 2 gold</Text>
+            <Text style={styles.label}>Act 2 gold{mintRates ? ` (Mint ×${mintRates.act2})` : ''}</Text>
             <Text style={styles.value}>{act2Gold}</Text>
           </View>
           <View style={styles.divider} />
@@ -291,6 +302,7 @@ export function Act2BridgeScreen({
             Act 3 is all escape. Your total gold becomes your stake, and your route decisions
             determine whether you keep the full payout or lose part of the take.
           </Text>
+          {act3Variant && <HeatNotice modifiers={modifiers} variants={[act3Variant]} />}
         </View>
       </ScrollView>
 

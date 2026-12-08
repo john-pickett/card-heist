@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { HeatNotice } from '../components/HeatNotice';
+import { JobModifierId } from '../types/jobModifier';
 import theme from '../theme';
 import { SneakInSolutionModal } from '../components/SneakInSolutionModal';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
@@ -42,10 +44,10 @@ function getTimingRating(elapsedMs: number, failed: boolean, tripped: boolean, t
 }
 
 // The Disguise is graded by points over the pass line, not by time
-function getDisguiseRating(score: number, timedOut: boolean): TimingRating {
+function getDisguiseRating(score: number, timedOut: boolean, passScore: number): TimingRating {
   if (timedOut) return { grade: 'timeout', label: 'Time Ran Out', bonus: 0 };
-  if (score < DISGUISE_PASS_SCORE) return { grade: 'timeout', label: 'Spotted', bonus: 0 };
-  const idx = Math.max(0, DISGUISE_BONUS_TIERS.findIndex(t => score - DISGUISE_PASS_SCORE >= t.minOver));
+  if (score < passScore) return { grade: 'timeout', label: 'Spotted', bonus: 0 };
+  const idx = Math.max(0, DISGUISE_BONUS_TIERS.findIndex(t => score - passScore >= t.minOver));
   return { ...GRADES[Math.min(idx, GRADES.length - 1)], bonus: DISGUISE_BONUS_TIERS[idx].bonus };
 }
 
@@ -72,6 +74,7 @@ interface Props {
   timedOut: boolean;
   tripped?: boolean;
   disguiseScore?: number | null;
+  disguisePassScore?: number;
   tripwires?: { score: number; sensors: number; spotted: boolean } | null;
   variants: ActVariants;
   baseBonus: number;
@@ -80,16 +83,19 @@ interface Props {
   ticoApplied: boolean;
   crewIds: CrewMemberId[];
   cumulativeGold: number;
+  // The Mint's rate for this act's game; absent elsewhere
+  mintRate?: number;
+  modifiers?: JobModifierId[];
   onContinue: () => void;
 }
 
-export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguiseScore = null, tripwires = null, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, onContinue }: Props) {
+export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguiseScore = null, disguisePassScore = DISGUISE_PASS_SCORE, tripwires = null, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, mintRate, modifiers, onContinue }: Props) {
   const tiers = variants.act1 === 'showroom' ? SHOWROOM_BONUS_TIERS : ACT1_BONUS_TIERS;
   const rating =
     tripwires !== null
       ? getTripwiresRating(tripwires.score, tripwires.spotted)
       : disguiseScore !== null
-      ? getDisguiseRating(disguiseScore, timedOut)
+      ? getDisguiseRating(disguiseScore, timedOut, disguisePassScore)
       : getTimingRating(elapsedMs ?? 0, timedOut || tripped, tripped, tiers);
   const sneakInSolution = useSneakInStore(s => s.solution);
   const solution = variants.act1 === 'sneak-in' ? sneakInSolution : null;
@@ -117,7 +123,7 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguis
             </>
           ) : disguiseScore !== null ? (
             <>
-              <Text style={styles.perfTimeLabel}>{timedOut ? "TIME'S UP" : `DISGUISE SCORE · ${DISGUISE_PASS_SCORE} TO PASS`}</Text>
+              <Text style={styles.perfTimeLabel}>{timedOut ? "TIME'S UP" : `DISGUISE SCORE · ${disguisePassScore} TO PASS`}</Text>
               <Text style={styles.perfTimeValue}>{timedOut ? '—' : disguiseScore}</Text>
             </>
           ) : (
@@ -173,6 +179,12 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguis
         </View>
 
         <View style={styles.panel}>
+          {mintRate !== undefined && (
+            <View style={styles.row}>
+              <Text style={styles.label}>Mint rate</Text>
+              <Text style={styles.label}>×{mintRate}</Text>
+            </View>
+          )}
           <View style={styles.row}>
             <Text style={styles.label}>Run gold so far</Text>
             <Text style={styles.bonus}>{cumulativeGold} gold</Text>
@@ -183,6 +195,7 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguis
           <Text style={styles.expectTitle}>What comes next</Text>
           <Text style={styles.expectText}>{ACT2_PREVIEW[variants.act2]}</Text>
           <Text style={styles.expectText}>{ACT3_PREVIEW[variants.act3]}</Text>
+          <HeatNotice modifiers={modifiers} variants={[variants.act2, variants.act3]} />
         </View>
       </ScrollView>
 

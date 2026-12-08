@@ -53,7 +53,7 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
       if (heist.act1.elapsedMs !== null && heist.act1.elapsedMs <= SHOWROOM_FAST_MS) fastBreakIn = FAST_BREAK_IN_XP;
       break;
     case 'disguise':
-      if (!heist.act1.timedOut && heist.act1.score >= DISGUISE_PASS_SCORE + DISGUISE_SHARP_OVER) fastBreakIn = FAST_BREAK_IN_XP;
+      if (!heist.act1.timedOut && heist.act1.score >= (heist.act1.passScore ?? DISGUISE_PASS_SCORE) + DISGUISE_SHARP_OVER) fastBreakIn = FAST_BREAK_IN_XP;
       break;
     case 'tripwires':
       if (heist.act1.sensors === SENSOR_SLOTS.length && heist.act1.remainingMs >= TRIPWIRES_FAST_LEFT_MS) fastBreakIn = FAST_BREAK_IN_XP;

@@ -17,6 +17,8 @@ import {
   TRIPWIRES_SLOTS,
 } from '../utils/tripwiresRules';
 import { useInventoryStore } from './inventoryStore';
+import { modifierActive } from './jobStore';
+import { SHORT_FUSE_DRAW_CUT } from '../constants/modifierBalance';
 
 let instanceCounter = 0;
 const toInstance = (card: Card): TripwireCard => ({ instanceId: `tw-${++instanceCounter}`, card });
@@ -102,7 +104,7 @@ export const useTripwiresStore = create<TripwiresState & TripwiresActions>((set,
         tableau,
         faceUp,
         discard: [deck[TRIPWIRES_SLOTS]],
-        stock: deck.slice(TRIPWIRES_SLOTS + 1),
+        stock: deck.slice(TRIPWIRES_SLOTS + 1, modifierActive('short-fuse') ? -SHORT_FUSE_DRAW_CUT : undefined),
         bypassActive,
         bonusCutActive: selected('bonus-cut'),
         laceyActive: activeCrewIds.includes('lacey'),

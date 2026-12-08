@@ -11,6 +11,8 @@ import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Rank } from '../types/card';
 import { ShowroomActions, ShowroomCard, ShowroomState } from '../types/showroom';
 import { useInventoryStore } from './inventoryStore';
+import { modifierActive } from './jobStore';
+import { HAIR_TRIGGER_ALARM_START } from '../constants/modifierBalance';
 
 const TIME_FREEZE_MS = 15_000;
 const FALSE_ALARM_MS = 60_000;
@@ -71,6 +73,7 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
     set({
       ...INITIAL_STATE,
       cards,
+      alarm: modifierActive('hair-trigger') ? HAIR_TRIGGER_ALARM_START : 0,
       softGlovesLeft: softGloves ? SHOWROOM_SOFT_GLOVES_FREE_MISSES : 0,
       bonusCutActive: selected('bonus-cut'),
       magpieActive: activeCrewIds.includes('magpie'),

@@ -41,6 +41,8 @@ export interface JewelCasesState {
   pasteSwapActive: boolean;
   secondDrawActive: boolean;
   deadlockActive: boolean;
+  // The Appraiser (job modifier): Two Pair pays like a Pair
+  appraiserActive: boolean;
 }
 
 export interface JewelCasesActions {

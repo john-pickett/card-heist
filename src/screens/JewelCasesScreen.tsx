@@ -13,7 +13,7 @@ import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useJewelCasesStore } from '../store/jewelCasesStore';
 import { CrewMemberId } from '../types/crew';
 import { PokerHand } from '../types/jewelCases';
-import { JEWEL_PAYTABLE, POKER_HAND_LABELS, POKER_HAND_ORDER } from '../utils/pokerHands';
+import { JEWEL_PAYTABLE, jewelHandGold, POKER_HAND_LABELS, POKER_HAND_ORDER } from '../utils/pokerHands';
 import theme from '../theme';
 
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
@@ -34,6 +34,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
   const phase = useJewelCasesStore(s => s.phase);
   const cases = useJewelCasesStore(s => s.cases);
   const caseIndex = useJewelCasesStore(s => s.caseIndex);
+  const appraiserActive = useJewelCasesStore(s => s.appraiserActive);
   const peekCards = useJewelCasesStore(s => s.peekCards);
   const pasteSwapActive = useJewelCasesStore(s => s.pasteSwapActive);
   const secondDrawActive = useJewelCasesStore(s => s.secondDrawActive);
@@ -175,7 +176,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
           {PAYTABLE_ROWS.filter(h => pasteSwapActive || h !== 'five-kind').map(h => (
             <View key={h} style={styles.payRow}>
               <Text style={styles.payHand}>{POKER_HAND_LABELS[h]}</Text>
-              <Text style={styles.payGold}>{JEWEL_PAYTABLE[h]}</Text>
+              <Text style={styles.payGold}>{jewelHandGold(h, appraiserActive)}</Text>
             </View>
           ))}
           <View style={styles.payRow}>

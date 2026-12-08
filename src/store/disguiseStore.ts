@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   DISGUISE_FALSE_ALARM_MS,
   DISGUISE_GRID_SIZE,
+  DISGUISE_PASS_SCORE,
   DISGUISE_REHEARSAL_CARDS,
   DISGUISE_TIME_FREEZE_MS,
   DISGUISE_TIME_MS,
@@ -11,6 +12,8 @@ import { Card } from '../types/card';
 import { DisguiseActions, DisguiseCard, DisguiseLineRef, DisguiseState } from '../types/disguise';
 import { scoreGrid } from '../utils/disguiseRules';
 import { useInventoryStore } from './inventoryStore';
+import { modifierActive } from './jobStore';
+import { SHARP_EYES_PASS_RAISE } from '../constants/modifierBalance';
 
 const CELLS = DISGUISE_GRID_SIZE * DISGUISE_GRID_SIZE;
 
@@ -28,6 +31,7 @@ const INITIAL_STATE: DisguiseState = {
   freezeUntilMs: null,
   lines: [],
   score: 0,
+  passScore: DISGUISE_PASS_SCORE,
   bonusCutActive: false,
   lanyardPending: false,
   lanyard: null,
@@ -70,6 +74,7 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
       grid: new Array(CELLS).fill(null),
       deck,
       current,
+      passScore: DISGUISE_PASS_SCORE + (modifierActive('sharp-eyes') ? SHARP_EYES_PASS_RAISE : 0),
       bonusCutActive: selected('bonus-cut'),
       lanyardPending: lanyard,
       knucklesActive: activeCrewIds.includes('knuckles'),

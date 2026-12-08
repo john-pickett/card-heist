@@ -33,6 +33,8 @@ export interface DisguiseState {
   freezeUntilMs: number | null;
   lines: DisguiseLine[];
   score: number;
+  // The score needed to pass; Sharp Eyes raises it
+  passScore: number;
   bonusCutActive: boolean;
   // VIP Lanyard: true until the player picks the line that scores double
   lanyardPending: boolean;

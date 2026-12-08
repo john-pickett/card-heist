@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { createDeck, shuffleDeck } from '../data/deck';
+import { modifierActive } from './jobStore';
+import { HEAVY_DOORS_EXTRA_RANKS, HEAVY_DOORS_REMOVED_RANKS } from '../constants/modifierBalance';
 import { Card, Rank } from '../types/card';
 import { useInventoryStore } from './inventoryStore';
 import { useCrewStore } from './crewStore';
@@ -90,7 +92,12 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       useInventoryStore.getState().removeItem('all-in');
     }
     const hasDeadlock = useCrewStore.getState().activeHeistCrew.includes('deadlock');
-    const shuffled = shuffleDeck(createDeck());
+    const heavyDoors = modifierActive('heavy-doors');
+    const deck = createDeck().filter(c => !heavyDoors || !HEAVY_DOORS_REMOVED_RANKS.includes(c.rank));
+    const extra = heavyDoors
+      ? deck.filter(c => HEAVY_DOORS_EXTRA_RANKS.includes(c.rank)).map(c => ({ ...c, id: `${c.id}-heavy` }))
+      : [];
+    const shuffled = shuffleDeck([...deck, ...extra]);
     set({
       phase: 'dealing',
       deck: shuffled,

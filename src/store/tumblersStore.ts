@@ -5,6 +5,8 @@ import { Card } from '../types/card';
 import { SafeStatus, TumblerCard, TumblerSafe, TumblersActions, TumblersState } from '../types/tumblers';
 import { callResult, hiLoValue } from '../utils/tumblerRules';
 import { useInventoryStore } from './inventoryStore';
+import { modifierActive } from './jobStore';
+import { TRIMMED_DECK_REMOVED_RANKS } from '../constants/modifierBalance';
 
 let instanceCounter = 0;
 const toInstance = (card: Card): TumblerCard => ({ instanceId: `tb-${++instanceCounter}`, card });
@@ -43,7 +45,8 @@ export const useTumblersStore = create<TumblersState & TumblersActions>((set, ge
     // Deadlock already pushes ties, so Feather Touch would be wasted
     const featherTouchActive = !deadlockActive && usePerk('feather-touch');
     const deepPocketsActive = usePerk('deep-pockets');
-    const [first, ...deck] = shuffleDeck(createDeck()).map(toInstance);
+    const trimmed = modifierActive('trimmed-deck');
+    const [first, ...deck] = shuffleDeck(createDeck().filter(c => !trimmed || !TRIMMED_DECK_REMOVED_RANKS.includes(c.rank))).map(toInstance);
     set({
       ...INITIAL_STATE,
       deck,

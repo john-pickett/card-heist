@@ -17,6 +17,8 @@ import {
   computeTumblersPayout,
   getBaseAct1Bonus,
   locationHaul,
+  atRate,
+  mintRates,
   runScore,
 } from '../heistPayout';
 import { JEWEL_PAYTABLE } from '../pokerHands';
@@ -178,6 +180,66 @@ describe('runScore', () => {
 
   test('every Mint factor is at least 1, so no game pays less than at home', () => {
     for (const f of [...Object.values(MINT_ACT1_SCORE_FACTOR), ...Object.values(MINT_ACT2_SCORE_FACTOR)]) expect(f).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe('mintRates', () => {
+  test('only the Mint has rates, one per scored act', () => {
+    expect(mintRates({ locationId: 'museum', act1: 'tripwires', act2: 'combination', act3: 'sewer-tunnels' })).toBeNull();
+    expect(mintRates({ locationId: 'mint', act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' })).toEqual({
+      act1: MINT_ACT1_SCORE_FACTOR['sneak-in'],
+      act2: MINT_ACT2_SCORE_FACTOR['crack-the-vaults'],
+    });
+  });
+
+  test('atRate rounds, and no rate leaves the gold alone', () => {
+    expect(atRate(333, 1.28)).toBe(426);
+    expect(atRate(333)).toBe(333);
+  });
+});
+
+describe('The Appraiser in Jewel Cases', () => {
+  const cases = [
+    { result: 'two-pair' as const, nearMissPaid: false, gold: JEWEL_PAYTABLE['two-pair'] },
+    { result: 'flush' as const, nearMissPaid: false, gold: JEWEL_PAYTABLE.flush },
+  ];
+
+  test('Two Pair pays like a Pair; other hands are unchanged', () => {
+    const pay = computeJewelCasesPayout({ cases, bishopActive: false, morrowActive: false, appraiserActive: true });
+    expect(pay.caseResults.map(c => c.gold)).toEqual([JEWEL_PAYTABLE.pair, JEWEL_PAYTABLE.flush]);
+  });
+
+  test('without it Two Pair pays in full', () => {
+    const pay = computeJewelCasesPayout({ cases, bishopActive: false, morrowActive: false });
+    expect(pay.caseResults[0].gold).toBe(JEWEL_PAYTABLE['two-pair']);
+  });
+
+  test('a Deadlock near miss pays as Two Pair, so it also drops to a Pair', () => {
+    const pay = computeJewelCasesPayout({
+      cases: [{ result: 'nothing', nearMissPaid: true, gold: 0 }],
+      bishopActive: false,
+      morrowActive: false,
+      appraiserActive: true,
+    });
+    expect(pay.caseResults[0].gold).toBe(JEWEL_PAYTABLE.pair);
+  });
+});
+
+describe('Sharp Eyes in the Disguise', () => {
+  const base = { startTime: 0, endTime: 60_000, timedOut: false, bonusCutActive: false, ticoActive: false };
+
+  test('a raised pass mark spots a score that would pass normally', () => {
+    expect(computeDisguisePayout({ ...base, score: DISGUISE_PASS_SCORE + 2 }).spotted).toBe(false);
+    const raised = computeDisguisePayout({ ...base, score: DISGUISE_PASS_SCORE + 2, passScore: DISGUISE_PASS_SCORE + 8 });
+    expect(raised.spotted).toBe(true);
+    expect(raised.baseBonus).toBe(0);
+    expect(raised.passScore).toBe(DISGUISE_PASS_SCORE + 8);
+  });
+
+  test('the bonus tiers count from the raised pass mark', () => {
+    const normal = computeDisguisePayout({ ...base, score: DISGUISE_PASS_SCORE + 12 });
+    const raised = computeDisguisePayout({ ...base, score: DISGUISE_PASS_SCORE + 20, passScore: DISGUISE_PASS_SCORE + 8 });
+    expect(raised.baseBonus).toBe(normal.baseBonus);
   });
 });
 

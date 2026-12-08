@@ -2,9 +2,10 @@ import { create } from 'zustand';
 import { DEADLOCK_PAYS_AS, JEWEL_CASE_COUNT, JEWEL_HAND_SIZE } from '../constants/jewelryBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { JewelCard, JewelCase, JewelCasesActions, JewelCasesState } from '../types/jewelCases';
-import { evaluateHand, isNearMiss, JEWEL_PAYTABLE } from '../utils/pokerHands';
+import { evaluateHand, isNearMiss, jewelHandGold } from '../utils/pokerHands';
 import { useCrewStore } from './crewStore';
 import { useInventoryStore } from './inventoryStore';
+import { modifierActive } from './jobStore';
 
 let instanceCounter = 0;
 
@@ -16,11 +17,11 @@ function deal(deck: JewelCard[], count: number): { cards: JewelCard[]; rest: Jew
   return { cards: deck.slice(0, count), rest: deck.slice(count) };
 }
 
-export function scoreCase(hand: JewelCard[], pasteSwap: boolean, deadlock: boolean): Pick<JewelCase, 'result' | 'nearMissPaid' | 'gold'> {
+export function scoreCase(hand: JewelCard[], pasteSwap: boolean, deadlock: boolean, appraiser = false): Pick<JewelCase, 'result' | 'nearMissPaid' | 'gold'> {
   const cards = hand.map(c => c.card);
   const result = evaluateHand(cards, pasteSwap);
   const nearMissPaid = deadlock && result === 'nothing' && isNearMiss(cards, pasteSwap);
-  return { result, nearMissPaid, gold: JEWEL_PAYTABLE[nearMissPaid ? DEADLOCK_PAYS_AS : result] };
+  return { result, nearMissPaid, gold: jewelHandGold(nearMissPaid ? DEADLOCK_PAYS_AS : result, appraiser) };
 }
 
 const INITIAL_STATE: JewelCasesState = {
@@ -32,6 +33,7 @@ const INITIAL_STATE: JewelCasesState = {
   pasteSwapActive: false,
   secondDrawActive: false,
   deadlockActive: false,
+  appraiserActive: false,
 };
 
 export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((set, get) => ({
@@ -57,6 +59,7 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
       pasteSwapActive,
       secondDrawActive,
       deadlockActive: useCrewStore.getState().activeHeistCrew.includes('deadlock'),
+      appraiserActive: modifierActive('the-appraiser'),
     });
   },
 
@@ -70,7 +73,7 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
   },
 
   draw: () => {
-    const { phase, cases, caseIndex, deck, pasteSwapActive, deadlockActive } = get();
+    const { phase, cases, caseIndex, deck, pasteSwapActive, deadlockActive, appraiserActive } = get();
     if (phase !== 'holding') return;
     const current = cases[caseIndex];
     let remaining = deck;
@@ -88,7 +91,7 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
       return;
     }
 
-    const resolved: JewelCase = { ...current, hand, drawsLeft, ...scoreCase(hand, pasteSwapActive, deadlockActive) };
+    const resolved: JewelCase = { ...current, hand, drawsLeft, ...scoreCase(hand, pasteSwapActive, deadlockActive, appraiserActive) };
     set({ cases: cases.map((c, i) => (i === caseIndex ? resolved : c)), deck: remaining, peekCards: null, phase: 'revealed' });
   },
 

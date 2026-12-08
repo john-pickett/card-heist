@@ -1,3 +1,5 @@
+import { JobModifierId } from './jobModifier';
+
 export type LocationId = 'bank' | 'jewelry' | 'casino' | 'museum' | 'mint';
 
 export type Act1VariantId = 'sneak-in' | 'showroom' | 'disguise' | 'tripwires';
@@ -12,6 +14,8 @@ export interface ActVariants {
 
 export interface RunConfig extends ActVariants {
   locationId: LocationId;
+  // Job modifiers rolled for this run; absent when there are none
+  modifiers?: JobModifierId[];
 }
 
 export type LocationStatus = 'open' | 'locked' | 'coming-soon';

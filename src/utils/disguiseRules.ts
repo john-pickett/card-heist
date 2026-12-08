@@ -44,10 +44,10 @@ export function scoreGrid(grid: (Card | null)[], lanyard: DisguiseLineRef | null
   return lines;
 }
 
-export const passesDisguise = (score: number): boolean => score >= DISGUISE_PASS_SCORE;
+export const passesDisguise = (score: number, passScore = DISGUISE_PASS_SCORE): boolean => score >= passScore;
 
-export function disguiseBaseBonus(score: number, timedOut: boolean): number {
-  if (timedOut || !passesDisguise(score)) return 0;
-  const over = score - DISGUISE_PASS_SCORE;
+export function disguiseBaseBonus(score: number, timedOut: boolean, passScore = DISGUISE_PASS_SCORE): number {
+  if (timedOut || !passesDisguise(score, passScore)) return 0;
+  const over = score - passScore;
   return DISGUISE_BONUS_TIERS.find(t => over >= t.minOver)?.bonus ?? 0;
 }

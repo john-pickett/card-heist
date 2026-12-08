@@ -1,5 +1,5 @@
 import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER, SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
-import { TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
+import { DISGUISE_PASS_SCORE, TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
 import { COMBINATION_BISHOP_MULTIPLIER } from '../constants/museumBalance';
 import { MINT_ACT1_SCORE_FACTOR, MINT_ACT2_SCORE_FACTOR } from '../constants/mintBalance';
 import { CombinationVault } from '../types/combination';
@@ -13,7 +13,7 @@ import { TumblerSafe } from '../types/tumblers';
 import { disguiseBaseBonus, passesDisguise } from './disguiseRules';
 import { safeBag } from './tumblerRules';
 import { Vault } from '../types/vault';
-import { handRankIndex, JEWEL_PAYTABLE } from './pokerHands';
+import { handRankIndex, jewelHandGold } from './pokerHands';
 import { isInExactZone, vaultGold } from './vaultRules';
 
 export const ACT1_TIME_LIMIT_MS = 120_000;
@@ -122,6 +122,7 @@ export function computeShowroomPayout(params: {
 
 export interface DisguisePayout extends Act1Payout {
   spotted: boolean;
+  passScore: number;
 }
 
 // The bonus comes from the disguise score, not the clock; running out of time pays nothing
@@ -132,14 +133,16 @@ export function computeDisguisePayout(params: {
   timedOut: boolean;
   bonusCutActive: boolean;
   ticoActive: boolean;
+  passScore?: number;
 }): DisguisePayout {
-  const { score, startTime, endTime, timedOut, bonusCutActive, ticoActive } = params;
+  const { score, startTime, endTime, timedOut, bonusCutActive, ticoActive, passScore = DISGUISE_PASS_SCORE } = params;
   const elapsedMs = !timedOut && startTime !== null && endTime !== null ? endTime - startTime : null;
-  const baseBonus = disguiseBaseBonus(score, timedOut);
+  const baseBonus = disguiseBaseBonus(score, timedOut, passScore);
   return {
     elapsedMs,
     baseBonus,
-    spotted: !timedOut && !passesDisguise(score),
+    spotted: !timedOut && !passesDisguise(score, passScore),
+    passScore,
     ...applyAct1Multipliers(baseBonus, bonusCutActive, ticoActive),
   };
 }
@@ -219,8 +222,9 @@ export function computeJewelCasesPayout(params: {
   cases: Pick<JewelCase, 'result' | 'nearMissPaid' | 'gold'>[];
   bishopActive: boolean;
   morrowActive: boolean;
+  appraiserActive?: boolean;
 }): JewelCasesPayout {
-  const { cases, bishopActive, morrowActive } = params;
+  const { cases, bishopActive, morrowActive, appraiserActive = false } = params;
   const paysAs = (c: (typeof cases)[number]) => (c.nearMissPaid ? DEADLOCK_PAYS_AS : c.result ?? 'nothing');
   const bishopIndex = bishopActive
     ? cases.reduce((best, c, i) => (best === -1 || c.gold > cases[best].gold ? i : best), -1)
@@ -229,7 +233,7 @@ export function computeJewelCasesPayout(params: {
   const caseResults: JewelCaseResult[] = cases.map((c, i) => {
     const hand = c.result ?? 'nothing';
     const bishopApplied = i === bishopIndex;
-    let gold = JEWEL_PAYTABLE[paysAs(c)];
+    let gold = jewelHandGold(paysAs(c), appraiserActive);
     if (bishopApplied) gold = Math.round(gold * JEWEL_BISHOP_MULTIPLIER);
     else if (morrowActive && handRankIndex(paysAs(c)) >= handRankIndex('pair')) {
       gold = Math.round(gold * MORROW_MULTIPLIER);
@@ -245,10 +249,23 @@ export function computeJewelCasesPayout(params: {
   };
 }
 
-// The two act scores a run pays on; at the Mint each game's score is scaled to Museum level
+export interface MintRates {
+  act1: number;
+  act2: number;
+}
+
+// At the Mint each game's score is scaled to Museum level; elsewhere scores count as they are
+export function mintRates(run: RunConfig): MintRates | null {
+  if (run.locationId !== 'mint') return null;
+  return { act1: MINT_ACT1_SCORE_FACTOR[run.act1], act2: MINT_ACT2_SCORE_FACTOR[run.act2] };
+}
+
+export const atRate = (gold: number, rate = 1): number => Math.round(gold * rate);
+
+// The two act scores a run pays on
 export function runScore(act1Gold: number, act2Gold: number, run: RunConfig): number {
-  if (run.locationId !== 'mint') return act1Gold + act2Gold;
-  return Math.round(act1Gold * MINT_ACT1_SCORE_FACTOR[run.act1]) + Math.round(act2Gold * MINT_ACT2_SCORE_FACTOR[run.act2]);
+  const rates = mintRates(run);
+  return atRate(act1Gold, rates?.act1) + atRate(act2Gold, rates?.act2);
 }
 
 // The haul a location pays out on: act scores times the location's multiplier

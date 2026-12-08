@@ -4,7 +4,7 @@ import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
 import { BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
-import { DISGUISE_GRID_SIZE, DISGUISE_KNUCKLES_PREVIEW, DISGUISE_PASS_SCORE, DISGUISE_TIME_MS } from '../constants/casinoBalance';
+import { DISGUISE_GRID_SIZE, DISGUISE_KNUCKLES_PREVIEW, DISGUISE_TIME_MS } from '../constants/casinoBalance';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
@@ -78,6 +78,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const score = useDisguiseStore(s => s.score);
   const startTime = useDisguiseStore(s => s.startTime);
   const timeBonusMs = useDisguiseStore(s => s.timeBonusMs);
+  const passScore = useDisguiseStore(s => s.passScore);
   const freezeUntilMs = useDisguiseStore(s => s.freezeUntilMs);
   const bonusCutActive = useDisguiseStore(s => s.bonusCutActive);
   const lanyardPending = useDisguiseStore(s => s.lanyardPending);
@@ -128,7 +129,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const cellWidth = Math.min(62, Math.floor((width - theme.spacing.md * 2 - theme.spacing.xs * N) / (N + 0.6)));
   const rowLine = (row: number) => lines.find(l => l.kind === 'row' && l.index === row);
   const columnLine = (col: number) => lines.find(l => l.kind === 'column' && l.index === col);
-  const passed = score >= DISGUISE_PASS_SCORE;
+  const passed = score >= passScore;
   const bestLine = lines.reduce<DisguiseLine | null>((best, l) => (!best || l.points > best.points ? l : best), null);
 
   // Knuckles shows the opening deal until the first card lands; Velvet and Rehearsal show what's next
@@ -197,7 +198,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
         </View>
         <View style={styles.badge}>
           <Text style={[styles.scoreText, passed && styles.scorePassed]}>
-            {score}/{DISGUISE_PASS_SCORE}
+            {score}/{passScore}
           </Text>
         </View>
       </View>
@@ -283,7 +284,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
       {showTutorial && (
         <ActTutorialOverlay
           title="Act 1 Tutorial: The Disguise"
-          paragraph={`Forge a badge good enough for the casino floor. Cards are dealt one at a time, and you place each on the 5×5 grid. Every row and column scores as a poker hand: pair 2, two pair 5, trips 10, straight 15, flush 20, full house 25. Score ${DISGUISE_PASS_SCORE} to get past the guard, and every point over that raises your bonus. You have ${DISGUISE_TIME_MS / 1000} seconds once you place your first card.`}
+          paragraph={`Forge a badge good enough for the casino floor. Cards are dealt one at a time, and you place each on the 5×5 grid. Every row and column scores as a poker hand: pair 2, two pair 5, trips 10, straight 15, flush 20, full house 25. Score ${passScore} to get past the guard, and every point over that raises your bonus. You have ${DISGUISE_TIME_MS / 1000} seconds once you place your first card.`}
           onDismiss={onDismissTutorial}
         >
           <View style={styles.tutorialCards}>

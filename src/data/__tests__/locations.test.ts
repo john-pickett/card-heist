@@ -70,11 +70,21 @@ describe('locations', () => {
     try {
       expect(isLocationPlayable('mint')).toBe(true);
       expect(locationStatus('mint', 20)).toBe('open');
-      expect(buildRunConfig('mint', () => 0)).toEqual({ locationId: 'mint', act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' });
+      expect(buildRunConfig('mint', () => 0)).toEqual({
+        locationId: 'mint',
+        act1: 'sneak-in',
+        act2: 'crack-the-vaults',
+        act3: 'escape',
+        modifiers: ['silent-alarm'],
+      });
     } finally {
       setMintPreview(false);
     }
     expect(isLocationPlayable('mint')).toBe(false);
+  });
+
+  test('only the Mint rolls a job modifier', () => {
+    for (const id of LOCATION_IDS.filter(isLocationPlayable)) expect(buildRunConfig(id).modifiers).toBeUndefined();
   });
 
   test('the Mint costs 4,000 to enter and pays 6x', () => {

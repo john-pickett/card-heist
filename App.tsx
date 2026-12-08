@@ -60,6 +60,7 @@ import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from
 import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
 import { useCrewStore } from './src/store/crewStore';
+import { useJobStore } from './src/store/jobStore';
 import { CrewMemberId } from './src/types/crew';
 import { useEscapeStore } from './src/store/escapeStore';
 import { useHistoryStore } from './src/store/historyStore';
@@ -99,6 +100,8 @@ import {
   JINX_LOSS_PAYOUT_RATE,
   LOSS_PAYOUT_RATE,
   locationHaul,
+  atRate,
+  mintRates,
   runScore,
 } from './src/utils/heistPayout';
 import { computeHeistNotoriety, levelForXp, previewNotorietyGain, xpForLevel } from './src/utils/notoriety';
@@ -277,6 +280,11 @@ export default function App() {
   const [gameFlow, setGameFlow] = useState<GameFlow>('home');
   // A ref, not state: the act starters run in the same tick the config is chosen
   const runConfigRef = useRef<RunConfig>(BANK_RUN);
+  // The act stores read tonight's modifiers from the job store, so it always follows the run
+  const setRun = (config: RunConfig) => {
+    runConfigRef.current = config;
+    useJobStore.getState().setModifiers(config.modifiers ?? []);
+  };
   const [act1TimeBonus, setAct1TimeBonus] = useState(0);
   const [act2Score, setAct2Score] = useState(0);
   const [campaignStartTime, setCampaignStartTime] = useState<number | null>(null);
@@ -351,6 +359,7 @@ export default function App() {
 
   const act1Bonus = act1TimeBonus;
   const totalScore = act1Bonus + act2Score;
+  const rates = mintRates(runConfigRef.current);
   const heistHaul = locationHaul(runScore(act1Bonus, act2Score, runConfigRef.current), runConfigRef.current.locationId);
   const totalInventoryCount = inventoryItems.reduce((sum, entry) => sum + entry.quantity, 0);
 
@@ -498,7 +507,7 @@ export default function App() {
     if (history.lifetimeGold - history.spentGold < location.entryFee) return;
     if (location.entryFee > 0) history.spendGold(location.entryFee);
     setEntryFeePaid(location.entryFee);
-    runConfigRef.current = buildRunConfig(locationId);
+    setRun(buildRunConfig(locationId));
     const hasUnseenIntro =
       !!LOCATION_STORIES[locationId] && !useNotorietyStore.getState().locationIntrosSeen.includes(locationId);
     if (hasUnseenIntro) {
@@ -623,7 +632,7 @@ export default function App() {
     setDevSummaryData(null);
     setActiveTab('home');
     resetCampaignState();
-    runConfigRef.current = BANK_RUN;
+    setRun(BANK_RUN);
     setHeistStartInventory(toInventoryCounts(useInventoryStore.getState().items));
 
     if (act === 'act1') {
@@ -716,7 +725,7 @@ export default function App() {
 
   const startPractice = (game: PracticeGame, showTutorial: boolean) => {
     resetCampaignState();
-    runConfigRef.current = practiceRunConfig(game);
+    setRun(practiceRunConfig(game));
     useCrewStore.getState().setActiveHeistCrew([]);
     practiceRef.current = game;
     setPractice(game);
@@ -807,6 +816,7 @@ export default function App() {
       startTime: state.startTime,
       endTime: state.endTime,
       timedOut,
+      passScore: state.passScore,
       bonusCutActive: state.bonusCutActive,
       ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
     });
@@ -909,6 +919,7 @@ export default function App() {
       cases: state.cases,
       bishopActive: crew.includes('bishop'),
       morrowActive: crew.includes('morrow'),
+      appraiserActive: state.appraiserActive,
     });
     if (practiceRef.current) {
       finishPractice(`The cases were worth ${score.toLocaleString()} gold.`);
@@ -1117,6 +1128,7 @@ export default function App() {
       ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
       ...(entryFeePaid > 0 ? { entryFee: entryFeePaid } : {}),
       ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
+      ...(run.modifiers?.length ? { modifiers: run.modifiers } : {}),
       durationMs: Date.now() - campaignStartTime,
     };
     useHistoryStore.getState().recordHeist(record);
@@ -1222,13 +1234,16 @@ export default function App() {
             timedOut={act1Record?.timedOut ?? false}
             tripped={act1Record?.variant === 'showroom' && act1Record.tripped}
             disguiseScore={act1Record?.variant === 'disguise' ? act1Record.score : null}
+            disguisePassScore={act1Record?.variant === 'disguise' ? act1Record.passScore : undefined}
             tripwires={act1Record?.variant === 'tripwires' ? { score: act1Record.score, sensors: act1Record.sensors, spotted: act1Record.spotted } : null}
             baseBonus={act1Record?.baseBonus ?? 0}
             timingBonus={act1Record?.timingBonus ?? 0}
             bonusCutApplied={act1Record?.bonusCutApplied ?? false}
             ticoApplied={act1Record?.ticoApplied ?? false}
             crewIds={activeHeistCrew.filter(id => id === 'knuckles' || id === 'tico' || id === 'magpie' || id === 'velvet' || id === 'lacey')}
-            cumulativeGold={act1Bonus}
+            cumulativeGold={atRate(act1Bonus, rates?.act1)}
+            mintRate={rates?.act1}
+            modifiers={runConfigRef.current.modifiers}
             onContinue={handleContinueToAct2}
           />
         );
@@ -1267,9 +1282,12 @@ export default function App() {
       case 'act2-bridge':
         return (
           <Act2BridgeScreen
-            act1Gold={act1Bonus}
-            act2Gold={act2Score}
-            cumulativeGold={totalScore}
+            act1Gold={atRate(act1Bonus, rates?.act1)}
+            act2Gold={atRate(act2Score, rates?.act2)}
+            cumulativeGold={runScore(act1Bonus, act2Score, runConfigRef.current)}
+            mintRates={rates}
+            modifiers={runConfigRef.current.modifiers}
+            act3Variant={runConfigRef.current.act3}
             vaultResults={act2VaultResults}
             act2Record={act2Record}
             crewIds={activeHeistCrew.filter(id => id === 'bishop' || id === 'deadlock' || id === 'morrow' || id === 'whisper' || id === 'professor')}
@@ -1380,6 +1398,8 @@ export default function App() {
             variants={runConfigRef.current}
             totalScore={heistHaul}
             payoutMultiplier={getLocation(runConfigRef.current.locationId).payoutMultiplier}
+            mintRates={rates}
+            modifiers={runConfigRef.current.modifiers}
             entryFee={entryFeePaid}
             tip={heistTip}
             won={heistWon}

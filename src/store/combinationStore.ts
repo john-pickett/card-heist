@@ -5,6 +5,8 @@ import { Rank, Suit } from '../types/card';
 import { CombinationActions, CombinationCard, CombinationState, CombinationVault } from '../types/combination';
 import { ClueRules, clueGuess } from '../utils/combinationRules';
 import { useInventoryStore } from './inventoryStore';
+import { modifierActive } from './jobStore';
+import { SHORT_BUDGET_POOL_CUT } from '../constants/modifierBalance';
 
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 const pick = <T,>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
@@ -44,6 +46,7 @@ const INITIAL_STATE: CombinationState = {
   phase: 'guessing',
   vaults: [],
   poolLeft: COMBINATION_GUESS_POOL,
+  poolSize: COMBINATION_GUESS_POOL,
   codeBookActive: false,
   deadlockActive: false,
   professorActive: false,
@@ -67,9 +70,12 @@ export const useCombinationStore = create<CombinationState & CombinationActions>
     const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
     const codeBookActive = selectedPerkIds.includes('code-book') && owns('code-book');
     if (codeBookActive) useInventoryStore.getState().removeItem('code-book');
+    const poolSize = COMBINATION_GUESS_POOL - (modifierActive('short-budget') ? SHORT_BUDGET_POOL_CUT : 0);
     set({
       ...INITIAL_STATE,
       vaults: buildVaults(),
+      poolLeft: poolSize,
+      poolSize,
       codeBookActive,
       deadlockActive: activeCrewIds.includes('deadlock'),
       professorActive: activeCrewIds.includes('professor'),

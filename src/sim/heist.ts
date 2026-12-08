@@ -3,6 +3,8 @@ import { HeistTip } from '../types/tip';
 import { tipPayout } from '../utils/tips';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCrewStore } from '../store/crewStore';
+import { useJobStore } from '../store/jobStore';
+import { JobModifierId } from '../types/jobModifier';
 import { useEscapeStore } from '../store/escapeStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { useObolStore } from '../store/obolStore';
@@ -199,6 +201,7 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
         startTime: state.startTime,
         endTime: state.endTime,
         timedOut: bot.timedOut,
+        passScore: state.passScore,
         bonusCutActive: state.bonusCutActive,
         ticoActive: crew.includes('tico'),
       });
@@ -312,6 +315,7 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
         cases: state.cases,
         bishopActive: crew.includes('bishop'),
         morrowActive: crew.includes('morrow'),
+        appraiserActive: state.appraiserActive,
       });
       const hands = pay.caseResults.map(c => c.hand);
       return {
@@ -528,11 +532,15 @@ export function runHeist(params: {
   locationId?: LocationId;
   obolPolicy?: ObolPolicy;
   tip?: HeistTip | null;
+  // Forces these modifiers in place of the rolled ones, for paired modifier tests
+  modifiers?: JobModifierId[];
 }): HeistResult {
   const { profile, crew, seed, clock, locationId = 'bank', obolPolicy = NO_OBOL_POLICY, tip = null } = params;
   // Own RNG stream so rolling the run never shifts the per-act seeds
-  const run = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)));
+  const rolled = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)));
+  const run = params.modifiers ? { ...rolled, modifiers: params.modifiers } : rolled;
   useCrewStore.getState().setActiveHeistCrew(crew);
+  useJobStore.getState().setModifiers(run.modifiers ?? []);
   const act1Start = clock.now();
 
   const act1Perks = ownedPerks('Act One', run.act1);
@@ -585,6 +593,7 @@ export function runHeist(params: {
     act3: act3Record(run.act3, escapeWon, jinxApplied),
     ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
     ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
+    ...(run.modifiers?.length ? { modifiers: run.modifiers } : {}),
     durationMs: clock.now() - act1Start,
   };
 

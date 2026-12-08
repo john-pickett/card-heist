@@ -7,6 +7,7 @@ import {
   LocationStatus,
   RunConfig,
 } from '../types/location';
+import { rollJobModifier } from './jobModifiers';
 
 export const ACT1_VARIANTS: Act1VariantId[] = ['sneak-in', 'showroom', 'disguise', 'tripwires'];
 export const ACT2_VARIANTS: Act2VariantId[] = ['crack-the-vaults', 'jewel-cases', 'tumblers', 'combination'];
@@ -132,12 +133,11 @@ export function buildRunConfig(locationId: LocationId, random: () => number = Ma
   if (!isLocationPlayable(locationId)) throw new Error(`Location not playable yet: ${locationId}`);
   const { variantPool } = getLocation(locationId);
   const pick = <T extends string>(pool: T[]): T => pool[Math.floor(random() * pool.length)];
-  return {
-    locationId,
-    act1: pick(variantPool.act1),
-    act2: pick(variantPool.act2),
-    act3: pick(variantPool.act3),
-  };
+  const acts = { act1: pick(variantPool.act1), act2: pick(variantPool.act2), act3: pick(variantPool.act3) };
+  // The Mint's job always carries one modifier
+  return locationId === 'mint'
+    ? { locationId, ...acts, modifiers: [rollJobModifier(acts, random)] }
+    : { locationId, ...acts };
 }
 
 export const BANK_RUN: RunConfig = buildRunConfig('bank');

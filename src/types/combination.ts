@@ -44,6 +44,8 @@ export interface CombinationState {
   phase: CombinationPhase;
   vaults: CombinationVault[];
   poolLeft: number;
+  // Guesses the pool started with; Short Budget cuts it
+  poolSize: number;
   codeBookActive: boolean;
   deadlockActive: boolean;
   professorActive: boolean;

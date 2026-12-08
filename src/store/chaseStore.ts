@@ -12,6 +12,8 @@ import { Card, Suit } from '../types/card';
 import { ChaseActions, ChaseCard, ChaseSide, ChaseState, ChaseTrick } from '../types/chase';
 import { followerWins, legalPlays, policeChoice, rankValue, trumpForTrick } from '../utils/chaseRules';
 import { useInventoryStore } from './inventoryStore';
+import { modifierActive } from './jobStore';
+import { ROADBLOCK_EXTRA_POLICE_CARDS } from '../constants/modifierBalance';
 
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 
@@ -105,13 +107,14 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
       const fingersActive = activeCrewIds.includes('fingers');
       const deck = shuffleDeck(createDeck()).map(toInstance);
       const route = shuffleDeck(SUITS);
+      const policeHandSize = CHASE_POLICE_HAND_SIZE + (modifierActive('roadblock') ? ROADBLOCK_EXTRA_POLICE_CARDS : 0);
       let playerHand = deck.slice(0, CHASE_HAND_SIZE);
-      let hidden = deck.slice(CHASE_HAND_SIZE + CHASE_POLICE_HAND_SIZE);
+      let hidden = deck.slice(CHASE_HAND_SIZE + policeHandSize);
       if (fingersActive) ({ playerHand, hidden } = fingersSwap(playerHand, hidden, route[0]));
       set({
         ...INITIAL_STATE,
         playerHand,
-        policeHand: deck.slice(CHASE_HAND_SIZE, CHASE_HAND_SIZE + CHASE_POLICE_HAND_SIZE),
+        policeHand: deck.slice(CHASE_HAND_SIZE, CHASE_HAND_SIZE + policeHandSize),
         hidden,
         route,
         nitroActive,

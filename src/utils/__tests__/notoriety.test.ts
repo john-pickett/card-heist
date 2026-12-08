@@ -263,6 +263,13 @@ describe('computeHeistNotoriety', () => {
     expect(at(DISGUISE_PASS_SCORE + DISGUISE_SHARP_OVER, true)).toBe(0);
   });
 
+  test('under Sharp Eyes the sharp line counts from the raised pass mark', () => {
+    const sharp = (score: number) =>
+      computeHeistNotoriety(heist({ act1: { ...DISGUISE, score, passScore: DISGUISE_PASS_SCORE + 8 } })).fastBreakIn;
+    expect(sharp(DISGUISE_PASS_SCORE + DISGUISE_SHARP_OVER)).toBe(0);
+    expect(sharp(DISGUISE_PASS_SCORE + 8 + DISGUISE_SHARP_OVER)).toBeGreaterThan(0);
+  });
+
   test('the chase is not clean once the police take one trick too many', () => {
     const act3 = { ...CHASE, policeTricks: CHASE_CLEAN_POLICE_TRICKS + 1 };
     expect(computeHeistNotoriety(heist({ act3 })).cleanEscape).toBe(0);

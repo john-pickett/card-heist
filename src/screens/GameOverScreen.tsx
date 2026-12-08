@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Act1Record, Act2Record } from '../types/history';
 import { VARIANT_NAMES } from '../data/locations';
+import { getJobModifier } from '../data/jobModifiers';
+import { JobModifierId } from '../types/jobModifier';
+import { MintRates } from '../utils/heistPayout';
 import { ActVariants } from '../types/location';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import { MarketAct } from '../types/market';
@@ -37,6 +40,9 @@ interface Props {
   variants: ActVariants;
   totalScore: number;
   payoutMultiplier: number;
+  // The Mint scales each act's gold before the location multiplier
+  mintRates?: MintRates | null;
+  modifiers?: JobModifierId[];
   entryFee: number;
   tip: HeistTip | null;
   totalGoldWon: number;
@@ -97,6 +103,8 @@ export function GameOverScreen({
   variants,
   totalScore,
   payoutMultiplier,
+  mintRates = null,
+  modifiers = [],
   entryFee,
   tip,
   totalGoldWon,
@@ -211,8 +219,26 @@ export function GameOverScreen({
             </View>
           </View>
         )}
-        {(payoutMultiplier !== 1 || entryFee > 0) && (
+        {(payoutMultiplier !== 1 || entryFee > 0 || modifiers.length > 0) && (
           <View style={styles.section}>
+            {mintRates && (
+              <>
+                <View style={styles.statRow}>
+                  <Text style={styles.statLabel}>Mint rate: {VARIANT_NAMES[variants.act1]}</Text>
+                  <Text style={styles.statValue}>×{mintRates.act1}</Text>
+                </View>
+                <View style={styles.statRow}>
+                  <Text style={styles.statLabel}>Mint rate: {VARIANT_NAMES[variants.act2]}</Text>
+                  <Text style={styles.statValue}>×{mintRates.act2}</Text>
+                </View>
+              </>
+            )}
+            {modifiers.map(getJobModifier).map(m => (
+              <View key={m.id} style={styles.statRow}>
+                <Text style={styles.statLabel}>🔥 {m.name} ({VARIANT_NAMES[m.variant]})</Text>
+                <Text style={[styles.statValue, styles.statValueWrap]}>{m.effect}</Text>
+              </View>
+            ))}
             {payoutMultiplier !== 1 && (
               <View style={styles.statRow}>
                 <Text style={styles.statLabel}>Location payout</Text>
@@ -498,6 +524,11 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: theme.fontSizes.base,
     fontWeight: theme.fontWeights.bold,
+  },
+  statValueWrap: {
+    flexShrink: 1,
+    textAlign: 'right',
+    marginLeft: theme.spacing.sm,
   },
   statGold: {
     color: theme.colors.gold,

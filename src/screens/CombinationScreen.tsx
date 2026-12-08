@@ -3,7 +3,6 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
 import { BuffInfoModal } from '../components/BuffInfoModal';
-import { COMBINATION_GUESS_POOL } from '../constants/museumBalance';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCombinationStore } from '../store/combinationStore';
@@ -59,6 +58,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
   const phase = useCombinationStore(s => s.phase);
   const vaults = useCombinationStore(s => s.vaults);
   const poolLeft = useCombinationStore(s => s.poolLeft);
+  const poolSize = useCombinationStore(s => s.poolSize);
   const codeBookActive = useCombinationStore(s => s.codeBookActive);
   const professorActive = useCombinationStore(s => s.professorActive);
   const practiceRunArmed = useCombinationStore(s => s.practiceRunArmed);
@@ -152,7 +152,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
       <View style={styles.header}>
         <Text style={styles.title}>THE COMBINATION</Text>
         <View style={styles.badge}>
-          <Text style={styles.badgeText}>{poolLeft}/{COMBINATION_GUESS_POOL}</Text>
+          <Text style={styles.badgeText}>{poolLeft}/{poolSize}</Text>
         </View>
         <View style={styles.badge}>
           <Text style={[styles.badgeText, styles.goldText]}>{loot.toLocaleString()}</Text>
@@ -250,7 +250,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
       {showTutorial && (
         <ActTutorialOverlay
           title="Act 2 Tutorial: The Combination"
-          paragraph={`Three vaults, each locked with a code of card ranks, and ${COMBINATION_GUESS_POOL} guesses to share between them. After each guess every slot lights up: green is the right rank in the right place, gold is in the code but somewhere else, grey is not in the code. A vault cracked within par pays in full, and each guess past par pays less. The richest vault has the hardest dial.`}
+          paragraph={`Three vaults, each locked with a code of card ranks, and ${poolSize} guesses to share between them. After each guess every slot lights up: green is the right rank in the right place, gold is in the code but somewhere else, grey is not in the code. A vault cracked within par pays in full, and each guess past par pays less. The richest vault has the hardest dial.`}
           onDismiss={onDismissTutorial}
         >
           <View style={styles.guessRow}>
