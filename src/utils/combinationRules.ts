@@ -3,7 +3,8 @@ import { Rank } from '../types/card';
 import { CombinationVault, SlotClue } from '../types/combination';
 
 const RANK_ORDER: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
-const rankIndex = (rank: Rank) => RANK_ORDER.indexOf(rank);
+const RANK_INDEX = new Map(RANK_ORDER.map((rank, i) => [rank, i]));
+const rankIndex = (rank: Rank) => RANK_INDEX.get(rank)!;
 
 export interface ClueRules {
   // Deadlock: a slot one rank off shows near instead of absent
@@ -29,6 +30,37 @@ export function clueGuess(guess: Rank[], code: Rank[], rules: ClueRules): SlotCl
     const near = rules.deadlock && Math.abs(rankIndex(code[i]) - rankIndex(rank)) === 1;
     return { mark: near ? 'near' : 'absent', direction };
   });
+}
+
+// A code as rank indices, for clueKey
+export const codeIndices = (code: Rank[]): number[] => code.map(rankIndex);
+
+const unmatchedCounts = new Int8Array(RANK_ORDER.length);
+
+// clueGuess as one number, equal for two codes exactly when their clues match; lets the bot score
+// many guesses without building clues (codes as codeIndices)
+export function clueKey(guess: number[], code: number[], rules: ClueRules): number {
+  unmatchedCounts.fill(0);
+  for (let i = 0; i < guess.length; i++) if (guess[i] !== code[i]) unmatchedCounts[code[i]]++;
+  let key = 0;
+  for (let i = 0; i < guess.length; i++) {
+    const g = guess[i];
+    const c = code[i];
+    // mark: exact 0, present 1, near 2, absent 3; direction: none 0, higher 1, lower 2
+    let mark = 0;
+    let direction = 0;
+    if (g !== c) {
+      if (rules.codeBook) direction = c > g ? 1 : 2;
+      if (unmatchedCounts[g] > 0) {
+        unmatchedCounts[g]--;
+        mark = 1;
+      } else {
+        mark = rules.deadlock && Math.abs(c - g) === 1 ? 2 : 3;
+      }
+    }
+    key = key * 12 + mark * 3 + direction;
+  }
+  return key;
 }
 
 export const sameClues = (a: SlotClue[], b: SlotClue[]) =>

@@ -3,12 +3,15 @@ import { CombinationGuess, CombinationVault, SlotClue } from '../../types/combin
 import {
   allCodes,
   clueGuess,
+  clueKey,
+  codeIndices,
   combinationLoot,
   countedGuesses,
   crackedWithinPar,
   fitsClues,
   nextCrackWorth,
   remainingCodes,
+  sameClues,
   vaultLoot,
 } from '../combinationRules';
 
@@ -104,5 +107,23 @@ describe('combinationRules', () => {
     const late = { ...v, guesses: [...v.guesses, guess('4 5 6', 'A 2 3')] };
     expect(nextCrackWorth(late, false)).toBe(200);
     expect(nextCrackWorth(late, true)).toBe(300);
+  });
+});
+
+describe('clueKey', () => {
+  const ruleSets = [plain, { deadlock: true, codeBook: false }, { deadlock: false, codeBook: true }, { deadlock: true, codeBook: true }];
+  const codes = allCodes(ranks('A 2 3 4'), 3);
+  const guesses = [...allCodes(ranks('A 2 3 4'), 3), ranks('5 A 5'), ranks('K Q K')];
+
+  test.each(ruleSets)('same key exactly when clueGuess gives the same clues (%o)', rules => {
+    for (const guess of guesses) {
+      const clues = codes.map(code => clueGuess(guess, code, rules));
+      const keys = codes.map(code => clueKey(codeIndices(guess), codeIndices(code), rules));
+      for (let a = 0; a < codes.length; a++) {
+        for (let b = a + 1; b < codes.length; b++) {
+          expect(keys[a] === keys[b]).toBe(sameClues(clues[a], clues[b]));
+        }
+      }
+    }
   });
 });

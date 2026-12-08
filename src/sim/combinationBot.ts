@@ -5,7 +5,8 @@ import { CombinationVault } from '../types/combination';
 import {
   allCodes,
   ClueRules,
-  clueGuess,
+  clueKey,
+  codeIndices,
   combinationLoot,
   countedGuesses,
   crackedWithinPar,
@@ -55,12 +56,14 @@ function splittingGuess(remaining: Rank[][], dial: Rank[], slots: number, rules:
   if (remaining.length <= 2) return remaining[0];
   const targets = sample(remaining, SCORE_SAMPLE);
   const guesses = [...sample(remaining, GUESS_SAMPLE), ...sample(allCodes(dial, slots), GUESS_SAMPLE / 3)];
+  const targetIndices = targets.map(codeIndices);
   let best = remaining[0];
   let bestScore = Infinity;
   for (const guess of guesses) {
-    const groups = new Map<string, number>();
-    for (const code of targets) {
-      const key = clueGuess(guess, code, rules).map(c => c.mark[0] + (c.direction?.[0] ?? '')).join('');
+    const guessIndices = codeIndices(guess);
+    const groups = new Map<number, number>();
+    for (const code of targetIndices) {
+      const key = clueKey(guessIndices, code, rules);
       groups.set(key, (groups.get(key) ?? 0) + 1);
     }
     let score = 0;
