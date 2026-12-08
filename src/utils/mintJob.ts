@@ -1,5 +1,25 @@
 import { MINT_REROLL_PRICES } from '../constants/mintBalance';
+import { getJobModifier } from '../data/jobModifiers';
+import { VARIANT_NAMES } from '../data/locations';
+import { JobModifier } from '../types/jobModifier';
+import { MintJob } from '../types/location';
 
 export function mintRerollPrice(rerolls: number): number {
   return MINT_REROLL_PRICES[Math.min(rerolls, MINT_REROLL_PRICES.length - 1)];
+}
+
+export interface MintJobRow {
+  act: string;
+  game: string;
+  heat: JobModifier | null;
+}
+
+// One row per act of tonight's job, with the heat on the game it applies to
+export function mintJobRows(job: MintJob): MintJobRow[] {
+  const modifier = getJobModifier(job.modifier);
+  return ([['Act 1', job.act1], ['Act 2', job.act2], ['Act 3', job.act3]] as const).map(([act, variant]) => ({
+    act,
+    game: VARIANT_NAMES[variant],
+    heat: modifier.variant === variant ? modifier : null,
+  }));
 }

@@ -41,7 +41,7 @@ export function GearUpScreen({ location, items, onContinue }: Props) {
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>GEAR UP</Text>
         <Text style={styles.subtitle}>
-          Want anything for the {location.name}? The fence has these on hand.
+          Want anything for {location.name}? The fence has these on hand.
         </Text>
         <Text style={styles.gold}>{availableGold.toLocaleString()} Gold</Text>
         {sections.map(section => (

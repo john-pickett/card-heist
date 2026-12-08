@@ -117,6 +117,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 ### Tonight's Mint Job
 - `mintStore` holds a `MintJob` (`rollMintJob` in `locations.ts`) from the moment it's shown until a Mint heist starts with it (`takeJob`); leaving never rerolls it for free
 - `rerollJob` charges `mintRerollPrice(rerolls)` (500 → 1,000 → 2,000, then 2,000; `MINT_REROLL_PRICES`) through `historyStore.spendGold`. The price resets when the job is taken. Reroll gold is never refunded
+- The Mint's Job Board card shows the job and Rework the job (`MintJobPanel`, rows from `mintJobRows`); `JobBoardList` rolls it on first show. Reworking asks once before charging. Game Over shows the reroll gold
 - `buildRunConfig('mint', random, job)` plays the given job. App's `beginHeistAt` takes the job, and the record carries `rerollGold`
 - Sim campaigns rework poor jobs with `ShopPolicy.mintRerolls`: each bot values games and modifiers from its own fresh Mint heists (`src/sim/mintJobs.ts`). `scripts/sim/mintRerolls.ts` compares the same jobs as rolled and reworked
 

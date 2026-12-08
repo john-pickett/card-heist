@@ -44,6 +44,7 @@ interface Props {
   mintRates?: MintRates | null;
   modifiers?: JobModifierId[];
   entryFee: number;
+  rerollGold?: number;
   tip: HeistTip | null;
   totalGoldWon: number;
   won: boolean;
@@ -106,6 +107,7 @@ export function GameOverScreen({
   mintRates = null,
   modifiers = [],
   entryFee,
+  rerollGold = 0,
   tip,
   totalGoldWon,
   won,
@@ -249,6 +251,12 @@ export function GameOverScreen({
               <View style={styles.statRow}>
                 <Text style={styles.statLabel}>Crew expenses (paid up front)</Text>
                 <Text style={styles.statValue}>−{entryFee} gold</Text>
+              </View>
+            )}
+            {rerollGold > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Reworking the job</Text>
+                <Text style={styles.statValue}>−{rerollGold} gold</Text>
               </View>
             )}
           </View>

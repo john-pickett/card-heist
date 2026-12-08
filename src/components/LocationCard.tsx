@@ -13,6 +13,8 @@ interface Props {
   canAfford: boolean;
   tip?: HeistTip | null;
   onPress?: () => void;
+  // Shown in place of the games line (tonight's Mint job)
+  jobPanel?: React.ReactNode;
 }
 
 const MAX_RISK = 5;
@@ -23,7 +25,7 @@ function gamesLine(location: HeistLocation): string {
   return [act1[0], act2[0], act3[0]].map(v => VARIANT_NAMES[v]).join(' · ');
 }
 
-export function LocationCard({ location, status, canAfford, tip, onPress }: Props) {
+export function LocationCard({ location, status, canAfford, tip, onPress, jobPanel }: Props) {
   const accent = theme.locationAccents[location.id];
   const selectable = status === 'open' && canAfford && !!onPress;
   const risk = '★'.repeat(location.riskStars) + '☆'.repeat(MAX_RISK - location.riskStars);
@@ -58,7 +60,7 @@ export function LocationCard({ location, status, canAfford, tip, onPress }: Prop
         </View>
       )}
       {status !== 'locked' && <Text style={styles.tagline}>{location.tagline}</Text>}
-      {status !== 'locked' && <Text style={styles.games}>{gamesLine(location)}</Text>}
+      {status !== 'locked' && (jobPanel ?? <Text style={styles.games}>{gamesLine(location)}</Text>)}
 
       <View style={styles.statsRow}>
         <View style={styles.stat}>

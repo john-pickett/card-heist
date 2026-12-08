@@ -1413,6 +1413,7 @@ export default function App() {
             mintRates={rates}
             modifiers={runConfigRef.current.modifiers}
             entryFee={entryFeePaid}
+            rerollGold={rerollGoldPaid}
             tip={heistTip}
             won={heistWon}
             secondChance={secondChance}

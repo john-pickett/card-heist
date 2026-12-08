@@ -1,12 +1,15 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View } from 'react-native';
 import { LOCATIONS, locationStatus } from '../data/locations';
 import { useHistoryStore } from '../store/historyStore';
+import { useMintStore } from '../store/mintStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useTipStore } from '../store/tipStore';
 import { LocationId } from '../types/location';
+import { mintRerollPrice } from '../utils/mintJob';
 import { levelForXp } from '../utils/notoriety';
 import { LocationCard } from './LocationCard';
+import { MintJobPanel } from './MintJobPanel';
 
 interface Props {
   onSelect?: (id: LocationId) => void;
@@ -18,6 +21,15 @@ export function JobBoardList({ onSelect }: Props) {
   const spentGold = useHistoryStore(s => s.spentGold);
   const availableGold = lifetimeGold - spentGold;
   const tip = useTipStore(s => s.tip);
+  const mintOpen = locationStatus('mint', level) === 'open';
+  const mintJob = useMintStore(s => s.job);
+  const rerollPrice = mintRerollPrice(useMintStore(s => s.rerolls));
+  const rerollJob = useMintStore(s => s.rerollJob);
+
+  // Tonight's job is rolled the first time the Mint's card is shown, then kept until it's played
+  useEffect(() => {
+    if (mintOpen) useMintStore.getState().ensureJob();
+  }, [mintOpen]);
 
   return (
     <View>
@@ -29,6 +41,14 @@ export function JobBoardList({ onSelect }: Props) {
           canAfford={availableGold >= location.entryFee}
           tip={tip?.locationId === location.id ? tip : null}
           onPress={onSelect && (() => onSelect(location.id))}
+          jobPanel={location.id === 'mint' && mintOpen && mintJob ? (
+            <MintJobPanel
+              job={mintJob}
+              rerollPrice={rerollPrice}
+              canAffordReroll={availableGold >= rerollPrice}
+              onRework={() => rerollJob()}
+            />
+          ) : undefined}
         />
       ))}
     </View>
