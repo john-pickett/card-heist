@@ -18,6 +18,11 @@ export interface RunConfig extends ActVariants {
   modifiers?: JobModifierId[];
 }
 
+// Tonight's Mint job: the three games and the modifier, seen before the fee is paid
+export interface MintJob extends ActVariants {
+  modifier: JobModifierId;
+}
+
 export type LocationStatus = 'open' | 'locked' | 'coming-soon';
 
 export interface HeistLocation {

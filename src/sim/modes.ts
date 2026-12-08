@@ -1,5 +1,5 @@
 import { crewMembers } from '../data/crew';
-import { getLocation, LOCATIONS, openLocations } from '../data/locations';
+import { getLocation, isLocationPlayable, LOCATIONS, openLocations } from '../data/locations';
 import { MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
 import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHistoryStore } from '../store/historyStore';
@@ -7,6 +7,7 @@ import { useInventoryStore } from '../store/inventoryStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useObolStore } from '../store/obolStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useMintStore } from '../store/mintStore';
 import { useTipStore } from '../store/tipStore';
 import { recentPayouts } from '../utils/tips';
 import { CrewMemberId } from '../types/crew';
@@ -21,6 +22,9 @@ import { dist, Dist, rate } from './stats';
 import { crewMet, crewWorksAt, hideoutOpen } from '../utils/crewRules';
 import { blackMarketOpen, itemForSale, marketTierOpen } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
+import { MintJob } from '../types/location';
+import { mintRerollPrice } from '../utils/mintJob';
+import { MintJobValues, mintJobValue, mintJobValuesFrom, MintRerollPolicy } from './mintJobs';
 
 function locationVariants(id: LocationId): GameVariantId[] {
   const { act1, act2, act3 } = getLocation(id).variantPool;
@@ -82,6 +86,7 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
   useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, locationIntrosSeen: [] });
   useObolStore.getState().resetObols();
   useTipStore.getState().resetTips();
+  useMintStore.getState().resetMint();
   if (obols > 0) useObolStore.getState().grantObols(obols, 'story');
   useCrewStore.setState({
     unlockedIds: [],
@@ -241,6 +246,8 @@ export interface ShopPolicy {
   maxFeeShare: number;
   // Take a tip whenever its location's fee fits the same budget
   followTips: boolean;
+  // Rework a poor Mint job; null keeps every job as rolled
+  mintRerolls: MintRerollPolicy | null;
 }
 
 // Retry whenever possible; save up for buyouts on big hauls
@@ -253,6 +260,7 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   obolPolicy: DEFAULT_OBOL_POLICY,
   maxFeeShare: 0.25,
   followTips: true,
+  mintRerolls: { rerollBelow: -800, maxPrice: 1_000 },
 };
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew';
@@ -264,7 +272,8 @@ export interface CampaignResult {
   lifetimeGold: number[];
   bankedGold: number[];
   milestones: Record<Milestone, number | null>;
-  spend: { consumables: number; crew: number; locationFees: number };
+  spend: { consumables: number; crew: number; locationFees: number; mintRerolls: number };
+  mint: { jobs: number; rerolls: number };
   itemsBought: Record<string, number>;
   heistsByLocation: Partial<Record<LocationId, number>>;
   xp: number[];
@@ -352,6 +361,43 @@ function pickCrew(policy: ShopPolicy, locationId: LocationId): CrewMemberId[] {
     .slice(0, MAX_CREW);
 }
 
+const MINT_VALUE_RUNS = 3000;
+const MINT_VALUE_SEED = 0x4d494e54;
+const mintValueCache = new Map<string, MintJobValues>();
+
+// The bot's own average for each game and modifier at the Mint, from fresh heists
+export function mintJobValuesFor(profile: SkillProfile, clock: SimClock): MintJobValues {
+  const cached = mintValueCache.get(profile.level);
+  if (cached) return cached;
+  const values = mintJobValuesFrom(
+    runFresh({ profile, runs: MINT_VALUE_RUNS, seed: MINT_VALUE_SEED, clock, locationId: 'mint' }),
+  );
+  mintValueCache.set(profile.level, values);
+  return values;
+}
+
+// Rework tonight's job while it looks poor and a reroll is affordable, keeping the fee in hand
+export function takeMintJob(
+  policy: MintRerollPolicy | null,
+  values: MintJobValues | null,
+  fee: number,
+  random: () => number,
+): { job: MintJob; rerollGold: number; rerolls: number } {
+  const store = useMintStore.getState;
+  let job = store().ensureJob(random);
+  let rerolls = 0;
+  if (policy && values) {
+    while (mintJobValue(job, values) < policy.rerollBelow) {
+      const price = mintRerollPrice(store().rerolls);
+      if (price > policy.maxPrice || availableGold() - fee < price) break;
+      if (!store().rerollJob(random)) break;
+      job = store().job!;
+      rerolls++;
+    }
+  }
+  return { ...store().takeJob(random), rerolls };
+}
+
 export function runCampaign(params: {
   profile: SkillProfile;
   heists: number;
@@ -361,6 +407,8 @@ export function runCampaign(params: {
   locationId?: LocationId;
 }): CampaignResult {
   const { profile, heists, seed, clock, policy = DEFAULT_SHOP_POLICY, locationId } = params;
+  // Measured before the account is set up, since it plays fresh heists of its own
+  const mintValues = policy.mintRerolls && isLocationPlayable('mint') ? mintJobValuesFor(profile, clock) : null;
   resetAccount();
   const campaign: CampaignResult = {
     payouts: [],
@@ -368,7 +416,8 @@ export function runCampaign(params: {
     lifetimeGold: [],
     bankedGold: [],
     milestones: { marketEntry: null, tier1: null, tier2: null, firstCrew: null, allCrew: null },
-    spend: { consumables: 0, crew: 0, locationFees: 0 },
+    spend: { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0 },
+    mint: { jobs: 0, rerolls: 0 },
     itemsBought: {},
     heistsByLocation: {},
     xp: [],
@@ -382,6 +431,15 @@ export function runCampaign(params: {
     shop(policy, campaign, h + 1);
     const heistLocation = locationId ?? pickLocation(policy);
     const fee = getLocation(heistLocation).entryFee;
+    // Own RNG stream so Mint jobs never shift the heist seeds
+    const mint = heistLocation === 'mint'
+      ? takeMintJob(policy.mintRerolls, mintValues, fee, mulberry32(deriveSeed(seed, 200_000 + h)))
+      : null;
+    if (mint) {
+      campaign.mint.jobs++;
+      campaign.mint.rerolls += mint.rerolls;
+      campaign.spend.mintRerolls += mint.rerollGold;
+    }
     if (fee > 0) {
       spend(fee);
       campaign.spend.locationFees += fee;
@@ -391,6 +449,7 @@ export function runCampaign(params: {
     if (tip?.locationId === heistLocation) campaign.tips.taken++;
     const result = runHeist({
       profile, crew: pickCrew(policy, heistLocation), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy, tip,
+      ...(mint ? { job: mint.job, rerollGold: mint.rerollGold } : {}),
     });
     if (result.tipGold > 0) {
       campaign.tips.paid++;
@@ -442,7 +501,8 @@ export interface ProgressionSummary {
   notorietyUnlocks: { label: string; reachedRate: number; heist: Dist | null }[];
   levelAt: Record<string, Dist>;
   obolsEarnedAt: Record<string, Dist>;
-  spendShare: { consumables: number; crew: number; locationFees: number };
+  spendShare: { consumables: number; crew: number; locationFees: number; mintRerolls: number };
+  mint: { jobsPerCampaign: number; rerollsPerJob: number; rerollGoldPerCampaign: number };
   heistShareByLocation: Partial<Record<LocationId, number>>;
   tips: { offeredPer100: number; takenRate: number; paidRate: number; goldPerCampaign: number };
   itemsBoughtPerCampaign: Record<string, number>;
@@ -484,17 +544,25 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     return { label, reachedRate: reached.length / campaigns.length, heist: reached.length ? dist(reached) : null };
   });
 
-  const totals = { consumables: 0, crew: 0, locationFees: 0 };
+  const totals = { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0 };
   for (const c of campaigns) {
     totals.consumables += c.spend.consumables;
     totals.crew += c.spend.crew;
     totals.locationFees += c.spend.locationFees;
+    totals.mintRerolls += c.spend.mintRerolls;
   }
-  const spentAll = totals.consumables + totals.crew + totals.locationFees || 1;
+  const spentAll = totals.consumables + totals.crew + totals.locationFees + totals.mintRerolls || 1;
   const spendShare = {
     consumables: totals.consumables / spentAll,
     crew: totals.crew / spentAll,
     locationFees: totals.locationFees / spentAll,
+    mintRerolls: totals.mintRerolls / spentAll,
+  };
+  const mintJobs = campaigns.reduce((s, c) => s + c.mint.jobs, 0);
+  const mint = {
+    jobsPerCampaign: mintJobs / campaigns.length,
+    rerollsPerJob: mintJobs ? campaigns.reduce((s, c) => s + c.mint.rerolls, 0) / mintJobs : 0,
+    rerollGoldPerCampaign: totals.mintRerolls / campaigns.length,
   };
 
   const itemsBoughtPerCampaign: Record<string, number> = {};
@@ -528,6 +596,7 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     levelAt,
     obolsEarnedAt,
     spendShare,
+    mint,
     heistShareByLocation: (() => {
       const share: Partial<Record<LocationId, number>> = {};
       for (const c of campaigns) {

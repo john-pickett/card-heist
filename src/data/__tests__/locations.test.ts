@@ -10,10 +10,14 @@ import {
   LOCATION_IDS,
   LOCATIONS,
   locationStatus,
+  mintRunConfig,
+  rollMintJob,
   setMintPreview,
   MINT_READY,
   openLocations,
 } from '../locations';
+
+import { getJobModifier } from '../jobModifiers';
 
 const ALL_VARIANTS = [...ACT1_VARIANTS, ...ACT2_VARIANTS, ...ACT3_VARIANTS];
 
@@ -81,6 +85,34 @@ describe('locations', () => {
       setMintPreview(false);
     }
     expect(isLocationPlayable('mint')).toBe(false);
+  });
+
+  test('rollMintJob picks a game per act from every game, and a modifier on one of them', () => {
+    let state = 1;
+    const random = () => {
+      state = (state * 16807) % 2147483647;
+      return state / 2147483647;
+    };
+    for (let i = 0; i < 200; i++) {
+      const job = rollMintJob(random);
+      expect(ACT1_VARIANTS).toContain(job.act1);
+      expect(ACT2_VARIANTS).toContain(job.act2);
+      expect(ACT3_VARIANTS).toContain(job.act3);
+      expect([job.act1, job.act2, job.act3]).toContain(getJobModifier(job.modifier).variant);
+    }
+  });
+
+  test('the Mint plays the job it is given', () => {
+    const job = { act1: 'tripwires', act2: 'tumblers', act3: 'the-chase', modifier: 'trimmed-deck' } as const;
+    expect(mintRunConfig(job)).toEqual({
+      locationId: 'mint', act1: 'tripwires', act2: 'tumblers', act3: 'the-chase', modifiers: ['trimmed-deck'],
+    });
+    setMintPreview(true);
+    try {
+      expect(buildRunConfig('mint', () => 0, job)).toEqual(mintRunConfig(job));
+    } finally {
+      setMintPreview(false);
+    }
   });
 
   test('only the Mint rolls a job modifier', () => {

@@ -60,6 +60,7 @@ import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from
 import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
 import { useCrewStore } from './src/store/crewStore';
+import { useMintStore } from './src/store/mintStore';
 import { useJobStore } from './src/store/jobStore';
 import { CrewMemberId } from './src/types/crew';
 import { useEscapeStore } from './src/store/escapeStore';
@@ -298,6 +299,7 @@ export default function App() {
   const [act3Won, setAct3Won] = useState<boolean | null>(null);
   const [secondChance, setSecondChance] = useState<SecondChanceState>(NO_SECOND_CHANCE);
   const [entryFeePaid, setEntryFeePaid] = useState(0);
+  const [rerollGoldPaid, setRerollGoldPaid] = useState(0);
   const [act2VaultResults, setAct2VaultResults] = useState<Act2VaultResult[]>([]);
   const [heistStartInventory, setHeistStartInventory] = useState<Record<string, number> | null>(null);
   const [perkModalConfig, setPerkModalConfig] = useState<{
@@ -466,6 +468,7 @@ export default function App() {
     useNotorietyStore.getState().resetNotoriety();
     useObolStore.getState().resetObols();
     useTipStore.getState().resetTips();
+    useMintStore.getState().resetMint();
     useCrewStore.setState({ introsSeen: [] });
     useSettingsStore.getState().setHideoutIntroSeen(false);
     useSneakInStore.getState().initGame();
@@ -507,7 +510,14 @@ export default function App() {
     if (history.lifetimeGold - history.spentGold < location.entryFee) return;
     if (location.entryFee > 0) history.spendGold(location.entryFee);
     setEntryFeePaid(location.entryFee);
-    setRun(buildRunConfig(locationId));
+    if (locationId === 'mint') {
+      const { job, rerollGold } = useMintStore.getState().takeJob();
+      setRerollGoldPaid(rerollGold);
+      setRun(buildRunConfig(locationId, Math.random, job));
+    } else {
+      setRerollGoldPaid(0);
+      setRun(buildRunConfig(locationId));
+    }
     const hasUnseenIntro =
       !!LOCATION_STORIES[locationId] && !useNotorietyStore.getState().locationIntrosSeen.includes(locationId);
     if (hasUnseenIntro) {
@@ -1129,6 +1139,7 @@ export default function App() {
       ...(entryFeePaid > 0 ? { entryFee: entryFeePaid } : {}),
       ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
       ...(run.modifiers?.length ? { modifiers: run.modifiers } : {}),
+      ...(rerollGoldPaid > 0 ? { rerollGold: rerollGoldPaid } : {}),
       durationMs: Date.now() - campaignStartTime,
     };
     useHistoryStore.getState().recordHeist(record);
@@ -1149,6 +1160,7 @@ export default function App() {
     setAct3Won(null);
     setSecondChance(NO_SECOND_CHANCE);
     setEntryFeePaid(0);
+    setRerollGoldPaid(0);
     setAct2VaultResults([]);
     setHeistStartInventory(null);
     setDevSummaryData(null);

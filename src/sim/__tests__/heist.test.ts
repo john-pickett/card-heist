@@ -11,6 +11,7 @@ import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../../utils/secondChance';
 import { useNotorietyStore } from '../../store/notorietyStore';
 import { useObolStore } from '../../store/obolStore';
 import { useTipStore } from '../../store/tipStore';
+import { setMintPreview } from '../../data/locations';
 
 let clock: SimClock;
 
@@ -59,6 +60,22 @@ describe('runHeist', () => {
     expect(r.record.act1.variant).toBe('sneak-in');
     expect(r.record.act2.variant).toBe('crack-the-vaults');
     expect(r.record.act3?.variant).toBe('escape');
+  });
+
+  test('at the Mint it plays the job it is given and records the reroll gold', () => {
+    setMintPreview(true);
+    try {
+      const job = { act1: 'showroom', act2: 'tumblers', act3: 'sewer-tunnels', modifier: 'flooded-tunnel' } as const;
+      const r = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock, locationId: 'mint', job, rerollGold: 1_500 });
+      expect(r.run).toEqual({
+        locationId: 'mint', act1: 'showroom', act2: 'tumblers', act3: 'sewer-tunnels', modifiers: ['flooded-tunnel'],
+      });
+      expect(r.record.rerollGold).toBe(1_500);
+      expect(runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock, locationId: 'mint', job }).record.rerollGold)
+        .toBeUndefined();
+    } finally {
+      setMintPreview(false);
+    }
   });
 
   test('explicit bank location plays the same heist as the default', () => {

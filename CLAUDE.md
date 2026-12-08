@@ -77,6 +77,7 @@ export const useMyStore = create<StoreState>()(
 - `obolStore` — Obol balance plus earned/purchased/spent totals, persisted
 - `tipStore` — The active tonight-only tip and heists since the last one, persisted
 - `jobStore` — Tonight's job modifiers (not persisted); App and the sim set it from the run, act stores read it in `initGame`
+- `mintStore` — Tonight's Mint job (games + modifier), its reroll count and reroll gold, persisted
 
 ### Navigation
 
@@ -112,6 +113,12 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Prefer modifiers that only move starting numbers. The Disguise pass mark and The Appraiser also reach the payout (`computeDisguisePayout`'s `passScore`, `jewelHandGold`)
 - Recorded on `HeistRecord.modifiers`; named on the bridges (`HeatNotice`) and Game Over
 - A new game needs at least one modifier, wired into its store's `initGame`, with a case in `src/store/__tests__/jobModifiers.test.ts`
+
+### Tonight's Mint Job
+- `mintStore` holds a `MintJob` (`rollMintJob` in `locations.ts`) from the moment it's shown until a Mint heist starts with it (`takeJob`); leaving never rerolls it for free
+- `rerollJob` charges `mintRerollPrice(rerolls)` (500 → 1,000 → 2,000, then 2,000; `MINT_REROLL_PRICES`) through `historyStore.spendGold`. The price resets when the job is taken. Reroll gold is never refunded
+- `buildRunConfig('mint', random, job)` plays the given job. App's `beginHeistAt` takes the job, and the record carries `rerollGold`
+- Sim campaigns rework poor jobs with `ShopPolicy.mintRerolls`: each bot values games and modifiers from its own fresh Mint heists (`src/sim/mintJobs.ts`). `scripts/sim/mintRerolls.ts` compares the same jobs as rolled and reworked
 
 ### Notoriety & Obols
 
@@ -294,6 +301,7 @@ AsyncStorage keys (all stores use `createJSONStorage(() => AsyncStorage)`):
 - `card-heist:notoriety-v1` — Notoriety XP and level rewards
 - `card-heist:obols-v1` — Obol balance and totals
 - `card-heist:tip-v1` — Active tip and tip gap
+- `card-heist:mint-v1` — Tonight's Mint job and its rerolls
 - `card-heist:tutorials` — tutorial seen flags
 
 Never read/write AsyncStorage directly — go through stores.

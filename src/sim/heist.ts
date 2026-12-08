@@ -24,7 +24,7 @@ import { handRankIndex } from '../utils/pokerHands';
 import { homeCount } from '../utils/sewerRules';
 import { CrewMemberId } from '../types/crew';
 import { Act1Record, Act2Record, HeistRecord } from '../types/history';
-import { Act1VariantId, Act2VariantId, Act3VariantId, LocationId, RunConfig } from '../types/location';
+import { Act1VariantId, Act2VariantId, Act3VariantId, LocationId, MintJob, RunConfig } from '../types/location';
 import { GameVariantId, MarketAct } from '../types/market';
 import { itemWorksIn } from '../utils/marketRules';
 import { SecondChanceState } from '../types/secondChance';
@@ -534,10 +534,13 @@ export function runHeist(params: {
   tip?: HeistTip | null;
   // Forces these modifiers in place of the rolled ones, for paired modifier tests
   modifiers?: JobModifierId[];
+  // Tonight's Mint job and the gold spent rerolling it; without one the Mint rolls a job
+  job?: MintJob;
+  rerollGold?: number;
 }): HeistResult {
   const { profile, crew, seed, clock, locationId = 'bank', obolPolicy = NO_OBOL_POLICY, tip = null } = params;
   // Own RNG stream so rolling the run never shifts the per-act seeds
-  const rolled = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)));
+  const rolled = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)), params.job);
   const run = params.modifiers ? { ...rolled, modifiers: params.modifiers } : rolled;
   useCrewStore.getState().setActiveHeistCrew(crew);
   useJobStore.getState().setModifiers(run.modifiers ?? []);
@@ -594,6 +597,7 @@ export function runHeist(params: {
     ...(secondChance.obolsSpent > 0 ? { secondChance } : {}),
     ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
     ...(run.modifiers?.length ? { modifiers: run.modifiers } : {}),
+    ...(params.rerollGold ? { rerollGold: params.rerollGold } : {}),
     durationMs: clock.now() - act1Start,
   };
 

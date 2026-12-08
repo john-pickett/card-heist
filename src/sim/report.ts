@@ -213,8 +213,21 @@ export function formatProgression(summaries: ProgressionSummary[]): string {
     '\nWhere the gold went',
     table(
       ['category', ...summaries.map(s => s.skill)],
-      (['locationFees', 'consumables', 'crew'] as const).map(k => [k, ...summaries.map(s => pct(s.spendShare[k]))]),
+      (['locationFees', 'consumables', 'crew', 'mintRerolls'] as const).map(k => [k, ...summaries.map(s => pct(s.spendShare[k]))]),
     ),
   );
+  if (summaries.some(s => s.mint.jobsPerCampaign > 0)) {
+    out.push(
+      '\nMint jobs',
+      table(
+        ['', ...summaries.map(s => s.skill)],
+        [
+          ['Mint heists per campaign', ...summaries.map(s => num(s.mint.jobsPerCampaign, 1))],
+          ['rerolls per job', ...summaries.map(s => num(s.mint.rerollsPerJob, 2))],
+          ['reroll gold per campaign', ...summaries.map(s => num(s.mint.rerollGoldPerCampaign, 0))],
+        ],
+      ),
+    );
+  }
   return out.join('\n');
 }

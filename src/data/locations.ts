@@ -5,6 +5,7 @@ import {
   HeistLocation,
   LocationId,
   LocationStatus,
+  MintJob,
   RunConfig,
 } from '../types/location';
 import { rollJobModifier } from './jobModifiers';
@@ -129,15 +130,30 @@ export function openLocations(notorietyLevel: number): LocationId[] {
   return LOCATION_IDS.filter(id => locationStatus(id, notorietyLevel) === 'open');
 }
 
-export function buildRunConfig(locationId: LocationId, random: () => number = Math.random): RunConfig {
+function pickFrom<T extends string>(pool: T[], random: () => number): T {
+  return pool[Math.floor(random() * pool.length)];
+}
+
+export function rollMintJob(random: () => number = Math.random): MintJob {
+  const acts = { act1: pickFrom(ACT1_VARIANTS, random), act2: pickFrom(ACT2_VARIANTS, random), act3: pickFrom(ACT3_VARIANTS, random) };
+  return { ...acts, modifier: rollJobModifier(acts, random) };
+}
+
+export function mintRunConfig({ modifier, ...acts }: MintJob): RunConfig {
+  return { locationId: 'mint', ...acts, modifiers: [modifier] };
+}
+
+// The Mint plays the job it is given (tonight's job), or rolls one
+export function buildRunConfig(locationId: LocationId, random: () => number = Math.random, job?: MintJob): RunConfig {
   if (!isLocationPlayable(locationId)) throw new Error(`Location not playable yet: ${locationId}`);
+  if (locationId === 'mint') return mintRunConfig(job ?? rollMintJob(random));
   const { variantPool } = getLocation(locationId);
-  const pick = <T extends string>(pool: T[]): T => pool[Math.floor(random() * pool.length)];
-  const acts = { act1: pick(variantPool.act1), act2: pick(variantPool.act2), act3: pick(variantPool.act3) };
-  // The Mint's job always carries one modifier
-  return locationId === 'mint'
-    ? { locationId, ...acts, modifiers: [rollJobModifier(acts, random)] }
-    : { locationId, ...acts };
+  return {
+    locationId,
+    act1: pickFrom(variantPool.act1, random),
+    act2: pickFrom(variantPool.act2, random),
+    act3: pickFrom(variantPool.act3, random),
+  };
 }
 
 export const BANK_RUN: RunConfig = buildRunConfig('bank');

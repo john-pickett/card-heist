@@ -202,5 +202,6 @@ export interface HeistRecord {
   entryFee?: number; // gold paid to start; absent on free (Bank) heists
   tipBonus?: number; // tip gold paid on top of the haul; absent when none was paid
   modifiers?: JobModifierId[]; // job modifiers in play; absent when there were none
+  rerollGold?: number; // gold spent rerolling this Mint job; absent when it was never rerolled
   durationMs: number;
 }
