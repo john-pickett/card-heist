@@ -24,6 +24,9 @@ afterEach(() => {
 
 const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
 
+// Valuing the Mint plays thousands of heists; these campaigns never reach it
+const NO_MINT_REROLLS = { ...DEFAULT_SHOP_POLICY, mintRerolls: null };
+
 describe('rng', () => {
   test('mulberry32 is deterministic per seed', () => {
     const a = mulberry32(42);
@@ -192,7 +195,7 @@ describe('skill ordering', () => {
 
 describe('modes', () => {
   test('campaign respects the market heist gate and never overspends', () => {
-    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 20, seed: 1, clock });
+    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 20, seed: 1, clock, policy: NO_MINT_REROLLS });
     expect(c.milestones.marketEntry).not.toBeNull();
     expect(c.milestones.marketEntry!).toBeGreaterThan(5);
     expect(c.bankedGold.every(g => g >= 0)).toBe(true);
@@ -200,7 +203,7 @@ describe('modes', () => {
   });
 
   test('campaign tracks notoriety: levels climb and Obols match the rewards', () => {
-    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 20, seed: 1, clock });
+    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 20, seed: 1, clock, policy: NO_MINT_REROLLS });
     expect(c.xp).toHaveLength(20);
     expect(c.xp.every(x => x > 0)).toBe(true);
     expect(c.levels.every((l, i) => i === 0 || l >= c.levels[i - 1])).toBe(true);
@@ -210,14 +213,14 @@ describe('modes', () => {
   });
 
   test('resetAccount clears notoriety and Obols', () => {
-    runCampaign({ profile: SKILL_PROFILES.average, heists: 10, seed: 2, clock });
+    runCampaign({ profile: SKILL_PROFILES.average, heists: 10, seed: 2, clock, policy: NO_MINT_REROLLS });
     resetAccount();
     expect(useNotorietyStore.getState().xp).toBe(0);
     expect(useObolStore.getState().balance).toBe(0);
   });
 
   test('campaign Obol tracking stays consistent', () => {
-    const c = runCampaign({ profile: SKILL_PROFILES.novice, heists: 40, seed: 4, clock });
+    const c = runCampaign({ profile: SKILL_PROFILES.novice, heists: 40, seed: 4, clock, policy: NO_MINT_REROLLS });
     const sc = c.secondChance;
     expect(sc.retries).toBeLessThanOrEqual(sc.losses);
     expect(sc.covered).toBeLessThanOrEqual(sc.losses);
@@ -231,7 +234,7 @@ describe('modes', () => {
   });
 
   test('campaign counts every heist by location and pays each fee', () => {
-    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 15, seed: 6, clock });
+    const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 15, seed: 6, clock, policy: NO_MINT_REROLLS });
     const counts = c.heistsByLocation as Record<string, number>;
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(15);
     expect(c.spend.locationFees).toBe((counts.jewelry ?? 0) * 300);
@@ -270,7 +273,7 @@ describe('modes', () => {
   });
 
   test('campaigns offer tips once a second location opens', () => {
-    const c = runCampaign({ profile: SKILL_PROFILES.expert, heists: 60, seed: 5, clock });
+    const c = runCampaign({ profile: SKILL_PROFILES.expert, heists: 60, seed: 5, clock, policy: NO_MINT_REROLLS });
     expect(c.tips.offered).toBeGreaterThan(0);
     expect(c.tips.taken).toBeGreaterThan(0);
     expect(c.tips.paid).toBeLessThanOrEqual(c.tips.taken);
