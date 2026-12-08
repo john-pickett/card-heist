@@ -49,6 +49,7 @@ import { useSewerTunnelsStore } from './src/store/sewerTunnelsStore';
 import { sensorsDown, tripwiresScore } from './src/utils/tripwiresRules';
 import { homeCount } from './src/utils/sewerRules';
 import { CallingCardScreen } from './src/screens/CallingCardScreen';
+import { LastPageScreen } from './src/screens/LastPageScreen';
 import { SecondChanceScreen } from './src/screens/SecondChanceScreen';
 import { JobBoardScreen } from './src/screens/JobBoardScreen';
 import { LocationIntroScreen } from './src/screens/LocationIntroScreen';
@@ -319,6 +320,9 @@ export default function App() {
   const spendGold = useHistoryStore(s => s.spendGold);
   const heistCount = useHistoryStore(s => s.records.length);
   const hasEscapedBefore = useHistoryStore(s => s.records.some(r => r.won));
+  const hasEscapedMint = useHistoryStore(s => s.records.some(r => r.won && r.locationId === 'mint'));
+  const lastPageSeen = useNotorietyStore(s => s.lastPageSeen);
+  const markLastPageSeen = useNotorietyStore(s => s.markLastPageSeen);
   const notorietyXp = useNotorietyStore(s => s.xp);
   const callingCardSeen = useNotorietyStore(s => s.callingCardSeen);
   const obolBalance = useObolStore(s => s.balance);
@@ -1437,6 +1441,9 @@ export default function App() {
       default:
         if (progressStoresHydrated && hasEscapedBefore && !callingCardSeen) {
           return <CallingCardScreen onContinue={claimCallingCard} />;
+        }
+        if (progressStoresHydrated && hasEscapedMint && !lastPageSeen) {
+          return <LastPageScreen onContinue={markLastPageSeen} />;
         }
         return <HomeScreen onStartGame={handleStartGame} />;
     }

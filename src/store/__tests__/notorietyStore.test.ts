@@ -13,7 +13,7 @@ import { useNotorietyStore } from '../notorietyStore';
 import { useObolStore } from '../obolStore';
 
 function resetStore(overrides = {}) {
-  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: false, callingCardSeen: false, locationIntrosSeen: [], ...overrides });
+  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: false, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [], ...overrides });
   useObolStore.setState({ balance: 0, earnedTotal: 0, purchasedTotal: 0, spentTotal: 0 });
 }
 
@@ -90,7 +90,7 @@ describe('notorietyStore', () => {
   test('resetNotoriety starts fresh and skips backfill', () => {
     resetStore({ xp: 5000, rewardedLevel: 7, callingCardSeen: true });
     useNotorietyStore.getState().resetNotoriety();
-    expect(useNotorietyStore.getState()).toMatchObject({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, locationIntrosSeen: [] });
+    expect(useNotorietyStore.getState()).toMatchObject({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [] });
   });
 
   test('location intros are marked once', () => {
@@ -98,5 +98,12 @@ describe('notorietyStore', () => {
     useNotorietyStore.getState().markLocationIntroSeen('jewelry');
     useNotorietyStore.getState().markLocationIntroSeen('casino');
     expect(useNotorietyStore.getState().locationIntrosSeen).toEqual(['jewelry', 'casino']);
+  });
+
+  test('The Last Page is marked seen once and cleared by a reset', () => {
+    useNotorietyStore.getState().markLastPageSeen();
+    expect(useNotorietyStore.getState().lastPageSeen).toBe(true);
+    useNotorietyStore.getState().resetNotoriety();
+    expect(useNotorietyStore.getState().lastPageSeen).toBe(false);
   });
 });

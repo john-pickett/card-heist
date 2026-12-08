@@ -2,6 +2,7 @@ import { crewMembers } from '../data/crew';
 import { getLocation } from '../data/locations';
 import { BLACK_MARKET_LEVEL } from '../data/marketItems';
 import { CREW_STORIES } from '../constants/crewStories';
+import { LAST_PAGE } from '../constants/lastPage';
 import { LOCATION_STORIES } from '../constants/locationStories';
 import { CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
@@ -12,6 +13,7 @@ export type ChapterRef =
   | { kind: 'hideout' }
   | { kind: 'black-market' }
   | { kind: 'location'; id: LocationId }
+  | { kind: 'last-page' }
   | { kind: 'crew'; id: CrewMemberId };
 
 export interface ChapterEntry {
@@ -26,6 +28,7 @@ export interface StoriesSeen {
   hideoutIntroSeen: boolean;
   blackMarketIntroSeen: boolean;
   locationIntrosSeen: LocationId[];
+  lastPageSeen: boolean;
   crewIntrosSeen: CrewMemberId[];
 }
 
@@ -46,6 +49,10 @@ export function seenChapters(seen: StoriesSeen): ChapterEntry[] {
     if (!story) continue;
     const location = getLocation(id);
     out.push({ key: `location:${id}`, title: location.name, subtitle: story.chapter, ref: { kind: 'location', id }, level: location.notorietyLevel, order: 0 });
+  }
+  if (seen.lastPageSeen) {
+    // After the Mint's own chapter
+    out.push({ key: 'last-page', title: 'The Last Page', subtitle: LAST_PAGE.chapter, ref: { kind: 'last-page' }, level: getLocation('mint').notorietyLevel, order: 2 });
   }
   for (const id of seen.crewIntrosSeen) {
     const story = CREW_STORIES[id];

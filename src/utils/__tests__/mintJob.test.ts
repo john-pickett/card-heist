@@ -1,4 +1,4 @@
-import { mintJobRows, mintRerollPrice } from '../mintJob';
+import { mintEscapes, mintJobRows, mintRerollPrice } from '../mintJob';
 
 describe('mintRerollPrice', () => {
   test('rises 500, 1,000, 2,000 and then stays at 2,000', () => {
@@ -15,5 +15,16 @@ describe('mintJobRows', () => {
       ['Act 3', 'Rooftop Run'],
     ]);
     expect(rows.map(r => r.heat?.id ?? null)).toEqual([null, 'short-budget', null]);
+  });
+});
+
+describe('mintEscapes', () => {
+  test('counts only escapes from the Mint', () => {
+    expect(mintEscapes([
+      { locationId: 'mint', won: true },
+      { locationId: 'mint', won: false },
+      { locationId: 'museum', won: true },
+      { locationId: 'mint', won: true },
+    ])).toBe(2);
   });
 });

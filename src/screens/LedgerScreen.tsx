@@ -12,11 +12,13 @@ import { useNotorietyStore } from '../store/notorietyStore';
 import { useObolStore } from '../store/obolStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { ChapterRef, seenChapters } from '../utils/chapters';
+import { mintEscapes } from '../utils/mintJob';
 import { BlackMarketIntroScreen } from './BlackMarketIntroScreen';
 import { CallingCardScreen } from './CallingCardScreen';
 import { CrewIntroScreen } from './CrewIntroScreen';
 import { HideoutIntroScreen } from './HideoutIntroScreen';
 import { HistoryScreen } from './HistoryScreen';
+import { LastPageScreen } from './LastPageScreen';
 import { LocationIntroScreen } from './LocationIntroScreen';
 import theme from '../theme';
 
@@ -52,6 +54,8 @@ function ChapterReplay({ chapter, onClose }: { chapter: ChapterRef; onClose: () 
           continueLabel="Close"
         />
       );
+    case 'last-page':
+      return <LastPageScreen onContinue={onClose} continueLabel="Close" />;
     case 'crew':
       return (
         <CrewIntroScreen
@@ -72,6 +76,7 @@ export function LedgerScreen({ onBack }: Props) {
   const obolsSpent = useObolStore(s => s.spentTotal);
   const callingCardSeen = useNotorietyStore(s => s.callingCardSeen);
   const locationIntrosSeen = useNotorietyStore(s => s.locationIntrosSeen);
+  const lastPageSeen = useNotorietyStore(s => s.lastPageSeen);
   const hideoutIntroSeen = useSettingsStore(s => s.hideoutIntroSeen);
   const blackMarketIntroSeen = useSettingsStore(s => s.blackMarketIntroSeen);
   const crewIntrosSeen = useCrewStore(s => s.introsSeen);
@@ -81,7 +86,8 @@ export function LedgerScreen({ onBack }: Props) {
   if (view.kind === 'chapter') return <ChapterReplay chapter={view.ref} onClose={home} />;
 
   const escapes = records.filter(r => r.won).length;
-  const chapters = seenChapters({ callingCardSeen, hideoutIntroSeen, blackMarketIntroSeen, locationIntrosSeen, crewIntrosSeen });
+  const marks = mintEscapes(records);
+  const chapters = seenChapters({ callingCardSeen, hideoutIntroSeen, blackMarketIntroSeen, locationIntrosSeen, lastPageSeen, crewIntrosSeen });
 
   return (
     <View style={styles.screen}>
@@ -92,6 +98,7 @@ export function LedgerScreen({ onBack }: Props) {
         <View style={styles.statsCard}>
           <Stat label="Heists" value={records.length.toLocaleString()} />
           <Stat label="Escapes" value={escapes.toLocaleString()} />
+          {marks > 0 && <Stat label="Marks in the Ledger" value={marks.toLocaleString()} />}
           <Stat label="Gold earned" value={lifetimeGold.toLocaleString()} />
           <Stat label="Obols earned" value={obolsEarned.toLocaleString()} />
           <Stat label="Obols spent" value={obolsSpent.toLocaleString()} />

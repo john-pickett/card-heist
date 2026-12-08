@@ -18,11 +18,14 @@ interface NotorietyStore {
   rewardedLevel: number;
   backfilled: boolean;
   callingCardSeen: boolean;
+  // The Last Page, shown once after the first Mint escape
+  lastPageSeen: boolean;
   locationIntrosSeen: LocationId[];
   awardXp: (amount: number) => LevelUpReward;
   backfillFromHistory: (records: HeistRecord[]) => void;
   claimCallingCard: () => void;
   markLocationIntroSeen: (id: LocationId) => void;
+  markLastPageSeen: () => void;
   resetNotoriety: () => void;
 }
 
@@ -33,6 +36,7 @@ export const useNotorietyStore = create<NotorietyStore>()(
       rewardedLevel: 1,
       backfilled: false,
       callingCardSeen: false,
+      lastPageSeen: false,
       locationIntrosSeen: [],
       awardXp: (amount) => {
         const { xp, rewardedLevel } = get();
@@ -59,7 +63,9 @@ export const useNotorietyStore = create<NotorietyStore>()(
         if (get().locationIntrosSeen.includes(id)) return;
         set({ locationIntrosSeen: [...get().locationIntrosSeen, id] });
       },
-      resetNotoriety: () => set({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, locationIntrosSeen: [] }),
+      markLastPageSeen: () => set({ lastPageSeen: true }),
+      resetNotoriety: () =>
+        set({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [] }),
     }),
     { name: 'card-heist:notoriety-v1', storage: createJSONStorage(() => AsyncStorage) },
   ),

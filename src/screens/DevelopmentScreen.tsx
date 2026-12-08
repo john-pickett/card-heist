@@ -144,6 +144,12 @@ export function DevelopmentScreen({ onBack, onResetHeistData, onLaunchAct }: Pro
           </TouchableOpacity>
           <TouchableOpacity
             style={styles.jumpBtn}
+            onPress={() => useNotorietyStore.setState({ lastPageSeen: false })}
+          >
+            <Text style={styles.resetBtnText}>Replay The Last Page (needs a Mint escape)</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.jumpBtn}
             onPress={() => useNotorietyStore.setState({ locationIntrosSeen: [] })}
           >
             <Text style={styles.resetBtnText}>Replay Location Intros</Text>

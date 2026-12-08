@@ -84,7 +84,7 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
       .map(([itemId, quantity]) => ({ itemId, quantity })),
   });
   useHistoryStore.setState({ records: [], lifetimeGold: 0, spentGold: 0, unlockedPremiumTiers: [] });
-  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, locationIntrosSeen: [] });
+  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: true, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [] });
   useObolStore.getState().resetObols();
   useTipStore.getState().resetTips();
   useMintStore.getState().resetMint();

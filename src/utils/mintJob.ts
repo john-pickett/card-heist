@@ -1,8 +1,14 @@
+import { HeistRecord } from '../types/history';
 import { MINT_REROLL_PRICES } from '../constants/mintBalance';
 import { getJobModifier } from '../data/jobModifiers';
 import { VARIANT_NAMES } from '../data/locations';
 import { JobModifier } from '../types/jobModifier';
 import { ActVariants, MintJob } from '../types/location';
+
+// Marks in the Ledger: every escape from the Mint
+export function mintEscapes(records: Pick<HeistRecord, 'locationId' | 'won'>[]): number {
+  return records.filter(r => r.locationId === 'mint' && r.won).length;
+}
 
 export function mintRerollPrice(rerolls: number): number {
   return MINT_REROLL_PRICES[Math.min(rerolls, MINT_REROLL_PRICES.length - 1)];

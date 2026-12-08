@@ -5,6 +5,7 @@ const NONE: StoriesSeen = {
   hideoutIntroSeen: false,
   blackMarketIntroSeen: false,
   locationIntrosSeen: [],
+  lastPageSeen: false,
   crewIntrosSeen: [],
 };
 
@@ -24,6 +25,7 @@ describe('seenChapters', () => {
       hideoutIntroSeen: true,
       blackMarketIntroSeen: true,
       locationIntrosSeen: ['casino', 'jewelry'],
+      lastPageSeen: false,
       crewIntrosSeen: ['tico', 'bishop'],
     });
     expect(chapters.map(c => c.key)).toEqual([
@@ -41,6 +43,12 @@ describe('seenChapters', () => {
     const [jewelry, bishop] = seenChapters({ ...NONE, locationIntrosSeen: ['jewelry'], crewIntrosSeen: ['bishop'] });
     expect(jewelry).toMatchObject({ title: 'Ashgrove Fine Jewelers', subtitle: 'Chapter Two', ref: { kind: 'location', id: 'jewelry' } });
     expect(bishop).toMatchObject({ title: 'The Bishop', subtitle: 'Introduced by The Notary', ref: { kind: 'crew', id: 'bishop' } });
+  });
+
+  test('The Last Page follows the Mint\'s own chapter', () => {
+    const chapters = seenChapters({ ...NONE, lastPageSeen: true, locationIntrosSeen: ['mint', 'museum'] });
+    expect(chapters.map(c => c.key)).toEqual(['location:museum', 'location:mint', 'last-page']);
+    expect(chapters[2]).toMatchObject({ title: 'The Last Page', subtitle: 'Chapter Six', ref: { kind: 'last-page' } });
   });
 
   test('a location without a story is skipped', () => {

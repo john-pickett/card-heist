@@ -73,7 +73,7 @@ export const useMyStore = create<StoreState>()(
 - `historyStore` — Heist records, lifetime and spent gold, legacy gold-bought tier unlocks (`unlockedPremiumTiers`, read-only now), persisted
 - `crewStore` — Unlocked crew, streak tracking, active heist crew, persisted
 - `settingsStore` — Sound and story flags (Black Market intros, `hideoutIntroSeen`), persisted
-- `notorietyStore` — Notoriety XP, rewarded level, calling-card flag, persisted
+- `notorietyStore` — Notoriety XP, rewarded level, calling-card and Last Page flags, persisted
 - `obolStore` — Obol balance plus earned/purchased/spent totals, persisted
 - `tipStore` — The active tonight-only tip and heists since the last one, persisted
 - `jobStore` — Tonight's job modifiers (not persisted); App and the sim set it from the run, act stores read it in `initGame`
@@ -100,7 +100,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Market items list the games they work in (`variants`); the market shows an item once one of its games is playable, and the perk picker offers only perks for the act's current game (`src/utils/marketRules.ts`)
 - Specialist crew carry a `locationId` and the one game their ability works in (`variant`): met once the location is scouted, offered for heists there, and at the Mint only when tonight's job rolls their game (`crewWorksIn(member, run)` in `src/utils/crewRules.ts`; App's crew picker and the sim's `pickCrew` use it). Crew without art use `CrewPortrait`'s initial placeholder
 - Act screens for a location use `theme.locationFelt` / `theme.locationPanel`
-- `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`. The Mint opens only when all 12 games exist
+- `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`. The Mint also stays `coming-soon` until `MINT_READY` is true in `locations.ts` (false while its features are built on `mint-build`)
 - Start Heist goes through the Job Board once any location past the Bank is scouted (level 4+); before that it starts the Bank directly
 - The entry fee ("crew expenses") is paid when the heist starts and refunded only if the player cancels in Act 1
 - Payouts use `locationHaul(runScore(act1, act2, run), locationId)` (score × the location's multiplier) before the win/loss rate — in App and the sim. At the Mint, `runScore` scales each game's score by its factor in `src/constants/mintBalance.ts` so every game pays at Museum level
@@ -158,7 +158,8 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `GameOverScreen` — Final summary, heist record
 - `HideoutScreen` — Hub: Crew, The Practice Table, The Ledger (opens at Notoriety L2)
 - `PracticeTableScreen` / `PracticeResultScreen` — Replay any built game from an open location with no stakes (see Practice Table)
-- `LedgerScreen` — Notoriety bar, lifetime stats, Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
+- `LedgerScreen` — Notoriety bar, lifetime stats (Mint escapes as "Marks in the Ledger", `mintEscapes`), Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
+- `LastPageScreen` — Chapter Six (`src/constants/lastPage.ts`), shown once on Home after the first Mint escape (`notorietyStore.lastPageSeen`). Points toward Retirement; it is not the ending
 - `CrewIntroScreen` — A crew member's story, shown once per Hideout visit until seen
 - `MarketScreen` — Buy perks; premium tiers open by Notoriety level
 - `GearUpScreen` — Pre-heist shop after the location is picked: items on sale that work in this run's games (`heistShopItems` in `marketRules.ts`). Skipped when nothing qualifies (e.g. Black Market not open yet)
