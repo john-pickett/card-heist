@@ -11,8 +11,6 @@ import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../../utils/secondChance';
 import { useNotorietyStore } from '../../store/notorietyStore';
 import { useObolStore } from '../../store/obolStore';
 import { useTipStore } from '../../store/tipStore';
-import { setMintPreview } from '../../data/locations';
-
 let clock: SimClock;
 
 beforeEach(() => {
@@ -63,19 +61,14 @@ describe('runHeist', () => {
   });
 
   test('at the Mint it plays the job it is given and records the reroll gold', () => {
-    setMintPreview(true);
-    try {
-      const job = { act1: 'showroom', act2: 'tumblers', act3: 'sewer-tunnels', modifier: 'flooded-tunnel' } as const;
-      const r = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock, locationId: 'mint', job, rerollGold: 1_500 });
-      expect(r.run).toEqual({
-        locationId: 'mint', act1: 'showroom', act2: 'tumblers', act3: 'sewer-tunnels', modifiers: ['flooded-tunnel'],
-      });
-      expect(r.record.rerollGold).toBe(1_500);
-      expect(runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock, locationId: 'mint', job }).record.rerollGold)
-        .toBeUndefined();
-    } finally {
-      setMintPreview(false);
-    }
+    const job = { act1: 'showroom', act2: 'tumblers', act3: 'sewer-tunnels', modifier: 'flooded-tunnel' } as const;
+    const r = runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock, locationId: 'mint', job, rerollGold: 1_500 });
+    expect(r.run).toEqual({
+      locationId: 'mint', act1: 'showroom', act2: 'tumblers', act3: 'sewer-tunnels', modifiers: ['flooded-tunnel'],
+    });
+    expect(r.record.rerollGold).toBe(1_500);
+    expect(runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 5, clock, locationId: 'mint', job }).record.rerollGold)
+      .toBeUndefined();
   });
 
   test('explicit bank location plays the same heist as the default', () => {
@@ -105,12 +98,6 @@ describe('runHeist', () => {
     }
     for (const id of ['vip-lanyard', 'second-look', 'ex-machina', 'smoke-bomb']) expect(used).toContain(id);
     expect(used.has('stethoscope') || used.has('burn-evidence')).toBe(true);
-  });
-
-  test('refuses a location that is not playable', () => {
-    expect(() => runHeist({ profile: SKILL_PROFILES.average, crew: [], seed: 1, clock, locationId: 'mint' })).toThrow(
-      /not playable/,
-    );
   });
 
   test('a Museum heist plays all three Museum games and records them', () => {
@@ -253,6 +240,8 @@ describe('modes', () => {
   test('pickLocation climbs to the best open location it can afford', () => {
     useNotorietyStore.setState({ xp: 1_000_000 });
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
+    expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('mint');
+    useHistoryStore.setState({ lifetimeGold: 15_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('museum');
     useHistoryStore.setState({ lifetimeGold: 9_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('casino');
@@ -267,7 +256,7 @@ describe('modes', () => {
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
     useTipStore.setState({ tip: { locationId: 'bank', bonus: 1_500 }, heistsSinceTip: 3 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
-    expect(pickLocation({ ...DEFAULT_SHOP_POLICY, followTips: false })).toBe('museum');
+    expect(pickLocation({ ...DEFAULT_SHOP_POLICY, followTips: false })).toBe('mint');
     useTipStore.getState().resetTips();
   });
 

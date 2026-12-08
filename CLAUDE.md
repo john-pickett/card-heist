@@ -91,7 +91,7 @@ home → [job-board] → [location-intro] → [gear-up] → act1 → act1bridge 
 
 ### Locations & RunConfig
 
-Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museum, Mint. Each location maps every act to a game variant; the Mint rolls from all of them.
+Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museum, Mint. Each location maps every act to a game variant. The Mint (the endgame, Notoriety L20) rolls one game per act from all 12, plus one job modifier.
 
 - `buildRunConfig(locationId)` picks the run's variants. App.tsx holds it in `runConfigRef` and routes act starts (`startAct1/2/3`) and act screens by variant
 - `BUILT_VARIANTS` lists variants with a store, screen and bot; a location is playable only when every act has one
@@ -100,7 +100,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Market items list the games they work in (`variants`); the market shows an item once one of its games is playable, and the perk picker offers only perks for the act's current game (`src/utils/marketRules.ts`)
 - Specialist crew carry a `locationId` and the one game their ability works in (`variant`): met once the location is scouted, offered for heists there, and at the Mint only when tonight's job rolls their game (`crewWorksIn(member, run)` in `src/utils/crewRules.ts`; App's crew picker and the sim's `pickCrew` use it). Crew without art use `CrewPortrait`'s initial placeholder
 - Act screens for a location use `theme.locationFelt` / `theme.locationPanel` (the Bank's are `bgPrimary` / `bgPanel`) and pass their stylesheet through `useTableStyles(baseStyles, home)`, which swaps in the Mint's felt and panel at the Mint (`TableLocationContext`, set by App only on act screens; `src/utils/tableColors.ts`). New act screens and table components must do the same
-- `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`. The Mint also stays `coming-soon` until `MINT_READY` is true in `locations.ts` (false while its features are built on `mint-build`)
+- `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`.
 - Start Heist goes through the Job Board once any location past the Bank is scouted (level 4+); before that it starts the Bank directly
 - The entry fee ("crew expenses") is paid when the heist starts and refunded only if the player cancels in Act 1
 - Payouts use `locationHaul(runScore(act1, act2, run), locationId)` (score × the location's multiplier) before the win/loss rate — in App and the sim. At the Mint, `runScore` scales each game's score by its factor in `src/constants/mintBalance.ts` so every game pays at Museum level
@@ -286,7 +286,6 @@ export default function MyScreen({ onComplete }: Props) {
 - Gold math is shared with the app via `src/utils/heistPayout.ts` — change payouts there, never inline in `App.tsx`
 - Each act is reseeded independently per heist so ROI comparisons stay paired
 - `--location <id>` runs heists at a location; unbuilt locations are refused
-- `--mint` opens the Mint in the sim while `MINT_READY` is false (`setMintPreview`), for tuning it
 - `scripts/sim/modifiers.ts` measures each job modifier: paired same-seed heists at the game's home location, with and without it (`runHeist`'s `modifiers` override)
 - Progression campaigns climb to the best open location whose fee is at most 25% of banked gold (`pickLocation`); `--location` pins one instead
 - Obol spending follows an `ObolPolicy`: none in `fresh`, retry + buy out hauls of 2,000+ in `progression`; `roi` reports gold per Obol for each option

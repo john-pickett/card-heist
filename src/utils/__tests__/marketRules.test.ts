@@ -11,8 +11,6 @@ import {
   marketTierOpen,
 } from '../marketRules';
 
-import { setMintPreview } from '../../data/locations';
-
 const item = (id: string) => MARKET_ITEMS.find(i => i.id === id)!;
 
 describe('marketRules', () => {
@@ -25,16 +23,11 @@ describe('marketRules', () => {
 
   test('job items are in the market once their location is open, and never in Gear Up', () => {
     for (const id of ['fixers-call', 'scout-the-job']) {
-      expect(itemInMarket(item(id), 25)).toBe(false);
-      setMintPreview(true);
-      try {
-        expect(itemForSale(item(id), 20)).toBe(true);
-        expect(itemInMarket(item(id), 19)).toBe(false);
-        expect(heistShopItems(MARKET_ITEMS, { act1: 'sneak-in', act2: 'tumblers', act3: 'escape' }, 20).map(i => i.id))
-          .not.toContain(id);
-      } finally {
-        setMintPreview(false);
-      }
+      expect(itemInMarket(item(id), 20)).toBe(true);
+      expect(itemForSale(item(id), 20)).toBe(true);
+      expect(itemInMarket(item(id), 19)).toBe(false);
+      expect(heistShopItems(MARKET_ITEMS, { act1: 'sneak-in', act2: 'tumblers', act3: 'escape' }, 20).map(i => i.id))
+        .not.toContain(id);
     }
   });
 

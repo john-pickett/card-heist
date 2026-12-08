@@ -15,7 +15,7 @@ import { SKILL_LEVELS, SKILL_PROFILES, SkillLevel } from '../../src/sim/profiles
 import { formatFresh, formatProgression, formatRoi } from '../../src/sim/report';
 import { deriveSeed } from '../../src/sim/rng';
 import { summarizeFresh } from '../../src/sim/stats';
-import { isLocationPlayable, LOCATION_IDS, setMintPreview } from '../../src/data/locations';
+import { isLocationPlayable, LOCATION_IDS } from '../../src/data/locations';
 import { CrewMemberId } from '../../src/types/crew';
 import { LocationId } from '../../src/types/location';
 
@@ -36,7 +36,6 @@ const HELP = `Card Heist playthrough bot
   --seed <n>         base seed (default 1)
   --out <file>       JSON output path (default sim-results/<mode>-<timestamp>.json)
   --raw              include every heist in the JSON (fresh mode)
-  --mint             open the Mint before MINT_READY, to tune it
 `;
 
 function parseArgs(argv: string[]): Record<string, string | true> {
@@ -80,7 +79,6 @@ function main(): void {
   const skillArg = typeof args.skill === 'string' ? args.skill : 'all';
   const skills: SkillLevel[] = skillArg === 'all' ? SKILL_LEVELS : [skillArg as SkillLevel];
   if (!skills.every(s => SKILL_LEVELS.includes(s))) throw new Error(`Unknown --skill ${skillArg}`);
-  if (args.mint) setMintPreview(true);
   const locationId = (typeof args.location === 'string' ? args.location : 'bank') as LocationId;
   if (!LOCATION_IDS.includes(locationId)) throw new Error(`Unknown --location ${locationId}`);
   if (!isLocationPlayable(locationId)) throw new Error(`--location ${locationId} has no built games yet`);

@@ -45,15 +45,6 @@ export const BUILT_VARIANTS: ReadonlySet<string> = new Set([
   'sewer-tunnels',
 ]);
 
-// The Mint has features of its own still to build, so it stays shut even though every game it rolls exists
-export const MINT_READY = false;
-
-// The sim can open the Mint early to tune it; the app never sets this
-let mintPreview = false;
-export function setMintPreview(on: boolean): void {
-  mintPreview = on;
-}
-
 export const LOCATIONS: HeistLocation[] = [
   {
     id: 'bank',
@@ -115,9 +106,8 @@ export function getLocation(id: LocationId): HeistLocation {
   return location;
 }
 
-// Every game a location can roll must exist, so the Mint opens only when all of them do (and MINT_READY)
+// Every game a location can roll must exist, so the Mint opens only when all of them do
 export function isLocationPlayable(id: LocationId): boolean {
-  if (id === 'mint' && !MINT_READY && !mintPreview) return false;
   const { variantPool } = getLocation(id);
   return [...variantPool.act1, ...variantPool.act2, ...variantPool.act3].every(v => BUILT_VARIANTS.has(v));
 }

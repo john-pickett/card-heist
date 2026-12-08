@@ -13,8 +13,6 @@ import {
   mintRunConfig,
   rollMintJob,
   scoutMintJob,
-  setMintPreview,
-  MINT_READY,
   openLocations,
 } from '../locations';
 
@@ -59,33 +57,21 @@ describe('locations', () => {
     expect(() => getLocation('moon' as never)).toThrow(/Unknown location/);
   });
 
-  test('every location but the Mint is playable', () => {
-    expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
-  });
-
-  test('the Mint stays closed until its own features exist, even with every game built', () => {
+  test('every location is playable', () => {
     expect(ALL_VARIANTS.every(v => BUILT_VARIANTS.has(v))).toBe(true);
-    expect(MINT_READY).toBe(false);
-    expect(isLocationPlayable('mint')).toBe(false);
-    expect(() => buildRunConfig('mint')).toThrow(/not playable/);
+    expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank', 'jewelry', 'casino', 'museum', 'mint']);
   });
 
-  test('the sim preview opens the Mint without MINT_READY, and turns off again', () => {
-    setMintPreview(true);
-    try {
-      expect(isLocationPlayable('mint')).toBe(true);
-      expect(locationStatus('mint', 20)).toBe('open');
-      expect(buildRunConfig('mint', () => 0)).toEqual({
-        locationId: 'mint',
-        act1: 'sneak-in',
-        act2: 'crack-the-vaults',
-        act3: 'escape',
-        modifiers: ['silent-alarm'],
-      });
-    } finally {
-      setMintPreview(false);
-    }
-    expect(isLocationPlayable('mint')).toBe(false);
+  test('the Mint opens at L20 and rolls a job with heat', () => {
+    expect(locationStatus('mint', 19)).toBe('locked');
+    expect(locationStatus('mint', 20)).toBe('open');
+    expect(buildRunConfig('mint', () => 0)).toEqual({
+      locationId: 'mint',
+      act1: 'sneak-in',
+      act2: 'crack-the-vaults',
+      act3: 'escape',
+      modifiers: ['silent-alarm'],
+    });
   });
 
   test('rollMintJob picks a game per act from every game, and a modifier on one of them', () => {
@@ -126,16 +112,11 @@ describe('locations', () => {
     expect(mintRunConfig(job)).toEqual({
       locationId: 'mint', act1: 'tripwires', act2: 'tumblers', act3: 'the-chase', modifiers: ['trimmed-deck'],
     });
-    setMintPreview(true);
-    try {
-      expect(buildRunConfig('mint', () => 0, job)).toEqual(mintRunConfig(job));
-    } finally {
-      setMintPreview(false);
-    }
+    expect(buildRunConfig('mint', () => 0, job)).toEqual(mintRunConfig(job));
   });
 
   test('only the Mint rolls a job modifier', () => {
-    for (const id of LOCATION_IDS.filter(isLocationPlayable)) expect(buildRunConfig(id).modifiers).toBeUndefined();
+    for (const id of LOCATION_IDS.filter(id => id !== 'mint')) expect(buildRunConfig(id).modifiers).toBeUndefined();
   });
 
   test('the Mint costs 4,000 to enter and pays 6x', () => {
@@ -152,7 +133,7 @@ describe('locations', () => {
     expect(locationStatus('museum', 12)).toBe('locked');
     expect(locationStatus('museum', 13)).toBe('open');
     expect(locationStatus('mint', 19)).toBe('locked');
-    expect(locationStatus('mint', 25)).toBe('coming-soon');
+    expect(locationStatus('mint', 25)).toBe('open');
   });
 
   test('openLocations lists what the player can run', () => {
@@ -161,7 +142,8 @@ describe('locations', () => {
     expect(openLocations(4)).toEqual(['bank', 'jewelry']);
     expect(openLocations(8)).toEqual(['bank', 'jewelry', 'casino']);
     expect(openLocations(13)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
-    expect(openLocations(30)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
+    expect(openLocations(19)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
+    expect(openLocations(20)).toEqual(['bank', 'jewelry', 'casino', 'museum', 'mint']);
   });
 
   test('risk stars rise with the ladder', () => {

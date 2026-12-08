@@ -1,7 +1,7 @@
 // What reworking Mint jobs is worth: the same seeds played as rolled, and with the reroll policy.
 // npx ts-node -P tsconfig.sim.json scripts/sim/mintRerolls.ts [--runs n] [--seed n] [--below n] [--max-price n]
 import './shims';
-import { getLocation, setMintPreview } from '../../src/data/locations';
+import { getLocation } from '../../src/data/locations';
 import { installSimClock } from '../../src/sim/clock';
 import { runHeist } from '../../src/sim/heist';
 import { MintRerollPolicy } from '../../src/sim/mintJobs';
@@ -22,7 +22,6 @@ const policy: MintRerollPolicy = {
   maxPrice: Number(arg('max-price') ?? DEFAULT_SHOP_POLICY.mintRerolls!.maxPrice),
 };
 
-setMintPreview(true);
 const clock = installSimClock();
 const fee = getLocation('mint').entryFee;
 const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
