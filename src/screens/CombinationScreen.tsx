@@ -13,6 +13,7 @@ import { CrewMemberId } from '../types/crew';
 import { buffInfoFor } from '../utils/buffInfo';
 import { combinationLoot, countedGuesses, nextCrackWorth, vaultLoot } from '../utils/combinationRules';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const END_DELAY_MS = 1_200;
 
@@ -40,6 +41,7 @@ interface Props {
 }
 
 function ClueTile({ rank, clue }: { rank: Rank; clue: SlotClue }) {
+  const styles = useTableStyles(baseStyles, 'museum');
   return (
     <View style={[styles.tile, MARK_STYLE[clue.mark]]}>
       <Text style={styles.tileText}>{rank}</Text>
@@ -55,6 +57,7 @@ function vaultLine(vault: CombinationVault, free: boolean): string {
 }
 
 export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'museum');
   const phase = useCombinationStore(s => s.phase);
   const vaults = useCombinationStore(s => s.vaults);
   const poolLeft = useCombinationStore(s => s.poolLeft);
@@ -264,7 +267,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.museum,

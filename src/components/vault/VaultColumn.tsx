@@ -10,6 +10,7 @@ import {
 import type { HostInstance } from 'react-native';
 import { Vault, VaultCard } from '../../types/vault';
 import theme from '../../theme';
+import { useTableStyles } from '../../hooks/useTableStyles';
 import { exactMultiplier, isInExactZone } from '../../utils/vaultRules';
 
 const SUIT_SYMBOL: Record<string, string> = {
@@ -47,6 +48,7 @@ function SwitchCardTile({
   onSwitchCardDragMove,
   onSwitchCardDragEnd,
 }: SwitchCardTileProps) {
+  const styles = useTableStyles(baseStyles, 'bank');
   const tileRef = useRef<HostInstance>(null);
 
   const dragStartRef = useRef(onSwitchCardDragStart);
@@ -150,6 +152,7 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
     },
     ref,
   ) => {
+    const styles = useTableStyles(baseStyles, 'bank');
     const isTerminal = vault.isBusted || vault.isStood;
     const isExact = !vault.isBusted
       && isInExactZone(vault.sum, vault.target, { fuzzyMathActive: !!fuzzyMathActive, deadlockActive: !!deadlockActive });
@@ -316,7 +319,7 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
   },
 );
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   column: {
     flex: 1,
     backgroundColor: theme.colors.bgPanel,

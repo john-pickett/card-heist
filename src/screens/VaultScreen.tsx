@@ -26,6 +26,7 @@ import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
 import { VaultCard } from '../types/vault';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const SUIT_SYMBOL: Record<string, string> = {
   spades: '♠',
@@ -95,6 +96,7 @@ interface VaultScreenProps {
 }
 
 export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: VaultScreenProps) {
+  const styles = useTableStyles(baseStyles, 'bank');
   const [helpVisible, setHelpVisible] = useState(false);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
   const { playTap, playLootGain, playLootLoss } = useCardSound();
@@ -801,7 +803,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,
@@ -1029,7 +1031,7 @@ const styles = StyleSheet.create({
     paddingBottom: theme.spacing.xl,
   },
   perfectFinishPanel: {
-    backgroundColor: 'rgba(27,67,50,0.96)',
+    backgroundColor: theme.colors.bgPanel,
     borderRadius: theme.radii.lg,
     borderWidth: theme.borderWidths.thin,
     borderColor: theme.colors.gold,

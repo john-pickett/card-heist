@@ -15,6 +15,7 @@ import { CrewMemberId } from '../types/crew';
 import { PokerHand } from '../types/jewelCases';
 import { JEWEL_PAYTABLE, jewelHandGold, POKER_HAND_LABELS, POKER_HAND_ORDER } from '../utils/pokerHands';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'bishop', icon: '♝', initials: 'BI' },
@@ -31,6 +32,7 @@ interface Props {
 }
 
 export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'jewelry');
   const phase = useJewelCasesStore(s => s.phase);
   const cases = useJewelCasesStore(s => s.cases);
   const caseIndex = useJewelCasesStore(s => s.caseIndex);
@@ -207,7 +209,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.jewelry,

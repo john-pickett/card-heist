@@ -13,6 +13,7 @@ import { useHeistInventory } from '../hooks/useHeistInventory';
 import { showroomRemainingMs, useShowroomStore } from '../store/showroomStore';
 import { CrewMemberId } from '../types/crew';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const MISMATCH_SHOW_MS = 900;
 const END_DELAY_MS = 700;
@@ -43,6 +44,7 @@ interface Props {
 }
 
 export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'jewelry');
   const phase = useShowroomStore(s => s.phase);
   const cards = useShowroomStore(s => s.cards);
   const flipped = useShowroomStore(s => s.flipped);
@@ -243,7 +245,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.jewelry,

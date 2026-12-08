@@ -27,6 +27,7 @@ import { crewMembers } from '../data/crew';
 import { useCardSound } from '../hooks/useCardSound';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const SUIT_SYMBOL: Record<string, string> = {
   spades: '♠',
@@ -95,6 +96,7 @@ function DraggableCard({
   onDragEnd,
   children,
 }: DraggableCardProps) {
+  const styles = useTableStyles(baseStyles, 'bank');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const cardRef = useRef<any>(null);
 
@@ -154,6 +156,7 @@ interface Props {
 }
 
 export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'bank');
   const phase = useSneakInStore(s => s.phase);
   const hand = useSneakInStore(s => s.hand);
   const areas = useSneakInStore(s => s.areas);
@@ -806,7 +809,7 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,

@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 export interface BuffChip {
   id: string;
@@ -19,6 +20,7 @@ interface BuffChipBarProps {
 }
 
 export function BuffChipBar({ chips, onInfoPress }: BuffChipBarProps) {
+  const styles = useTableStyles(baseStyles, 'bank');
   if (chips.length === 0) return null;
 
   return (
@@ -52,7 +54,7 @@ export function BuffChipBar({ chips, onInfoPress }: BuffChipBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',

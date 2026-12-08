@@ -4,12 +4,14 @@ import { CrewPortrait } from './CrewPortrait';
 import { CrewMemberId } from '../types/crew';
 import { crewMembers } from '../data/crew';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 interface Props {
   crewIds: CrewMemberId[];
 }
 
 export function CrewBonusesPanel({ crewIds }: Props) {
+  const styles = useTableStyles(baseStyles, 'bank');
   const crew = crewIds
     .map(id => crewMembers.find(m => m.id === id))
     .filter((m): m is NonNullable<typeof m> => m !== undefined);
@@ -32,7 +34,7 @@ export function CrewBonusesPanel({ crewIds }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   panel: {
     backgroundColor: theme.colors.bgPanel,
     borderRadius: theme.radii.xl,

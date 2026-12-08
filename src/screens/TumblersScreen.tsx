@@ -15,6 +15,7 @@ import { TumblerFlip, TumblerSafe } from '../types/tumblers';
 import { buffInfoFor } from '../utils/buffInfo';
 import { safeBag, tumblersScore } from '../utils/tumblerRules';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const END_DELAY_MS = 1_200;
 const SUIT_SYMBOL: Record<Card['suit'], string> = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
@@ -56,6 +57,7 @@ function flipMessage(flip: TumblerFlip | null, safes: TumblerSafe[]): string {
 }
 
 export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'casino');
   const phase = useTumblersStore(s => s.phase);
   const safes = useTumblersStore(s => s.safes);
   const current = useTumblersStore(s => s.current);
@@ -247,7 +249,7 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.casino,

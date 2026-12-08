@@ -14,6 +14,7 @@ import { DisguiseLine, DisguiseLineRef } from '../types/disguise';
 import { buffInfoFor } from '../utils/buffInfo';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const END_DELAY_MS = 900;
 const N = DISGUISE_GRID_SIZE;
@@ -53,6 +54,7 @@ interface LineScoreProps {
 }
 
 function LineScore({ line, lineRef, lanyard, choosing, onChoose }: LineScoreProps) {
+  const styles = useTableStyles(baseStyles, 'casino');
   if (choosing) {
     return (
       <TouchableOpacity style={styles.lanyardPick} onPress={() => onChoose(lineRef)} hitSlop={4}>
@@ -70,6 +72,7 @@ function LineScore({ line, lineRef, lanyard, choosing, onChoose }: LineScoreProp
 }
 
 export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'casino');
   const phase = useDisguiseStore(s => s.phase);
   const grid = useDisguiseStore(s => s.grid);
   const current = useDisguiseStore(s => s.current);
@@ -300,7 +303,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.casino,

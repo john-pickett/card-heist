@@ -19,6 +19,7 @@ import { HomeScreen } from './src/screens/HomeScreen';
 import { HideoutScreen, HideoutView } from './src/screens/HideoutScreen';
 import { PracticeResultScreen } from './src/screens/PracticeResultScreen';
 import { PracticeContext } from './src/hooks/useHeistInventory';
+import { TableLocationContext } from './src/hooks/useTableStyles';
 import { PracticeGame, practiceRunConfig } from './src/utils/practice';
 import { HideoutIntroScreen } from './src/screens/HideoutIntroScreen';
 import { BlackMarketIntroScreen } from './src/screens/BlackMarketIntroScreen';
@@ -1457,6 +1458,8 @@ export default function App() {
     blackMarketIntroSeen &&
     !blackMarketUnlockedStorySeen;
 
+  const isActTable = gameFlow === 'act1' || gameFlow === 'act2' || gameFlow === 'act3';
+
   const renderContent = () => {
     if (activeTab === 'settings') {
       if (__DEV__ && settingsScreen === 'development') {
@@ -1568,7 +1571,9 @@ export default function App() {
           </View>
 
           <PracticeContext.Provider value={practice !== null}>
-            <View style={styles.contentArea}>{renderContent()}</View>
+            <TableLocationContext.Provider value={isActTable ? runConfigRef.current.locationId : null}>
+              <View style={styles.contentArea}>{renderContent()}</View>
+            </TableLocationContext.Provider>
           </PracticeContext.Provider>
           {!isInHeist && <View style={styles.tabBar}>
             <TouchableOpacity

@@ -14,6 +14,7 @@ import { canPlayOn, useRooftopStore } from '../store/rooftopStore';
 import { Suit } from '../types/card';
 import { CrewMemberId } from '../types/crew';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const POLICE_DELAY_MS = 900;
 const SUITS: { suit: Suit; symbol: string }[] = [
@@ -44,6 +45,7 @@ interface Props {
 }
 
 export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'jewelry');
   const phase = useRooftopStore(s => s.phase);
   const discard = useRooftopStore(s => s.discard);
   const deckCount = useRooftopStore(s => s.deck.length);
@@ -291,7 +293,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.jewelry,

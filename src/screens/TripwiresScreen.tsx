@@ -22,6 +22,7 @@ import {
   tripwiresScore,
 } from '../utils/tripwiresRules';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const END_DELAY_MS = 900;
 const TABLE_COLUMNS = 10;
@@ -56,6 +57,7 @@ interface Props {
 }
 
 export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'museum');
   const phase = useTripwiresStore(s => s.phase);
   const tableau = useTripwiresStore(s => s.tableau);
   const faceUp = useTripwiresStore(s => s.faceUp);
@@ -305,7 +307,7 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.museum,

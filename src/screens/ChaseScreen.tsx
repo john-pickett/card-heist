@@ -19,6 +19,7 @@ import { CrewMemberId } from '../types/crew';
 import { buffInfoFor } from '../utils/buffInfo';
 import { legalPlays, rankValue } from '../utils/chaseRules';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const POLICE_DELAY_MS = 800;
 const TRICK_SHOW_MS = 1_100;
@@ -58,6 +59,7 @@ interface Props {
 }
 
 function Pips({ filled, total, color }: { filled: number; total: number; color: string }) {
+  const styles = useTableStyles(baseStyles, 'casino');
   return (
     <View style={styles.pips}>
       {Array.from({ length: total }, (_, i) => (
@@ -68,6 +70,7 @@ function Pips({ filled, total, color }: { filled: number; total: number; color: 
 }
 
 export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'casino');
   const phase = useChaseStore(s => s.phase);
   const playerHand = useChaseStore(s => s.playerHand);
   const policeHand = useChaseStore(s => s.policeHand);
@@ -323,7 +326,7 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
   );
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.casino,

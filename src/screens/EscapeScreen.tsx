@@ -27,6 +27,7 @@ import { BuffInfoModal, BuffInfo } from '../components/BuffInfoModal';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const SUIT_SYMBOL: Record<string, string> = {
   spades: '♠',
@@ -49,6 +50,7 @@ export function EscapeScreen({
   showTutorial,
   onDismissTutorial,
 }: Props) {
+  const styles = useTableStyles(baseStyles, 'bank');
   const WIN_SUMMARY_DELAY_MS = 800;
   const {
     phase,
@@ -532,7 +534,7 @@ export function EscapeScreen({
 const TOKEN_SIZE = 36;
 const CIRCLE_SIZE = 28;
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,

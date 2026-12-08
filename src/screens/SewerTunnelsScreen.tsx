@@ -15,6 +15,7 @@ import { SewerSource, SewerTarget } from '../types/sewerTunnels';
 import { buffInfoFor } from '../utils/buffInfo';
 import { legalTargets, movableRun, playerSection, policeSection, SEWER_SUITS } from '../utils/sewerRules';
 import theme from '../theme';
+import { useTableStyles } from '../hooks/useTableStyles';
 
 const END_DELAY_MS = 1_200;
 // How much of each covered card shows in a column
@@ -50,6 +51,7 @@ interface Props {
 }
 
 export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial }: Props) {
+  const styles = useTableStyles(baseStyles, 'museum');
   const phase = useSewerTunnelsStore(s => s.phase);
   const board = useSewerTunnelsStore(s => s.board);
   const policeSteps = useSewerTunnelsStore(s => s.policeSteps);
@@ -319,7 +321,7 @@ function cardSuit(board: ReturnType<typeof useSewerTunnelsStore.getState>['board
   return column[column.length - 1]?.card.suit ?? null;
 }
 
-const styles = StyleSheet.create({
+const baseStyles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.locationFelt.museum,
