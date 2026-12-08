@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bank Heist",
     "slug": "bank-heist",
-    "version": "1.0.39",
+    "version": "1.0.40",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -12,7 +12,7 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       },
-      "buildNumber": "10039"
+      "buildNumber": "10040"
     },
     "android": {
       "adaptiveIcon": {
@@ -24,7 +24,7 @@
         "android.permission.MODIFY_AUDIO_SETTINGS"
       ],
       "package": "com.fiveamsoftware.cardheist",
-      "versionCode": 10039
+      "versionCode": 10040
     },
     "web": {
       "favicon": "./assets/favicon.png"
