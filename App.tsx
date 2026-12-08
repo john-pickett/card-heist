@@ -54,7 +54,7 @@ import { JobBoardScreen } from './src/screens/JobBoardScreen';
 import { LocationIntroScreen } from './src/screens/LocationIntroScreen';
 import { GearUpScreen } from './src/screens/GearUpScreen';
 import { crewMembers } from './src/data/crew';
-import { crewWorksAt } from './src/utils/crewRules';
+import { crewWorksIn } from './src/utils/crewRules';
 import { heistShopItems, itemWorksIn } from './src/utils/marketRules';
 import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from './src/data/locations';
 import { LOCATION_STORIES } from './src/constants/locationStories';
@@ -550,8 +550,7 @@ export default function App() {
     setDevSummaryData(null);
     setHeistStartInventory(toInventoryCounts(useInventoryStore.getState().items));
     setCampaignStartTime(Date.now());
-    const locationId = runConfigRef.current.locationId;
-    const crewForJob = crewMembers.filter(m => useCrewStore.getState().unlockedIds.includes(m.id) && crewWorksAt(m, locationId));
+    const crewForJob = crewMembers.filter(m => useCrewStore.getState().unlockedIds.includes(m.id) && crewWorksIn(m, runConfigRef.current));
     if (crewForJob.length > 0) {
       setCrewModalVisible(true);
     } else {
@@ -1607,7 +1606,7 @@ export default function App() {
 
           <CrewSelectionModal
             visible={crewModalVisible}
-            locationId={runConfigRef.current.locationId}
+            run={runConfigRef.current}
             onApply={handleCrewModalApply}
           />
 

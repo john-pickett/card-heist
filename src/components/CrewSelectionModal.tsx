@@ -3,25 +3,25 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { crewMembers } from '../data/crew';
 import { useCrewStore, isCrewAvailable } from '../store/crewStore';
 import { CrewMemberId } from '../types/crew';
-import { LocationId } from '../types/location';
-import { crewWorksAt } from '../utils/crewRules';
+import { RunConfig } from '../types/location';
+import { crewWorksIn } from '../utils/crewRules';
 import theme from '../theme';
 
 const MAX_CREW = 2;
 
 interface Props {
   visible: boolean;
-  locationId: LocationId;
+  run: RunConfig;
   onApply: (selectedIds: CrewMemberId[]) => void;
 }
 
-export function CrewSelectionModal({ visible, locationId, onApply }: Props) {
+export function CrewSelectionModal({ visible, run, onApply }: Props) {
   const unlockedIds = useCrewStore(s => s.unlockedIds);
   const consecutiveHeists = useCrewStore(s => s.consecutiveHeists);
   const restHeistsRemaining = useCrewStore(s => s.restHeistsRemaining);
   const [selectedIds, setSelectedIds] = useState<CrewMemberId[]>([]);
 
-  const unlockedMembers = crewMembers.filter(m => unlockedIds.includes(m.id) && crewWorksAt(m, locationId));
+  const unlockedMembers = crewMembers.filter(m => unlockedIds.includes(m.id) && crewWorksIn(m, run));
 
   useEffect(() => {
     if (visible) {

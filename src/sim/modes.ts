@@ -1,5 +1,5 @@
 import { crewMembers } from '../data/crew';
-import { getLocation, isLocationPlayable, LOCATIONS, openLocations } from '../data/locations';
+import { buildRunConfig, getLocation, isLocationPlayable, LOCATIONS, mintRunConfig, openLocations } from '../data/locations';
 import { MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
 import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHistoryStore } from '../store/historyStore';
@@ -19,10 +19,10 @@ import { SkillProfile } from './profiles';
 import { deriveSeed, mulberry32 } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
-import { crewMet, crewWorksAt, hideoutOpen } from '../utils/crewRules';
+import { crewMet, crewWorksIn, hideoutOpen } from '../utils/crewRules';
 import { blackMarketOpen, itemForSale, marketTierOpen } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
-import { ActVariants, MintJob } from '../types/location';
+import { ActVariants, MintJob, RunConfig } from '../types/location';
 import { getJobModifier } from '../data/jobModifiers';
 import { mintRerollPrice } from '../utils/mintJob';
 import { MintJobValues, mintJobValue, mintJobValuesFrom, MintRerollPolicy } from './mintJobs';
@@ -191,7 +191,8 @@ export function runRoi(params: {
   }
 
   for (const member of crewMembers) {
-    if (!crewWorksAt(member, locationId ?? 'bank')) continue;
+    // At the Mint a specialist helps only on jobs that roll their game; the ROI averages over every job
+    if (locationId !== 'mint' && !crewWorksIn(member, buildRunConfig(locationId ?? 'bank', () => 0))) continue;
     const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [member.id], inventory: {} } });
     const delta = mean(results.map(r => r.payoutGold)) - basePayout;
     entries.push({
@@ -352,10 +353,10 @@ export function pickLocation(policy: ShopPolicy): LocationId {
     getLocation(id).notorietyLevel > getLocation(best).notorietyLevel ? id : best, 'bank' as LocationId);
 }
 
-function pickCrew(policy: ShopPolicy, locationId: LocationId): CrewMemberId[] {
+function pickCrew(policy: ShopPolicy, run: RunConfig): CrewMemberId[] {
   const { unlockedIds, consecutiveHeists } = useCrewStore.getState();
-  const worksHere = (id: CrewMemberId) => crewWorksAt(crewMembers.find(m => m.id === id)!, locationId);
-  // Specialists first at their own location
+  const worksHere = (id: CrewMemberId) => crewWorksIn(crewMembers.find(m => m.id === id)!, run);
+  // Specialists first wherever they work
   const order = [...policy.crewPriority].sort((a, b) => Number(!!crewMembers.find(m => m.id === b)!.locationId) - Number(!!crewMembers.find(m => m.id === a)!.locationId));
   return order
     .filter(id => worksHere(id) && isCrewAvailable(id, unlockedIds, consecutiveHeists))
@@ -478,7 +479,7 @@ export function runCampaign(params: {
     const { tip } = useTipStore.getState();
     if (tip?.locationId === heistLocation) campaign.tips.taken++;
     const result = runHeist({
-      profile, crew: pickCrew(policy, heistLocation), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy, tip,
+      profile, crew: pickCrew(policy, mint ? mintRunConfig(mint.job) : buildRunConfig(heistLocation, () => 0)), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy, tip,
       ...(mint ? { job: mint.job, rerollGold: mint.rerollGold } : {}),
     });
     if (result.tipGold > 0) {

@@ -1,3 +1,4 @@
+import { GameVariantId } from './market';
 import { ImageSourcePropType } from 'react-native';
 import { LocationId } from './location';
 
@@ -31,6 +32,8 @@ export interface CrewMember {
   imageSource?: ImageSourcePropType;
   // Specialists only work at their location and are met once it is scouted
   locationId?: LocationId;
+  // Specialists: the one game their ability works in; at the Mint they join only when it is rolled
+  variant?: GameVariantId;
   // Notoriety level at which regular crew are met; specialists use their location's level
   notorietyLevel?: number;
 }

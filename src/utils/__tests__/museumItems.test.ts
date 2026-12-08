@@ -1,8 +1,8 @@
 import { crewMembers } from '../../data/crew';
-import { getLocation } from '../../data/locations';
+import { buildRunConfig, getLocation } from '../../data/locations';
 import { MARKET_ITEMS } from '../../data/marketItems';
 import { GameVariantId } from '../../types/market';
-import { crewMeetLevel, crewWorksAt } from '../crewRules';
+import { crewMeetLevel, crewWorksIn } from '../crewRules';
 import { itemHomeLocation, itemWorksIn } from '../marketRules';
 
 // Every item each Museum game's store or screen reads, and whether it's a heist-long perk
@@ -49,8 +49,8 @@ describe('Museum items and crew', () => {
     const member = crewMembers.find(m => m.id === id)!;
     expect(member.locationId).toBe('museum');
     expect(crewMeetLevel(member)).toBe(getLocation('museum').notorietyLevel);
-    expect(crewWorksAt(member, 'museum')).toBe(true);
-    expect(crewWorksAt(member, 'casino')).toBe(false);
+    expect(crewWorksIn(member, buildRunConfig('museum', () => 0))).toBe(true);
+    expect(crewWorksIn(member, buildRunConfig('casino', () => 0))).toBe(false);
   });
 
   test('the Museum specialists cost more than the Casino ones', () => {

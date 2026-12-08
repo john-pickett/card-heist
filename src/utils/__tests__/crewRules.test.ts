@@ -1,21 +1,39 @@
 import { crewMembers } from '../../data/crew';
-import { LOCATIONS } from '../../data/locations';
+import { buildRunConfig, getLocation, LOCATIONS, mintRunConfig } from '../../data/locations';
 import { CREW_STORIES } from '../../constants/crewStories';
-import { crewByMeetLevel, crewMeetLevel, crewMet, crewWorksAt, hideoutOpen, nextCrewIntro } from '../crewRules';
+import { crewByMeetLevel, crewMeetLevel, crewMet, crewWorksIn, hideoutOpen, nextCrewIntro } from '../crewRules';
 
 const magpie = crewMembers.find(m => m.id === 'magpie')!;
 const tico = crewMembers.find(m => m.id === 'tico')!;
 const bishop = crewMembers.find(m => m.id === 'bishop')!;
 
 describe('crewRules', () => {
-  test('regular crew work every job', () => {
-    expect(crewWorksAt(tico, 'bank')).toBe(true);
-    expect(crewWorksAt(tico, 'jewelry')).toBe(true);
+  const runAt = (id: 'bank' | 'jewelry') => buildRunConfig(id, () => 0);
+  const mintJob = (act1: 'showroom' | 'sneak-in') =>
+    mintRunConfig({ act1, act2: 'tumblers', act3: 'escape', modifier: 'trimmed-deck' });
+
+  test('regular crew work every job, the Mint included', () => {
+    expect(crewWorksIn(tico, runAt('bank'))).toBe(true);
+    expect(crewWorksIn(tico, runAt('jewelry'))).toBe(true);
+    expect(crewWorksIn(tico, mintJob('sneak-in'))).toBe(true);
   });
 
-  test('specialists only work their own location', () => {
-    expect(crewWorksAt(magpie, 'jewelry')).toBe(true);
-    expect(crewWorksAt(magpie, 'bank')).toBe(false);
+  test('specialists work their own location', () => {
+    expect(crewWorksIn(magpie, runAt('jewelry'))).toBe(true);
+    expect(crewWorksIn(magpie, runAt('bank'))).toBe(false);
+  });
+
+  test('at the Mint a specialist joins only when their game is rolled', () => {
+    expect(crewWorksIn(magpie, mintJob('showroom'))).toBe(true);
+    expect(crewWorksIn(magpie, mintJob('sneak-in'))).toBe(false);
+  });
+
+  test("every specialist's game belongs to their home location", () => {
+    for (const m of crewMembers.filter(c => c.locationId)) {
+      const { act1, act2, act3 } = getLocation(m.locationId!).variantPool;
+      expect([...act1, ...act2, ...act3]).toContain(m.variant);
+    }
+    for (const m of crewMembers.filter(c => !c.locationId)) expect(m.variant).toBeUndefined();
   });
 
   test('regular crew are met at their own Notoriety level', () => {

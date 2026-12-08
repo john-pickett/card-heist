@@ -98,7 +98,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `HeistRecord` carries `locationId` + `variants`, and act records are tagged unions on `variant` — add a member per new variant in `src/types/history.ts`
 - A new variant needs: a case in App's `startActN`, end handler and render switch, a record member in `src/types/history.ts`, a notoriety case in `computeHeistNotoriety`, bridge/GameOver copy (`src/constants/actCopy.ts`), a tutorial key, a sim bot case in `src/sim/heist.ts`, and an entry in `BUILT_VARIANTS`
 - Market items list the games they work in (`variants`); the market shows an item once one of its games is playable, and the perk picker offers only perks for the act's current game (`src/utils/marketRules.ts`)
-- Specialist crew carry a `locationId`: met once it is scouted and offered only for heists there (`src/utils/crewRules.ts`). Crew without art use `CrewPortrait`'s initial placeholder
+- Specialist crew carry a `locationId` and the one game their ability works in (`variant`): met once the location is scouted, offered for heists there, and at the Mint only when tonight's job rolls their game (`crewWorksIn(member, run)` in `src/utils/crewRules.ts`; App's crew picker and the sim's `pickCrew` use it). Crew without art use `CrewPortrait`'s initial placeholder
 - Act screens for a location use `theme.locationFelt` / `theme.locationPanel`
 - `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`. The Mint opens only when all 12 games exist
 - Start Heist goes through the Job Board once any location past the Bank is scouted (level 4+); before that it starts the Bank directly

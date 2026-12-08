@@ -83,6 +83,7 @@ export const crewMembers: CrewMember[] = [
         summary: 'Showroom: a 3-second look at every card',
         cost: __DEV__ ? 1 : 5250,
         locationId: 'jewelry',
+        variant: 'showroom',
     },
     {
         id: 'morrow',
@@ -94,6 +95,7 @@ export const crewMembers: CrewMember[] = [
         summary: 'Jewel Cases: pair or better pays 1.5x',
         cost: __DEV__ ? 1 : 6750,
         locationId: 'jewelry',
+        variant: 'jewel-cases',
     },
     {
         id: 'spider',
@@ -105,6 +107,7 @@ export const crewMembers: CrewMember[] = [
         summary: 'Rooftop Run: rank matches move 2 steps',
         cost: __DEV__ ? 1 : 6750,
         locationId: 'jewelry',
+        variant: 'rooftop-run',
     },
     {
         id: 'velvet',
@@ -116,6 +119,7 @@ export const crewMembers: CrewMember[] = [
         summary: 'The Disguise: see the next card in the deal',
         cost: __DEV__ ? 1 : 9000,
         locationId: 'casino',
+        variant: 'disguise',
     },
     {
         id: 'whisper',
@@ -127,6 +131,7 @@ export const crewMembers: CrewMember[] = [
         summary: 'Tumblers: the first failed call is forgiven',
         cost: __DEV__ ? 1 : 10500,
         locationId: 'casino',
+        variant: 'tumblers',
     },
     {
         id: 'wheels',
@@ -138,6 +143,7 @@ export const crewMembers: CrewMember[] = [
         summary: 'The Chase: see the next route and which suits the police hold',
         cost: __DEV__ ? 1 : 10500,
         locationId: 'casino',
+        variant: 'the-chase',
     },
     {
         id: 'lacey',
@@ -149,6 +155,7 @@ export const crewMembers: CrewMember[] = [
         summary: 'Tripwires: sensors are worth double',
         cost: __DEV__ ? 1 : 11250,
         locationId: 'museum',
+        variant: 'tripwires',
     },
     {
         id: 'rat-king',
@@ -160,6 +167,7 @@ export const crewMembers: CrewMember[] = [
         summary: 'Sewer Tunnels: the police move slower',
         cost: __DEV__ ? 1 : 12000,
         locationId: 'museum',
+        variant: 'sewer-tunnels',
     },
     {
         id: 'professor',
@@ -171,5 +179,6 @@ export const crewMembers: CrewMember[] = [
         summary: 'The Combination: first guess on each vault is free',
         cost: __DEV__ ? 1 : 13500,
         locationId: 'museum',
+        variant: 'combination',
     },
 ];

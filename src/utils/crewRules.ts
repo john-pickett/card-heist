@@ -1,7 +1,7 @@
 import { getLocation } from '../data/locations';
 import { crewMembers } from '../data/crew';
 import { CrewMember, CrewMemberId } from '../types/crew';
-import { LocationId } from '../types/location';
+import { LocationId, RunConfig } from '../types/location';
 
 export const HIDEOUT_LEVEL = 2;
 
@@ -10,8 +10,13 @@ export function hideoutOpen(notorietyLevel: number, legacyIntroSeen = false): bo
   return legacyIntroSeen || notorietyLevel >= HIDEOUT_LEVEL;
 }
 
-export function crewWorksAt(member: Pick<CrewMember, 'locationId'>, locationId: LocationId): boolean {
-  return !member.locationId || member.locationId === locationId;
+// Regular crew work everywhere; specialists at their own location, and at the Mint when their game is rolled
+export function crewWorksIn(
+  member: Pick<CrewMember, 'locationId' | 'variant'>,
+  run: Pick<RunConfig, 'locationId' | 'act1' | 'act2' | 'act3'>,
+): boolean {
+  if (!member.locationId || member.locationId === run.locationId) return true;
+  return run.locationId === 'mint' && !!member.variant && [run.act1, run.act2, run.act3].includes(member.variant as never);
 }
 
 export function crewMeetLevel(member: Pick<CrewMember, 'locationId' | 'notorietyLevel'>): number {
