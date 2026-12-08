@@ -1,12 +1,13 @@
 import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER, SHOWROOM_BONUS_TIERS } from '../constants/jewelryBalance';
 import { TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
 import { COMBINATION_BISHOP_MULTIPLIER } from '../constants/museumBalance';
+import { MINT_ACT1_SCORE_FACTOR, MINT_ACT2_SCORE_FACTOR } from '../constants/mintBalance';
 import { CombinationVault } from '../types/combination';
 import { combinationVaultResult } from './combinationRules';
 import { passesTripwires, tripwiresBaseBonus } from './tripwiresRules';
 import { getLocation } from '../data/locations';
 import { JewelCase } from '../types/jewelCases';
-import { LocationId } from '../types/location';
+import { LocationId, RunConfig } from '../types/location';
 import { Act2VaultResult, CombinationVaultResult, JewelCaseResult, TumblerSafeResult } from '../types/history';
 import { TumblerSafe } from '../types/tumblers';
 import { disguiseBaseBonus, passesDisguise } from './disguiseRules';
@@ -242,6 +243,12 @@ export function computeJewelCasesPayout(params: {
     bishopApplied: bishopIndex !== -1,
     morrowApplied,
   };
+}
+
+// The two act scores a run pays on; at the Mint each game's score is scaled to Museum level
+export function runScore(act1Gold: number, act2Gold: number, run: RunConfig): number {
+  if (run.locationId !== 'mint') return act1Gold + act2Gold;
+  return Math.round(act1Gold * MINT_ACT1_SCORE_FACTOR[run.act1]) + Math.round(act2Gold * MINT_ACT2_SCORE_FACTOR[run.act2]);
 }
 
 // The haul a location pays out on: act scores times the location's multiplier

@@ -10,6 +10,7 @@ import {
   LOCATION_IDS,
   LOCATIONS,
   locationStatus,
+  setMintPreview,
   MINT_READY,
   openLocations,
 } from '../locations';
@@ -62,6 +63,23 @@ describe('locations', () => {
     expect(MINT_READY).toBe(false);
     expect(isLocationPlayable('mint')).toBe(false);
     expect(() => buildRunConfig('mint')).toThrow(/not playable/);
+  });
+
+  test('the sim preview opens the Mint without MINT_READY, and turns off again', () => {
+    setMintPreview(true);
+    try {
+      expect(isLocationPlayable('mint')).toBe(true);
+      expect(locationStatus('mint', 20)).toBe('open');
+      expect(buildRunConfig('mint', () => 0)).toEqual({ locationId: 'mint', act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' });
+    } finally {
+      setMintPreview(false);
+    }
+    expect(isLocationPlayable('mint')).toBe(false);
+  });
+
+  test('the Mint costs 4,000 to enter and pays 6x', () => {
+    expect(getLocation('mint').entryFee).toBe(4_000);
+    expect(getLocation('mint').payoutMultiplier).toBe(6);
   });
 
   test('locationStatus: locked below the level, coming soon until built, else open', () => {

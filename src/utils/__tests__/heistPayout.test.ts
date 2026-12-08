@@ -1,5 +1,7 @@
 import { DISGUISE_BONUS_TIERS, DISGUISE_PASS_SCORE } from '../../constants/casinoBalance';
 import { COMBINATION_BISHOP_MULTIPLIER, TRIPWIRES_BONUS_TIERS } from '../../constants/museumBalance';
+import { MINT_ACT1_SCORE_FACTOR, MINT_ACT2_SCORE_FACTOR } from '../../constants/mintBalance';
+import { RunConfig } from '../../types/location';
 import { CombinationVault } from '../../types/combination';
 import { TumblerSafe } from '../../types/tumblers';
 import { Vault } from '../../types/vault';
@@ -15,6 +17,7 @@ import {
   computeTumblersPayout,
   getBaseAct1Bonus,
   locationHaul,
+  runScore,
 } from '../heistPayout';
 import { JEWEL_PAYTABLE } from '../pokerHands';
 import { vaultMultiplier } from '../vaultRules';
@@ -153,6 +156,28 @@ describe('locationHaul', () => {
   test('a caught payout applies the loss rate to the multiplied haul', () => {
     const haul = locationHaul(1000, 'casino');
     expect(computeHeistPayout({ totalScore: haul, won: false, jinxActive: false }).payoutGold).toBe(Math.round(2500 * 0.33));
+  });
+});
+
+describe('runScore', () => {
+  const mintRun = (act1: RunConfig['act1'], act2: RunConfig['act2']): RunConfig => ({ locationId: 'mint', act1, act2, act3: 'escape' });
+
+  test('adds the act scores as-is away from the Mint', () => {
+    expect(runScore(300, 700, { locationId: 'bank', act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' })).toBe(1000);
+    expect(runScore(300, 700, { locationId: 'museum', act1: 'tripwires', act2: 'combination', act3: 'sewer-tunnels' })).toBe(1000);
+  });
+
+  test('scales each game at the Mint, rounding each act', () => {
+    expect(runScore(400, 500, mintRun('sneak-in', 'crack-the-vaults'))).toBe(500 + 1250);
+    expect(runScore(333, 777, mintRun('showroom', 'jewel-cases'))).toBe(Math.round(333 * 1.28) + Math.round(777 * 1.6));
+  });
+
+  test('the Museum games are the yardstick, so they keep their score at the Mint', () => {
+    expect(runScore(450, 1150, mintRun('tripwires', 'combination'))).toBe(1600);
+  });
+
+  test('every Mint factor is at least 1, so no game pays less than at home', () => {
+    for (const f of [...Object.values(MINT_ACT1_SCORE_FACTOR), ...Object.values(MINT_ACT2_SCORE_FACTOR)]) expect(f).toBeGreaterThanOrEqual(1);
   });
 });
 

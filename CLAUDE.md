@@ -101,7 +101,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`. The Mint opens only when all 12 games exist
 - Start Heist goes through the Job Board once any location past the Bank is scouted (level 4+); before that it starts the Bank directly
 - The entry fee ("crew expenses") is paid when the heist starts and refunded only if the player cancels in Act 1
-- Payouts use `locationHaul(totalScore, locationId)` (score × the location's multiplier) before the win/loss rate — in App and the sim
+- Payouts use `locationHaul(runScore(act1, act2, run), locationId)` (score × the location's multiplier) before the win/loss rate — in App and the sim. At the Mint, `runScore` scales each game's score by its factor in `src/constants/mintBalance.ts` so every game pays at Museum level
 - First visit to a location shows its story (`src/constants/locationStories.ts`); seen intros live in `notorietyStore.locationIntrosSeen`
 
 ### Notoriety & Obols
@@ -267,6 +267,7 @@ export default function MyScreen({ onComplete }: Props) {
 - Gold math is shared with the app via `src/utils/heistPayout.ts` — change payouts there, never inline in `App.tsx`
 - Each act is reseeded independently per heist so ROI comparisons stay paired
 - `--location <id>` runs heists at a location; unbuilt locations are refused
+- `--mint` opens the Mint in the sim while `MINT_READY` is false (`setMintPreview`), for tuning it
 - Progression campaigns climb to the best open location whose fee is at most 25% of banked gold (`pickLocation`); `--location` pins one instead
 - Obol spending follows an `ObolPolicy`: none in `fresh`, retry + buy out hauls of 2,000+ in `progression`; `roi` reports gold per Obol for each option
 - A new act variant needs a bot driving its store, a profile entry in `profiles.ts`, and a case in `playActNVariant` in `src/sim/heist.ts`

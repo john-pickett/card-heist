@@ -99,6 +99,7 @@ import {
   JINX_LOSS_PAYOUT_RATE,
   LOSS_PAYOUT_RATE,
   locationHaul,
+  runScore,
 } from './src/utils/heistPayout';
 import { computeHeistNotoriety, levelForXp, previewNotorietyGain, xpForLevel } from './src/utils/notoriety';
 import {
@@ -350,7 +351,7 @@ export default function App() {
 
   const act1Bonus = act1TimeBonus;
   const totalScore = act1Bonus + act2Score;
-  const heistHaul = locationHaul(totalScore, runConfigRef.current.locationId);
+  const heistHaul = locationHaul(runScore(act1Bonus, act2Score, runConfigRef.current), runConfigRef.current.locationId);
   const totalInventoryCount = inventoryItems.reduce((sum, entry) => sum + entry.quantity, 0);
 
   const inventoryRows = inventoryItems

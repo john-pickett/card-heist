@@ -37,6 +37,7 @@ import {
   computeTripwiresPayout,
   computeTumblersPayout,
   locationHaul,
+  runScore,
 } from '../utils/heistPayout';
 import {
   applyBuyout,
@@ -87,7 +88,7 @@ export interface HeistResult {
   retryAct3: Act3BotResult | null;
   secondChance: SecondChanceState;
   totalScore: number;
-  haul: number; // totalScore × the location's payout multiplier
+  haul: number; // totalScore (scaled per game at the Mint) × the location's payout multiplier
   payoutGold: number;
   tipGold: number; // tip paid on top of payoutGold
   jinxApplied: boolean;
@@ -543,7 +544,7 @@ export function runHeist(params: {
   const act3Perks = ownedPerks('Act Three', run.act3);
   const act3Bot = withSeed(deriveSeed(seed, 3), () => playAct3Variant(run.act3, profile, crew, act3Perks));
   const totalScore = act1.result.gold + act2.result.gold;
-  const haul = locationHaul(totalScore, run.locationId);
+  const haul = locationHaul(runScore(act1.result.gold, act2.result.gold, run), run.locationId);
 
   let secondChance = NO_SECOND_CHANCE;
   let retryAct3: Act3BotResult | null = null;
