@@ -1,5 +1,5 @@
 {
-  "name": "bank-heist",
+  "name": "card-heist",
   "version": "1.0.40",
   "main": "index.ts",
   "scripts": {
