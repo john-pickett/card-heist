@@ -3,6 +3,7 @@ import { HeistTip } from '../types/tip';
 import { tipPayout } from '../utils/tips';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCrewStore } from '../store/crewStore';
+import { gearActive } from '../store/hideoutStore';
 import { useJobStore } from '../store/jobStore';
 import { JobModifierId } from '../types/jobModifier';
 import { useEscapeStore } from '../store/escapeStore';
@@ -135,6 +136,7 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
         timedOut: sneak.phase === 'timeout',
         bonusCutActive: sneak.bonusCutActive,
         ticoActive: crew.includes('tico'),
+        goldWatchActive: gearActive('gold-watch', crew),
       });
       if (pay.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
       return {
@@ -147,6 +149,7 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
           timingBonus: pay.timingBonus,
           bonusCutApplied: pay.bonusCutApplied,
           ticoApplied: pay.ticoApplied,
+          goldWatchApplied: pay.goldWatchApplied,
           totalMoves: sneak.totalMoves,
         },
       };
@@ -161,6 +164,7 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
         failed: !bot.completed,
         bonusCutActive: room.bonusCutActive,
         ticoActive: crew.includes('tico'),
+        goldWatchActive: gearActive('gold-watch', crew),
       });
       if (pay.bonusCutApplied) useInventoryStore.getState().removeItem('bonus-cut');
       return {
@@ -273,6 +277,7 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
         fuzzyMathActive: vault.fuzzyMathActive,
         deadlockActive: vault.deadlockActive,
         bishopActive: crew.includes('bishop'),
+        signetActive: gearActive('signet-ring', crew),
       });
       return {
         result: {
@@ -298,6 +303,7 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
           fuzzyMathActive: vault.fuzzyMathActive,
           deadlockActive: vault.deadlockActive,
           bishopApplied: pay.bishopApplied,
+          ...(pay.signetApplied ? { signetApplied: true } : {}),
         },
       };
     }

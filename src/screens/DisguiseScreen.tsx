@@ -5,7 +5,7 @@ import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
 import { BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
-import { DISGUISE_GRID_SIZE, DISGUISE_KNUCKLES_PREVIEW, DISGUISE_TIME_MS } from '../constants/casinoBalance';
+import { DISGUISE_GRID_SIZE, DISGUISE_TIME_MS } from '../constants/casinoBalance';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
@@ -89,7 +89,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const lanyardPending = useDisguiseStore(s => s.lanyardPending);
   const lanyard = useDisguiseStore(s => s.lanyard);
   const rehearsalLeft = useDisguiseStore(s => s.rehearsalLeft);
-  const knucklesActive = useDisguiseStore(s => s.knucklesActive);
+  const knucklesPreview = useDisguiseStore(s => s.knucklesPreview);
   const velvetActive = useDisguiseStore(s => s.velvetActive);
   const placeCard = useDisguiseStore(s => s.placeCard);
   const chooseLanyardLine = useDisguiseStore(s => s.chooseLanyardLine);
@@ -138,8 +138,8 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const bestLine = lines.reduce<DisguiseLine | null>((best, l) => (!best || l.points > best.points ? l : best), null);
 
   // Knuckles shows the opening deal until the first card lands; Velvet and Rehearsal show what's next
-  const upcomingCount = phase === 'idle' && knucklesActive
-    ? DISGUISE_KNUCKLES_PREVIEW - 1
+  const upcomingCount = phase === 'idle' && knucklesPreview > 0
+    ? knucklesPreview - 1
     : Math.max(rehearsalLeft, velvetActive ? 1 : 0);
   const upcoming = running ? deck.slice(0, Math.min(upcomingCount, N * N - placedCount - 1)) : [];
 

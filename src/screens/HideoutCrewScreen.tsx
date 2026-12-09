@@ -97,7 +97,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
             >
               <View style={styles.cardHeader}>
                 <View style={styles.headerMain}>
-                  <CrewPortrait member={member} style={styles.thumbnail} />
+                  <CrewPortrait member={member} style={styles.thumbnail} showGear />
                   <View style={styles.nameBlock}>
                     <Text style={styles.nickname}>{member.nickname}</Text>
                     <Text style={styles.fullName}>{member.fullName}</Text>

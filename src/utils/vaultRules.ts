@@ -3,6 +3,8 @@ export const DEADLOCK_MARGIN = 3;
 export const EXACT_MULTIPLIER = 2;
 export const DEADLOCK_EXACT_MULTIPLIER = 3;
 export const BISHOP_MULTIPLIER = 6;
+// Bishop's Signet Ring: the largest standing vault when none is exact
+export const SIGNET_MULTIPLIER = 2;
 
 export interface VaultModifiers {
   fuzzyMathActive: boolean;

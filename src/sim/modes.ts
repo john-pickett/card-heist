@@ -5,8 +5,9 @@ import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHideoutStore } from '../store/hideoutStore';
 import { bestOpenLocation } from '../utils/tips';
 import { HIDEOUT_ROOMS } from '../data/hideoutRooms';
-import { HideoutRoomId } from '../types/hideout';
-import { BENCH_PACK_SIZE, benchOpen, benchPackPrice, crewShift, itemsUsed, nextRoomTier, roomOpen } from '../utils/hideoutRules';
+import { GearId, HideoutRoomId } from '../types/hideout';
+import { CREW_GEAR, getGear } from '../data/crewGear';
+import { BENCH_PACK_SIZE, benchOpen, benchPackPrice, canBuyGear, crewShift, itemsUsed, nextRoomTier, roomOpen } from '../utils/hideoutRules';
 import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { useNotorietyStore } from '../store/notorietyStore';
@@ -116,6 +117,7 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
 export interface Loadout {
   crew: CrewMemberId[];
   inventory: Record<string, number>;
+  gear?: GearId[];
   obols?: number;
   obolPolicy?: ObolPolicy;
 }
@@ -132,6 +134,7 @@ export function runFresh(params: {
   const results: HeistResult[] = [];
   for (let i = 0; i < runs; i++) {
     resetAccount(loadout.inventory, loadout.obols);
+    if (loadout.gear) useHideoutStore.setState({ ownedGear: loadout.gear });
     results.push(
       runHeist({ profile, crew: loadout.crew, seed: deriveSeed(seed, i), clock, locationId, obolPolicy: loadout.obolPolicy }),
     );
@@ -143,7 +146,7 @@ export function runFresh(params: {
 
 export interface RoiEntry {
   id: string;
-  kind: 'item' | 'crew' | 'obol';
+  kind: 'item' | 'crew' | 'gear' | 'obol';
   cost: number;
   useRate: number;
   goldDeltaPerHeist: number;
@@ -199,10 +202,12 @@ export function runRoi(params: {
     });
   }
 
+  const crewPayout: Partial<Record<CrewMemberId, { payout: number; win: number }>> = {};
   for (const member of crewMembers) {
     // At the Mint a specialist helps only on jobs that roll their game; the ROI averages over every job
     if (locationId !== 'mint' && !crewWorksIn(member, buildRunConfig(locationId ?? 'bank', () => 0))) continue;
     const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [member.id], inventory: {} } });
+    crewPayout[member.id] = { payout: mean(results.map(r => r.payoutGold)), win: rate(results.map(r => r.won)) };
     const delta = mean(results.map(r => r.payoutGold)) - basePayout;
     entries.push({
       id: member.id,
@@ -214,6 +219,25 @@ export function runRoi(params: {
       goldPerUse: delta,
       netPerUse: null,
       paybackHeists: delta > 0 ? member.cost / delta : null,
+    });
+  }
+
+  // Gear is measured against its crew member working without it, on the same seeds
+  for (const gear of CREW_GEAR) {
+    const withoutGear = crewPayout[gear.crewId];
+    if (!withoutGear) continue;
+    const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [gear.crewId], inventory: {}, gear: [gear.id] } });
+    const delta = mean(results.map(r => r.payoutGold)) - withoutGear.payout;
+    entries.push({
+      id: gear.id,
+      kind: 'gear',
+      cost: gear.cost,
+      useRate: 1,
+      goldDeltaPerHeist: delta,
+      winRateDelta: rate(results.map(r => r.won)) - withoutGear.win,
+      goldPerUse: delta,
+      netPerUse: null,
+      paybackHeists: delta > 0 ? gear.cost / delta : null,
     });
   }
 
@@ -261,6 +285,8 @@ export interface ShopPolicy {
   mintRerolls: MintRerollPolicy | null;
   // Hideout rooms built in this order, a tier whenever its price fits banked gold above the fee reserve
   roomPriority: HideoutRoomId[];
+  // Armory gear bought in this order once the Armory is built, under the same fee reserve; counted as hideout spend
+  gearPriority: GearId[];
 }
 
 // Retry whenever possible; save up for buyouts on big hauls
@@ -274,7 +300,8 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   maxFeeShare: 0.25,
   followTips: true,
   mintRerolls: { rerollBelow: -800, maxPrice: 1_000 },
-  roomPriority: ['workshop', 'planning-room', 'bunk-room'],
+  roomPriority: ['workshop', 'planning-room', 'bunk-room', 'armory'],
+  gearPriority: ['signet-ring', 'gold-watch', 'field-notebook', 'pocket-mirror'],
 };
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew' | 'allRooms';
@@ -348,6 +375,14 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
       if (!tier || !roomOpen(id, level) || availableGold() - tier.cost < reserve) continue;
       hideout.buyRoomTier(id, level);
       campaign.spend.hideout += tier.cost;
+    }
+    for (const id of policy.gearPriority) {
+      const hideout = useHideoutStore.getState();
+      const cost = getGear(id).cost;
+      const buyable = canBuyGear({ tiers: hideout.roomTiers, ownedGear: hideout.ownedGear, hiredCrew: useCrewStore.getState().unlockedIds, id });
+      if (!buyable || availableGold() - cost < reserve) continue;
+      hideout.buyGear(id);
+      campaign.spend.hideout += cost;
     }
     const tiers = useHideoutStore.getState().roomTiers;
     if (HIDEOUT_ROOMS.every(r => nextRoomTier(tiers, r.id) === null)) hit('allRooms');

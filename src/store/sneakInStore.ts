@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Rank } from '../types/card';
+import { gearActive } from './hideoutStore';
 import { useInventoryStore } from './inventoryStore';
 import {
   AREA_LABELS,
@@ -138,17 +139,36 @@ function computeKnucklesHints(
 
   const hints: Partial<Record<AreaId, SneakInCard>> = {};
   for (const i of selected) {
-    const entry = solution[i];
-    if (!entry) continue;
-    for (const rankVal of entry.cards) {
-      const match = hand.find(sc => parseInt(sc.card.rank, 10) === rankVal);
-      if (match) {
-        hints[i] = match;
-        break;
-      }
-    }
+    const hint = hintForArea(hand, solution, i);
+    if (hint) hints[i] = hint;
   }
   return hints;
+}
+
+function hintForArea(hand: SneakInCard[], solution: SneakInSolutionEntry[], areaId: AreaId): SneakInCard | undefined {
+  const entry = solution[areaId];
+  if (!entry) return undefined;
+  for (const rankVal of entry.cards) {
+    const match = hand.find(sc => parseInt(sc.card.rank, 10) === rankVal);
+    if (match) return match;
+  }
+  return undefined;
+}
+
+// The Field Notebook hints every area that just got a failed combo
+function notebookHints(
+  state: Pick<SneakInState, 'notebookActive' | 'knucklesHints' | 'solution'>,
+  hand: SneakInCard[],
+  failedAreas: AreaId[],
+): Partial<{ knucklesHints: Partial<Record<AreaId, SneakInCard>> }> {
+  if (!state.notebookActive || !state.solution || failedAreas.length === 0) return {};
+  const hints = { ...(state.knucklesHints ?? {}) };
+  for (const id of failedAreas) {
+    if (hints[id]) continue;
+    const hint = hintForArea(hand, state.solution, id);
+    if (hint) hints[id] = hint;
+  }
+  return { knucklesHints: hints };
 }
 
 function makeAreas(targets: number[]): SneakInArea[] {
@@ -179,6 +199,7 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
   blueprintHint: null,
   freezeUntilMs: null,
   knucklesHints: null,
+  notebookActive: false,
   bonusCutActive: false,
 
   initGame: (activeCrewIds: string[] = [], selectedPerkIds: string[] = []) => {
@@ -203,6 +224,7 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
       blueprintHint: null,
       freezeUntilMs: null,
       knucklesHints: knucklesActive ? computeKnucklesHints(hand, solution) : null,
+      notebookActive: knucklesActive && gearActive('field-notebook', activeCrewIds),
       bonusCutActive,
     });
   },
@@ -398,7 +420,8 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
   },
 
   returnAreaToHand: (areaId: AreaId) => {
-    const { phase, areas, hand } = get();
+    const state = get();
+    const { phase, areas, hand } = state;
     if (phase !== 'playing' && phase !== 'idle') return;
     const area = areas[areaId];
     if (!area.isUnlocked || area.cards.length === 0) return;
@@ -413,18 +436,26 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
       return { ...a, cards: [], isSolved: false, failedCombos: updatedFailed };
     });
 
-    set({ areas: newAreas, hand: [...hand, ...returningCards] });
+    const newHand = [...hand, ...returningCards];
+    set({
+      areas: newAreas,
+      hand: newHand,
+      ...notebookHints(state, newHand, returningCards.length >= 2 ? [areaId] : []),
+    });
   },
 
   returnAllToHand: () => {
-    const { phase, areas, hand } = get();
+    const state = get();
+    const { phase, areas, hand } = state;
     if (phase !== 'playing' && phase !== 'idle') return;
 
     const allReturning: SneakInCard[] = [];
+    const failedAreas: AreaId[] = [];
     const newAreas = areas.map(a => {
       if (!a.isUnlocked || a.cards.length === 0) return a;
       const returningCards = [...a.cards];
       allReturning.push(...returningCards);
+      if (returningCards.length >= 2) failedAreas.push(a.id);
       const updatedFailed =
         returningCards.length >= 2
           ? [returningCards]
@@ -433,7 +464,8 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
     });
 
     if (allReturning.length === 0) return;
-    set({ areas: newAreas, hand: [...hand, ...allReturning] });
+    const newHand = [...hand, ...allReturning];
+    set({ areas: newAreas, hand: newHand, ...notebookHints(state, newHand, failedAreas) });
   },
 
   // Called when the countdown expires (accounts for any time bonus from False Alarm).

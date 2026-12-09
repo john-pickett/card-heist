@@ -7,7 +7,7 @@ export interface BuffInfo {
   initials: string;
   name: string;
   effect: string;
-  label?: 'perk' | 'crew';
+  label?: 'perk' | 'crew' | 'gear';
 }
 
 interface BuffInfoModalProps {

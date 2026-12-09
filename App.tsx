@@ -62,7 +62,7 @@ import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from
 import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
 import { useCrewStore } from './src/store/crewStore';
-import { useHideoutStore } from './src/store/hideoutStore';
+import { gearActive, useHideoutStore } from './src/store/hideoutStore';
 import { blueprintsOpen, itemsUsed, workshopReturns } from './src/utils/hideoutRules';
 import { randomSeed, withSeededRandom } from './src/utils/seededRandom';
 import { act2Blueprint } from './src/utils/blueprints';
@@ -802,12 +802,14 @@ export default function App() {
   const handleSneakInEnd = () => {
     const state = useSneakInStore.getState();
     const timedOut = state.phase === 'timeout';
-    const { elapsedMs, baseBonus, timingBonus, bonusCutApplied, ticoApplied } = computeAct1Payout({
+    const crew = useCrewStore.getState().activeHeistCrew;
+    const { elapsedMs, baseBonus, timingBonus, bonusCutApplied, ticoApplied, goldWatchApplied } = computeAct1Payout({
       startTime: state.startTime,
       endTime: state.endTime,
       timedOut,
       bonusCutActive: state.bonusCutActive,
-      ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
+      ticoActive: crew.includes('tico'),
+      goldWatchActive: gearActive('gold-watch', crew),
     });
     if (practiceRef.current) {
       finishPractice(practiceBreakInSummary(elapsedMs, timingBonus, timedOut ? 'Out of time.' : null));
@@ -817,7 +819,7 @@ export default function App() {
       useInventoryStore.getState().removeItem('bonus-cut');
     }
     setAct1TimeBonus(timingBonus);
-    setAct1Record({ variant: 'sneak-in', elapsedMs, timedOut, baseBonus, timingBonus, bonusCutApplied, ticoApplied, totalMoves: state.totalMoves });
+    setAct1Record({ variant: 'sneak-in', elapsedMs, timedOut, baseBonus, timingBonus, bonusCutApplied, ticoApplied, goldWatchApplied, totalMoves: state.totalMoves });
     setGameFlow('act1-bridge');
   };
 
@@ -831,6 +833,7 @@ export default function App() {
       failed: timedOut || tripped,
       bonusCutActive: state.bonusCutActive,
       ticoActive: useCrewStore.getState().activeHeistCrew.includes('tico'),
+      goldWatchActive: gearActive('gold-watch', useCrewStore.getState().activeHeistCrew),
     });
     if (practiceRef.current) {
       const failure = tripped ? 'The alarm tripped.' : timedOut ? 'Out of time.' : null;
@@ -925,12 +928,14 @@ export default function App() {
 
   const handleCrackTheVaultsEnd = () => {
     const state = useReckoningStore.getState();
-    const { score: finalAct2Score, vaultResults: vaultBreakdown, bishopApplied } = computeAct2Payout({
+    const crew = useCrewStore.getState().activeHeistCrew;
+    const { score: finalAct2Score, vaultResults: vaultBreakdown, bishopApplied, signetApplied } = computeAct2Payout({
       vaults: state.vaults,
       finalScore: state.finalScore,
       fuzzyMathActive: state.fuzzyMathActive,
       deadlockActive: state.deadlockActive,
-      bishopActive: useCrewStore.getState().activeHeistCrew.includes('bishop'),
+      bishopActive: crew.includes('bishop'),
+      signetActive: gearActive('signet-ring', crew),
     });
     if (practiceRef.current) {
       finishPractice(`The vaults paid ${finalAct2Score.toLocaleString()} gold, with ${state.exactHits} exact ${state.exactHits === 1 ? 'hit' : 'hits'}.`);
@@ -950,6 +955,7 @@ export default function App() {
       fuzzyMathActive: state.fuzzyMathActive,
       deadlockActive: state.deadlockActive,
       bishopApplied,
+      ...(signetApplied ? { signetApplied } : {}),
     });
     setGameFlow('act2-bridge');
   };
@@ -1286,6 +1292,7 @@ export default function App() {
             timingBonus={act1Record?.timingBonus ?? 0}
             bonusCutApplied={act1Record?.bonusCutApplied ?? false}
             ticoApplied={act1Record?.ticoApplied ?? false}
+            goldWatchApplied={act1Record?.variant === 'sneak-in' || act1Record?.variant === 'showroom' ? !!act1Record.goldWatchApplied : false}
             crewIds={activeHeistCrew.filter(id => id === 'knuckles' || id === 'tico' || id === 'magpie' || id === 'velvet' || id === 'lacey')}
             cumulativeGold={atRate(act1Bonus, rates?.act1)}
             mintRate={rates?.act1}

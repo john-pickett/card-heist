@@ -192,6 +192,9 @@ export function playAct1(profile: Act1Profile, clock: SimClock): Act1BotResult {
     let candidates = findCombos(s.hand, target);
     if (profile.randomOrder) shuffleInPlace(candidates);
 
+    // Knuckles' Field Notebook can hint an area after a failed combo
+    const noted = s.knucklesHints?.[areaId as AreaId];
+    if (noted && !hints.has(areaId)) hints.set(areaId, { values: [cardValue(noted)], full: false });
     const hint = hints.get(areaId);
     if (hint) {
       const matching = candidates.filter(c => containsValues(c, hint.values));

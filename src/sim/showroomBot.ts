@@ -84,7 +84,7 @@ export function playShowroom(profile: ShowroomProfile, clock: SimClock): Showroo
     if (store().mismatch) store().clearMismatch();
     const hidden = unmatched().filter(c => !memory.has(c.instanceId)).length;
     if (hidden >= PENLIGHT_MIN_HIDDEN && store().phase === 'playing') {
-      if (useTool('penlight', () => store().activatePenlight())) {
+      if (store().activatePocketMirror() || useTool('penlight', () => store().activatePenlight())) {
         for (const c of unmatched()) remember(c.instanceId, c.card.rank);
       }
     }

@@ -81,6 +81,7 @@ interface Props {
   timingBonus: number;
   bonusCutApplied: boolean;
   ticoApplied: boolean;
+  goldWatchApplied?: boolean;
   crewIds: CrewMemberId[];
   cumulativeGold: number;
   // The Mint's rate for this act's game; absent elsewhere
@@ -89,7 +90,7 @@ interface Props {
   onContinue: () => void;
 }
 
-export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguiseScore = null, disguisePassScore = DISGUISE_PASS_SCORE, tripwires = null, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, crewIds, cumulativeGold, mintRate, modifiers, onContinue }: Props) {
+export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguiseScore = null, disguisePassScore = DISGUISE_PASS_SCORE, tripwires = null, variants, baseBonus, timingBonus, bonusCutApplied, ticoApplied, goldWatchApplied = false, crewIds, cumulativeGold, mintRate, modifiers, onContinue }: Props) {
   const tiers = variants.act1 === 'showroom' ? SHOWROOM_BONUS_TIERS : ACT1_BONUS_TIERS;
   const rating =
     tripwires !== null
@@ -140,7 +141,7 @@ export function Act1BridgeScreen({ elapsedMs, timedOut, tripped = false, disguis
           {(bonusCutApplied || ticoApplied) ? (
             <View style={styles.bonusCutBreakdown}>
               <View style={styles.bonusCutRow}>
-                <Text style={styles.bonusCutLabel}>Base bonus</Text>
+                <Text style={styles.bonusCutLabel}>{goldWatchApplied ? '⌚ Gold Watch (slowest tier)' : 'Base bonus'}</Text>
                 <Text style={styles.bonusCutValue}>+{baseBonus} gold</Text>
               </View>
               {bonusCutApplied && (

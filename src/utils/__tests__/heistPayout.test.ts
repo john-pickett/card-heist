@@ -50,7 +50,7 @@ describe('getBaseAct1Bonus', () => {
 describe('computeAct1Payout', () => {
   test('applies bonus cut then Tico', () => {
     const payout = computeAct1Payout({ startTime: 0, endTime: 20_000, timedOut: false, bonusCutActive: true, ticoActive: true });
-    expect(payout).toEqual({ elapsedMs: 20_000, baseBonus: 400, timingBonus: 1200, bonusCutApplied: true, ticoApplied: true });
+    expect(payout).toEqual({ elapsedMs: 20_000, baseBonus: 400, timingBonus: 1200, bonusCutApplied: true, ticoApplied: true, goldWatchApplied: false });
   });
 
   test('multipliers do not apply on timeout', () => {
@@ -59,6 +59,16 @@ describe('computeAct1Payout', () => {
     expect(payout.bonusCutApplied).toBe(false);
     expect(payout.ticoApplied).toBe(false);
     expect(payout.elapsedMs).toBeNull();
+  });
+
+  test("Tico's Gold Watch pays the slowest tier with Tico's cut on a timeout", () => {
+    const payout = computeAct1Payout({ startTime: 0, endTime: null, timedOut: true, bonusCutActive: false, ticoActive: true, goldWatchActive: true });
+    expect(payout).toMatchObject({ baseBonus: 100, timingBonus: 150, ticoApplied: true, goldWatchApplied: true, elapsedMs: null });
+  });
+
+  test('the Gold Watch leaves a timed finish alone', () => {
+    const payout = computeAct1Payout({ startTime: 0, endTime: 20_000, timedOut: false, bonusCutActive: false, ticoActive: true, goldWatchActive: true });
+    expect(payout).toMatchObject({ baseBonus: 400, goldWatchApplied: false });
   });
 });
 
@@ -86,6 +96,28 @@ describe('computeAct2Payout', () => {
     const vaults = [vault(0, 26, 26), vault(1, 36, 30), vault(2, 42, 40)];
     const payout = computeAct2Payout({ ...base, vaults, finalScore: 520 + 300 + 400, bishopActive: true });
     expect(payout.score).toBe(1220 + (26 * 60 - 520));
+  });
+
+  test("Bishop's Signet Ring doubles the largest standing vault when none is exact", () => {
+    const vaults = [vault(0, 13, 10), vault(1, 18, 16), vault(2, 21, 25, true)];
+    const payout = computeAct2Payout({ ...base, vaults, finalScore: 100 + 160, bishopActive: true, signetActive: true });
+    expect(payout.signetApplied).toBe(true);
+    expect(payout.vaultResults.map(v => !!v.signetApplied)).toEqual([false, true, false]);
+    expect(payout.vaultResults[1].gold).toBe(320);
+    expect(payout.score).toBe(260 + 160);
+  });
+
+  test('the Signet Ring stays out of it when Bishop has an exact vault', () => {
+    const vaults = [vault(0, 13, 13), vault(1, 18, 16)];
+    const payout = computeAct2Payout({ ...base, vaults, finalScore: 260 + 160, bishopActive: true, signetActive: true });
+    expect(payout.bishopApplied).toBe(true);
+    expect(payout.signetApplied).toBe(false);
+  });
+
+  test('the Signet Ring needs Bishop on the job', () => {
+    const payout = computeAct2Payout({ ...base, vaults: [vault(0, 13, 10)], finalScore: 100, signetActive: true });
+    expect(payout.signetApplied).toBe(false);
+    expect(payout.score).toBe(100);
   });
 
   test('Bishop does nothing without an exact vault', () => {
@@ -253,6 +285,11 @@ describe('computeShowroomPayout', () => {
   test('a tripped alarm or timeout pays nothing', () => {
     const p = computeShowroomPayout({ startTime: 0, endTime: 10_000, failed: true, bonusCutActive: true, ticoActive: true });
     expect(p).toMatchObject({ timingBonus: 0, elapsedMs: null, bonusCutApplied: false, ticoApplied: false });
+  });
+
+  test("a tripped alarm with Tico's Gold Watch pays the slowest Showroom tier", () => {
+    const p = computeShowroomPayout({ startTime: 0, endTime: 10_000, failed: true, bonusCutActive: false, ticoActive: true, goldWatchActive: true });
+    expect(p).toMatchObject({ baseBonus: 100, timingBonus: 150, goldWatchApplied: true });
   });
 
   test('Bonus Cut and Tico apply as in Sneak In', () => {

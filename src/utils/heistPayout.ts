@@ -14,7 +14,7 @@ import { disguiseBaseBonus, passesDisguise } from './disguiseRules';
 import { safeBag } from './tumblerRules';
 import { Vault } from '../types/vault';
 import { handRankIndex, jewelHandGold } from './pokerHands';
-import { isInExactZone, vaultGold } from './vaultRules';
+import { isInExactZone, SIGNET_MULTIPLIER, vaultGold } from './vaultRules';
 
 export const ACT1_TIME_LIMIT_MS = 120_000;
 export const BONUS_CUT_MULTIPLIER = 2;
@@ -45,6 +45,8 @@ export interface Act1Payout {
   timingBonus: number;
   bonusCutApplied: boolean;
   ticoApplied: boolean;
+  // Tico's Gold Watch turned a timeout into the slowest tier
+  goldWatchApplied?: boolean;
 }
 
 export function computeAct1Payout(params: {
@@ -53,12 +55,15 @@ export function computeAct1Payout(params: {
   timedOut: boolean;
   bonusCutActive: boolean;
   ticoActive: boolean;
+  goldWatchActive?: boolean;
   tiers?: BonusTiers;
 }): Act1Payout {
-  const { startTime, endTime, timedOut, bonusCutActive, ticoActive, tiers } = params;
+  const { startTime, endTime, timedOut, bonusCutActive, ticoActive, goldWatchActive = false, tiers = ACT1_BONUS_TIERS } = params;
   const elapsedMs = !timedOut && startTime !== null && endTime !== null ? endTime - startTime : null;
-  const baseBonus = getBaseAct1Bonus(elapsedMs, timedOut, tiers);
-  return { elapsedMs, baseBonus, ...applyAct1Multipliers(baseBonus, bonusCutActive, ticoActive) };
+  const timed = getBaseAct1Bonus(elapsedMs, timedOut, tiers);
+  const goldWatchApplied = goldWatchActive && timed === 0;
+  const baseBonus = goldWatchApplied ? tiers[tiers.length - 1].bonus : timed;
+  return { elapsedMs, baseBonus, goldWatchApplied, ...applyAct1Multipliers(baseBonus, bonusCutActive, ticoActive) };
 }
 
 function applyAct1Multipliers(baseBonus: number, bonusCutActive: boolean, ticoActive: boolean) {
@@ -74,6 +79,7 @@ export interface Act2Payout {
   score: number;
   vaultResults: Act2VaultResult[];
   bishopApplied: boolean;
+  signetApplied: boolean;
 }
 
 export function computeAct2Payout(params: {
@@ -82,8 +88,9 @@ export function computeAct2Payout(params: {
   fuzzyMathActive: boolean;
   deadlockActive: boolean;
   bishopActive: boolean;
+  signetActive?: boolean;
 }): Act2Payout {
-  const { vaults, finalScore, fuzzyMathActive, deadlockActive, bishopActive } = params;
+  const { vaults, finalScore, fuzzyMathActive, deadlockActive, bishopActive, signetActive = false } = params;
   const mods = { fuzzyMathActive, deadlockActive };
   const isExact = (v: Vault) => !v.isBusted && isInExactZone(v.sum, v.target, mods);
 
@@ -92,20 +99,33 @@ export function computeAct2Payout(params: {
     : null;
   const bishopBonus = bishopVault ? vaultGold(bishopVault, mods, true) - vaultGold(bishopVault, mods) : 0;
 
+  // Bishop's Signet Ring: with no exact vault, the largest standing vault pays double
+  const signetVault = bishopActive && signetActive && !bishopVault
+    ? vaults.filter(v => !v.isBusted && v.sum > 0).reduce<Vault | null>((best, v) => (!best || v.sum > best.sum ? v : best), null)
+    : null;
+  const signetBonus = signetVault ? vaultGold(signetVault, mods) * (SIGNET_MULTIPLIER - 1) : 0;
+
   const vaultResults: Act2VaultResult[] = vaults.map(vault => {
     const baseGold = vaultGold(vault, mods);
     const bishopApplied = vault === bishopVault;
+    const signetApplied = vault === signetVault;
     return {
       id: vault.id + 1,
       target: vault.target,
       sum: vault.sum,
       result: vault.isBusted ? 'busted' : isExact(vault) ? 'exact' : 'under',
-      gold: bishopApplied ? baseGold + bishopBonus : baseGold,
+      gold: baseGold + (bishopApplied ? bishopBonus : 0) + (signetApplied ? signetBonus : 0),
       bishopApplied,
+      ...(signetApplied ? { signetApplied } : {}),
     };
   });
 
-  return { score: (finalScore ?? 0) + bishopBonus, vaultResults, bishopApplied: bishopVault !== null };
+  return {
+    score: (finalScore ?? 0) + bishopBonus + signetBonus,
+    vaultResults,
+    bishopApplied: bishopVault !== null,
+    signetApplied: signetVault !== null,
+  };
 }
 
 // A tripped alarm pays like a timeout
@@ -115,6 +135,7 @@ export function computeShowroomPayout(params: {
   failed: boolean;
   bonusCutActive: boolean;
   ticoActive: boolean;
+  goldWatchActive?: boolean;
 }): Act1Payout {
   const { failed, ...rest } = params;
   return computeAct1Payout({ ...rest, timedOut: failed, tiers: SHOWROOM_BONUS_TIERS });

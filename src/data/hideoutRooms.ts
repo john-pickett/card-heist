@@ -34,6 +34,15 @@ export const HIDEOUT_ROOMS: HideoutRoom[] = [
       { name: 'Inside Contact', effect: "Once per heist, throw back Act 1's opening deal for a fresh one.", cost: __DEV__ ? 1 : 50_000 },
     ],
   },
+  {
+    id: 'armory',
+    name: 'The Armory',
+    flavor: 'A locked cage of tools nobody signs out, made for the hands that use them.',
+    notorietyLevel: 8,
+    tiers: [
+      { name: 'The Cage', effect: 'Buy gear for the crew you have hired.', cost: __DEV__ ? 1 : 10_000 },
+    ],
+  },
 ];
 
 export const HIDEOUT_ROOM_IDS: HideoutRoomId[] = HIDEOUT_ROOMS.map(r => r.id);

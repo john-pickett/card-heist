@@ -2,13 +2,16 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { HideoutSubBar } from '../components/HideoutSubBar';
+import { crewMembers } from '../data/crew';
+import { CREW_GEAR } from '../data/crewGear';
 import { HIDEOUT_ROOMS } from '../data/hideoutRooms';
 import { useCardSound } from '../hooks/useCardSound';
+import { useCrewStore } from '../store/crewStore';
 import { useHideoutStore } from '../store/hideoutStore';
 import { useHistoryStore } from '../store/historyStore';
 import { useNotorietyStore } from '../store/notorietyStore';
-import { HideoutRoom } from '../types/hideout';
-import { roomOpen, roomTier, workshopDropText } from '../utils/hideoutRules';
+import { GearPiece, HideoutRoom } from '../types/hideout';
+import { armoryOpen, roomOpen, roomTier, workshopDropText } from '../utils/hideoutRules';
 import { levelForXp } from '../utils/notoriety';
 import theme from '../theme';
 
@@ -20,6 +23,9 @@ export function HideoutRoomsScreen({ onBack }: Props) {
   const roomTiers = useHideoutStore(s => s.roomTiers);
   const lastDrop = useHideoutStore(s => s.lastDrop);
   const buyRoomTier = useHideoutStore(s => s.buyRoomTier);
+  const ownedGear = useHideoutStore(s => s.ownedGear);
+  const buyGear = useHideoutStore(s => s.buyGear);
+  const hiredCrew = useCrewStore(s => s.unlockedIds);
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
   const spentGold = useHistoryStore(s => s.spentGold);
   const notorietyLevel = useNotorietyStore(s => levelForXp(s.xp));
@@ -37,6 +43,51 @@ export function HideoutRoomsScreen({ onBack }: Props) {
     if (!buyRoomTier(room.id, notorietyLevel)) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     playPurchase();
+  }
+
+  function handleBuyGear(gear: GearPiece) {
+    const key = `gear:${gear.id}`;
+    if (confirming !== key) {
+      setConfirming(key);
+      return;
+    }
+    setConfirming(null);
+    if (!buyGear(gear.id)) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    playPurchase();
+  }
+
+  function gearRow(gear: GearPiece) {
+    const member = crewMembers.find(m => m.id === gear.crewId)!;
+    const owned = ownedGear.includes(gear.id);
+    const hired = hiredCrew.includes(gear.crewId);
+    const canAfford = availableGold >= gear.cost;
+    return (
+      <View key={gear.id} style={styles.gearRow}>
+        <View style={styles.tierText}>
+          <Text style={[styles.tierName, !hired && styles.dim]}>
+            {gear.name} <Text style={styles.gearCrew}>· {member.nickname}</Text>
+          </Text>
+          <Text style={[styles.tierEffect, !hired && styles.dim]}>{gear.effect}</Text>
+        </View>
+        {owned ? (
+          <Text style={styles.gearOwned}>✓ Owned</Text>
+        ) : !hired ? (
+          <Text style={styles.gearHire}>Hire {member.nickname} first</Text>
+        ) : (
+          <TouchableOpacity
+            style={[styles.gearButton, !canAfford && styles.buyButtonDisabled]}
+            onPress={() => handleBuyGear(gear)}
+            disabled={!canAfford}
+            activeOpacity={0.75}
+          >
+            <Text style={[styles.gearButtonText, !canAfford && styles.buyButtonTextDisabled]}>
+              {confirming === `gear:${gear.id}` ? `Pay ${gear.cost.toLocaleString()}?` : `◆ ${gear.cost.toLocaleString()}`}
+            </Text>
+          </TouchableOpacity>
+        )}
+      </View>
+    );
   }
 
   return (
@@ -88,6 +139,12 @@ export function HideoutRoomsScreen({ onBack }: Props) {
                     </TouchableOpacity>
                   ) : (
                     <Text style={styles.finished}>Fully built</Text>
+                  )}
+                  {room.id === 'armory' && armoryOpen(roomTiers) && (
+                    <View style={styles.gearList}>
+                      <Text style={styles.gearHeading}>CREW GEAR · always on when they work the job</Text>
+                      {CREW_GEAR.map(gearRow)}
+                    </View>
                   )}
                   {room.id === 'workshop' && lastDrop && <Text style={styles.drop}>After the last job: {workshopDropText(lastDrop)}.</Text>}
                 </>
@@ -208,6 +265,47 @@ const styles = StyleSheet.create({
     color: theme.colors.successTeal,
     fontSize: theme.fontSizes.m,
     fontWeight: theme.fontWeights.bold,
+  },
+  gearList: {
+    marginTop: theme.spacing.sm,
+    gap: theme.spacing.md,
+  },
+  gearHeading: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.s,
+    fontWeight: theme.fontWeights.black,
+    letterSpacing: 0.5,
+  },
+  gearRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  gearCrew: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSizes.m,
+    fontWeight: theme.fontWeights.bold,
+  },
+  gearOwned: {
+    color: theme.colors.successTeal,
+    fontSize: theme.fontSizes.m,
+    fontWeight: theme.fontWeights.bold,
+  },
+  gearHire: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSizes.s,
+    fontStyle: 'italic',
+  },
+  gearButton: {
+    backgroundColor: theme.colors.gold,
+    borderRadius: theme.radii.md,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+  },
+  gearButtonText: {
+    color: theme.colors.bgDeep,
+    fontSize: theme.fontSizes.m,
+    fontWeight: theme.fontWeights.black,
   },
   drop: {
     color: theme.colors.textSoft,

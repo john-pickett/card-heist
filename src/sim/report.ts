@@ -76,8 +76,8 @@ export function formatRoi(report: RoiReport): string {
       e.netPerUse === null ? '—' : signed(e.netPerUse),
       signed(e.winRateDelta * 100, 1) + 'pt',
     ]);
-  const crew = report.entries
-    .filter(e => e.kind === 'crew')
+  const crewRows = (kind: 'crew' | 'gear') => report.entries
+    .filter(e => e.kind === kind)
     .sort((a, b) => b.goldDeltaPerHeist - a.goldDeltaPerHeist)
     .map(e => [
       e.id,
@@ -86,6 +86,8 @@ export function formatRoi(report: RoiReport): string {
       e.paybackHeists === null ? 'never' : num(e.paybackHeists, 1),
       signed(e.winRateDelta * 100, 1) + 'pt',
     ]);
+  const crew = crewRows('crew');
+  const gear = crewRows('gear');
   const obols = report.entries
     .filter(e => e.kind === 'obol')
     .map(e => [
@@ -104,6 +106,7 @@ export function formatRoi(report: RoiReport): string {
     table(['obol option', 'obols', 'used', 'Δgold/heist', 'gold/use', 'gold/obol', 'Δwin'], obols),
     '',
     table(['crew', 'cost', 'Δgold/heist', 'payback (heists)', 'Δwin'], crew),
+    ...(gear.length ? ['', table(['gear (vs. crew alone)', 'cost', 'Δgold/heist', 'payback (heists)', 'Δwin'], gear)] : []),
   ].join('\n');
 }
 

@@ -1,4 +1,16 @@
-export type HideoutRoomId = 'workshop' | 'bunk-room' | 'planning-room';
+import { CrewMemberId } from './crew';
+
+export type HideoutRoomId = 'workshop' | 'bunk-room' | 'planning-room' | 'armory';
+
+export type GearId = 'signet-ring' | 'gold-watch' | 'field-notebook' | 'pocket-mirror';
+
+export interface GearPiece {
+  id: GearId;
+  crewId: CrewMemberId;
+  name: string;
+  effect: string;
+  cost: number;
+}
 
 export interface HideoutRoomTier {
   name: string;

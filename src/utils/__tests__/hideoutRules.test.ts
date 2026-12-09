@@ -8,6 +8,9 @@ import {
   insideContactOpen,
   crewShift,
   itemsUsed,
+  armoryOpen,
+  canBuyGear,
+  gearOnJob,
   workshopDropText,
   nextRoomTier,
   roomOpen,
@@ -21,11 +24,10 @@ const seq = (...values: number[]) => {
 };
 
 describe('hideoutRules', () => {
-  test('every room has three tiers priced in rising order', () => {
+  test('rooms have three tiers priced in rising order; the Armory has one', () => {
     for (const room of HIDEOUT_ROOMS) {
-      expect(room.tiers).toHaveLength(3);
-      expect(room.tiers[1].cost).toBeGreaterThan(room.tiers[0].cost);
-      expect(room.tiers[2].cost).toBeGreaterThan(room.tiers[1].cost);
+      expect(room.tiers).toHaveLength(room.id === 'armory' ? 1 : 3);
+      room.tiers.slice(1).forEach((tier, i) => expect(tier.cost).toBeGreaterThan(room.tiers[i].cost));
     }
   });
 
@@ -116,5 +118,25 @@ describe('hideoutRules', () => {
     const t = { 'planning-room': 2 };
     expect([casingReportsOpen(t), blueprintsOpen(t), insideContactOpen(t)]).toEqual([true, true, false]);
     expect(insideContactOpen({ 'planning-room': 3 })).toBe(true);
+  });
+  describe('Armory gear', () => {
+    test('the Armory opens with its first tier', () => {
+      expect(armoryOpen({})).toBe(false);
+      expect(armoryOpen({ armory: 1 })).toBe(true);
+    });
+
+    test('gear works only when owned and its crew member is on the job', () => {
+      expect(gearOnJob(['signet-ring'], ['bishop'], 'signet-ring')).toBe(true);
+      expect(gearOnJob(['signet-ring'], ['tico'], 'signet-ring')).toBe(false);
+      expect(gearOnJob([], ['bishop'], 'signet-ring')).toBe(false);
+    });
+
+    test('gear needs the Armory, the crew member hired, and not owned yet', () => {
+      const args = { tiers: { armory: 1 }, ownedGear: [], hiredCrew: ['tico'], id: 'gold-watch' as const };
+      expect(canBuyGear(args)).toBe(true);
+      expect(canBuyGear({ ...args, tiers: {} })).toBe(false);
+      expect(canBuyGear({ ...args, hiredCrew: [] })).toBe(false);
+      expect(canBuyGear({ ...args, ownedGear: ['gold-watch'] })).toBe(false);
+    });
   });
 });

@@ -65,6 +65,8 @@ export interface SneakInState {
   blueprintHint: BlueprintHint | null;
   freezeUntilMs: number | null;
   knucklesHints: Partial<Record<AreaId, SneakInCard>> | null;
+  // Knuckles' Field Notebook: an area returned after a failed combo gets a hint
+  notebookActive: boolean;
   bonusCutActive: boolean;
 }
 

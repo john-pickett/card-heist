@@ -23,7 +23,7 @@ export function CrewBonusesPanel({ crewIds }: Props) {
       <Text style={styles.panelTitle}>CREW BONUSES</Text>
       {crew.map(member => (
         <View key={member.id} style={styles.crewRow}>
-          <CrewPortrait member={member} style={styles.crewImage} />
+          <CrewPortrait member={member} style={styles.crewImage} showGear />
           <View style={styles.crewInfo}>
             <Text style={styles.crewName}>{member.fullName}</Text>
             <Text style={styles.crewSummary}>{member.summary}</Text>

@@ -6,6 +6,7 @@ import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
 import { BuffInfo, BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
 import { SHOWROOM_ALARM_LIMIT, SHOWROOM_MAGPIE_PREVIEW_MS, SHOWROOM_PAIRS, SHOWROOM_TIME_MS } from '../constants/jewelryBalance';
+import { getGear } from '../data/crewGear';
 import { crewMembers } from '../data/crew';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
@@ -59,6 +60,8 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const revealUntilMs = useShowroomStore(s => s.revealUntilMs);
   const bonusCutActive = useShowroomStore(s => s.bonusCutActive);
   const magpieActive = useShowroomStore(s => s.magpieActive);
+  const mirrorReady = useShowroomStore(s => s.mirrorReady);
+  const activatePocketMirror = useShowroomStore(s => s.activatePocketMirror);
   const flipCard = useShowroomStore(s => s.flipCard);
   const clearMismatch = useShowroomStore(s => s.clearMismatch);
   const timeoutGame = useShowroomStore(s => s.timeoutGame);
@@ -131,6 +134,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
   if (softGlovesLeft > 0) chips.push({ id: 'soft-gloves', icon: '🧤', initials: `${softGlovesLeft}`, isActive: true, isPassive: true, isDisabled: false });
   if (contact.chip) chips.push(contact.chip);
+  if (mirrorReady) chips.push({ id: 'pocket-mirror', icon: '🪞', initials: 'PM', isActive: false, isPassive: false, isDisabled: !running || revealing, onPress: activatePocketMirror });
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -144,6 +148,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
       label: item.type === 'perk' ? ('perk' as const) : undefined,
     })),
     ...(contact.info ? [contact.info] : []),
+    ...(mirrorReady ? [{ icon: '🪞', initials: 'PM', name: getGear('pocket-mirror').name, effect: getGear('pocket-mirror').effect, label: 'gear' as const }] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
       const member = crewMembers.find(m => m.id === c.id)!;
       return { icon: c.icon, initials: c.initials, name: member.nickname, effect: member.summary, label: 'crew' as const };

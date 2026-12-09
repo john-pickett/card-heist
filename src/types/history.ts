@@ -12,6 +12,7 @@ export interface SneakInRecord {
   timingBonus: number; // final bonus after bonus-cut and/or Tico multipliers
   bonusCutApplied: boolean;
   ticoApplied: boolean; // was Two-Tap Tico active?
+  goldWatchApplied?: boolean;
   totalMoves: number;
 }
 
@@ -22,6 +23,7 @@ export interface Act2VaultResult {
   result: 'exact' | 'busted' | 'under';
   gold: number;
   bishopApplied?: boolean;
+  signetApplied?: boolean;
 }
 
 export interface CrackTheVaultsRecord {
@@ -36,6 +38,7 @@ export interface CrackTheVaultsRecord {
   fuzzyMathActive: boolean;
   deadlockActive: boolean;
   bishopApplied: boolean;
+  signetApplied?: boolean;
 }
 
 export interface EscapeRecord {
@@ -61,6 +64,7 @@ export interface ShowroomRecord {
   timingBonus: number;
   bonusCutApplied: boolean;
   ticoApplied: boolean;
+  goldWatchApplied?: boolean;
   mismatches: number;
   totalFlips: number;
 }

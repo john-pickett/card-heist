@@ -10,6 +10,8 @@ import {
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Rank } from '../types/card';
 import { ShowroomActions, ShowroomCard, ShowroomState } from '../types/showroom';
+import { NOTEBOOK_EXTRA_CARDS, POCKET_MIRROR_MS } from '../constants/gearBalance';
+import { gearActive } from './hideoutStore';
 import { useInventoryStore } from './inventoryStore';
 import { modifierActive } from './jobStore';
 import { HAIR_TRIGGER_ALARM_START } from '../constants/modifierBalance';
@@ -46,15 +48,16 @@ const INITIAL_STATE: ShowroomState = {
   revealUntilMs: null,
   bonusCutActive: false,
   magpieActive: false,
+  mirrorReady: false,
 };
 
-function dealShowroom(knuckles: boolean) {
+function dealShowroom(knownCount: number) {
   const cards = buildCards();
-  if (!knuckles) return cards;
+  if (knownCount === 0) return cards;
   // One card from each of several different pairs: information, not free matches
   const knownRanks = new Set<Rank>();
   return cards.map(c => {
-    if (knownRanks.size < SHOWROOM_KNUCKLES_KNOWN && !knownRanks.has(c.card.rank)) {
+    if (knownRanks.size < knownCount && !knownRanks.has(c.card.rank)) {
       knownRanks.add(c.card.rank);
       return { ...c, known: true };
     }
@@ -70,7 +73,9 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
   initGame: (activeCrewIds = [], selectedPerkIds = []) => {
     const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
     const selected = (id: string) => selectedPerkIds.includes(id) && owns(id);
-    const cards = dealShowroom(activeCrewIds.includes('knuckles'));
+    const knuckles = activeCrewIds.includes('knuckles');
+    const known = knuckles ? SHOWROOM_KNUCKLES_KNOWN + (gearActive('field-notebook', activeCrewIds) ? NOTEBOOK_EXTRA_CARDS : 0) : 0;
+    const cards = dealShowroom(known);
     const softGloves = selected('soft-gloves');
     if (softGloves) useInventoryStore.getState().removeItem('soft-gloves');
     set({
@@ -80,13 +85,14 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
       softGlovesLeft: softGloves ? SHOWROOM_SOFT_GLOVES_FREE_MISSES : 0,
       bonusCutActive: selected('bonus-cut'),
       magpieActive: activeCrewIds.includes('magpie'),
+      mirrorReady: activeCrewIds.includes('magpie') && gearActive('pocket-mirror', activeCrewIds),
     });
   },
 
   redeal: () => {
     const state = get();
     if (state.phase !== 'idle') return false;
-    set({ cards: dealShowroom(state.cards.some(c => c.known)) });
+    set({ cards: dealShowroom(state.cards.filter(c => c.known).length) });
     return true;
   },
 
@@ -170,6 +176,15 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
     const now = Date.now();
     if (revealUntilMs !== null && now < revealUntilMs) return false;
     set({ revealUntilMs: now + SHOWROOM_PENLIGHT_MS });
+    return true;
+  },
+
+  activatePocketMirror: () => {
+    const { phase, revealUntilMs, mirrorReady } = get();
+    if (!mirrorReady || !isActive(phase)) return false;
+    const now = Date.now();
+    if (revealUntilMs !== null && now < revealUntilMs) return false;
+    set({ revealUntilMs: now + POCKET_MIRROR_MS, mirrorReady: false });
     return true;
   },
 }));

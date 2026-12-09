@@ -42,6 +42,8 @@ export interface DisguiseState {
   // Rehearsal: how many of the upcoming cards are still on show
   rehearsalLeft: number;
   knucklesActive: boolean;
+  // How many opening cards Knuckles shows (0 without him)
+  knucklesPreview: number;
   velvetActive: boolean;
 }
 

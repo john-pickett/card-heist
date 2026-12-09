@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   DISGUISE_FALSE_ALARM_MS,
   DISGUISE_GRID_SIZE,
+  DISGUISE_KNUCKLES_PREVIEW,
   DISGUISE_PASS_SCORE,
   DISGUISE_REHEARSAL_CARDS,
   DISGUISE_TIME_FREEZE_MS,
@@ -11,6 +12,8 @@ import { createDeck, shuffleDeck } from '../data/deck';
 import { Card } from '../types/card';
 import { DisguiseActions, DisguiseCard, DisguiseLineRef, DisguiseState } from '../types/disguise';
 import { scoreGrid } from '../utils/disguiseRules';
+import { NOTEBOOK_EXTRA_CARDS } from '../constants/gearBalance';
+import { gearActive } from './hideoutStore';
 import { useInventoryStore } from './inventoryStore';
 import { modifierActive } from './jobStore';
 import { SHARP_EYES_PASS_RAISE } from '../constants/modifierBalance';
@@ -37,6 +40,7 @@ const INITIAL_STATE: DisguiseState = {
   lanyard: null,
   rehearsalLeft: 0,
   knucklesActive: false,
+  knucklesPreview: 0,
   velvetActive: false,
 };
 
@@ -78,6 +82,9 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
       bonusCutActive: selected('bonus-cut'),
       lanyardPending: lanyard,
       knucklesActive: activeCrewIds.includes('knuckles'),
+      knucklesPreview: activeCrewIds.includes('knuckles')
+        ? DISGUISE_KNUCKLES_PREVIEW + (gearActive('field-notebook', activeCrewIds) ? NOTEBOOK_EXTRA_CARDS : 0)
+        : 0,
       velvetActive: activeCrewIds.includes('velvet'),
     });
   },

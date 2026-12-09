@@ -26,6 +26,8 @@ export interface ShowroomState {
   revealUntilMs: number | null;
   bonusCutActive: boolean;
   magpieActive: boolean;
+  // Magpie's Pocket Mirror, unused this round
+  mirrorReady: boolean;
 }
 
 export interface ShowroomActions {
@@ -39,4 +41,5 @@ export interface ShowroomActions {
   activateTimeFreeze: () => boolean;
   endTimeFreeze: () => void;
   activatePenlight: () => boolean;
+  activatePocketMirror: () => boolean;
 }

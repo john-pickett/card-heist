@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import { Act2Record, Act2VaultResult } from '../types/history';
 import { CrewMemberId } from '../types/crew';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
-import { BISHOP_MULTIPLIER, exactMultiplier } from '../utils/vaultRules';
+import { BISHOP_MULTIPLIER, exactMultiplier, SIGNET_MULTIPLIER } from '../utils/vaultRules';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import { DEADLOCK_PAYS_AS, JEWEL_BISHOP_MULTIPLIER } from '../constants/jewelryBalance';
 import { TUMBLER_BISHOP_MULTIPLIER } from '../constants/casinoBalance';
@@ -200,7 +200,12 @@ export function Act2BridgeScreen({
                       <Text style={styles.resultBadgeTextBust}>BUST</Text>
                     </View>
                   )}
-                  {vr.result === 'under' && (
+                  {vr.signetApplied && (
+                    <View style={[styles.resultBadge, styles.resultBadgeBishop]}>
+                      <Text style={styles.resultBadgeTextBishop}>SIGNET ×{SIGNET_MULTIPLIER}</Text>
+                    </View>
+                  )}
+                  {vr.result === 'under' && !vr.signetApplied && (
                     <View style={[styles.resultBadge, styles.resultBadgeUnder]}>
                       <Text style={styles.resultBadgeTextUnder}>STOOD</Text>
                     </View>

@@ -1,6 +1,7 @@
+import { getGear } from '../data/crewGear';
 import { getHideoutRoom } from '../data/hideoutRooms';
 import { MARKET_ITEMS } from '../data/marketItems';
-import { CrewShift, HideoutRoomId, HideoutRoomTier, WorkshopDrop } from '../types/hideout';
+import { CrewShift, GearId, HideoutRoomId, HideoutRoomTier, WorkshopDrop } from '../types/hideout';
 import { blackMarketOpen, itemForSale } from './marketRules';
 
 export const BENCH_PACK_SIZE = 5;
@@ -16,6 +17,7 @@ export const BUNK_THIRD = 3;
 export const PLANNING_CASING = 1;
 export const PLANNING_BLUEPRINTS = 2;
 export const PLANNING_CONTACT = 3;
+export const ARMORY_CAGE = 1;
 
 export type RoomTiers = Partial<Record<HideoutRoomId, number>>;
 
@@ -109,4 +111,18 @@ export function workshopDropText({ supplied, salvaged }: WorkshopDrop): string {
   if (supplied) parts.push(`the Supplier left ${itemTitle(supplied)}`);
   if (salvaged.length) parts.push(`salvaged ${salvaged.map(itemTitle).join(', ')}`);
   return parts.join('; ');
+}
+
+export function armoryOpen(tiers: RoomTiers): boolean {
+  return roomTier(tiers, 'armory') >= ARMORY_CAGE;
+}
+
+// Gear works only when it's owned and its crew member is on tonight's job
+export function gearOnJob(ownedGear: GearId[], crewIds: readonly string[], id: GearId): boolean {
+  return ownedGear.includes(id) && crewIds.includes(getGear(id).crewId);
+}
+
+export function canBuyGear(params: { tiers: RoomTiers; ownedGear: GearId[]; hiredCrew: readonly string[]; id: GearId }): boolean {
+  const { tiers, ownedGear, hiredCrew, id } = params;
+  return armoryOpen(tiers) && !ownedGear.includes(id) && hiredCrew.includes(getGear(id).crewId);
 }

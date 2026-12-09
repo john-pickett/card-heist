@@ -1,9 +1,11 @@
-import { useHideoutStore } from '../hideoutStore';
+import { useCrewStore } from '../crewStore';
+import { gearActive, useHideoutStore } from '../hideoutStore';
 import { useHistoryStore } from '../historyStore';
 import { useInventoryStore } from '../inventoryStore';
 
 function resetStore(gold = 100_000) {
-  useHideoutStore.setState({ roomTiers: {}, lastDrop: null });
+  useHideoutStore.setState({ roomTiers: {}, ownedGear: [], lastDrop: null });
+  useCrewStore.setState({ unlockedIds: [] });
   useHistoryStore.setState({ lifetimeGold: gold, spentGold: 0 });
   useInventoryStore.setState({ items: [] });
 }
@@ -56,6 +58,31 @@ describe('hideoutStore', () => {
     expect(useHideoutStore.getState().lastDrop).toEqual({ supplied: 'smoke-bomb', salvaged: ['smoke-bomb'] });
     useHideoutStore.getState().applyDrop({ supplied: null, salvaged: [] });
     expect(useHideoutStore.getState().lastDrop).toBeNull();
+  });
+
+  test('buyGear charges for gear once the Armory is built and the crew member is hired', () => {
+    useHideoutStore.setState({ roomTiers: { armory: 1 } });
+    useCrewStore.setState({ unlockedIds: ['bishop'] });
+    expect(useHideoutStore.getState().buyGear('signet-ring')).toBe(true);
+    expect(useHideoutStore.getState().ownedGear).toEqual(['signet-ring']);
+    expect(useHistoryStore.getState().spentGold).toBe(7_000);
+    expect(useHideoutStore.getState().buyGear('signet-ring')).toBe(false);
+  });
+
+  test('buyGear refuses without the Armory, the hire or the gold', () => {
+    useCrewStore.setState({ unlockedIds: ['bishop'] });
+    expect(useHideoutStore.getState().buyGear('signet-ring')).toBe(false);
+    useHideoutStore.setState({ roomTiers: { armory: 1 } });
+    expect(useHideoutStore.getState().buyGear('gold-watch')).toBe(false);
+    useHistoryStore.setState({ lifetimeGold: 6_999, spentGold: 0 });
+    expect(useHideoutStore.getState().buyGear('signet-ring')).toBe(false);
+    expect(useHistoryStore.getState().spentGold).toBe(0);
+  });
+
+  test('gearActive reads owned gear against the crew on the job', () => {
+    useHideoutStore.setState({ ownedGear: ['gold-watch'] });
+    expect(gearActive('gold-watch', ['tico'])).toBe(true);
+    expect(gearActive('gold-watch', ['bishop'])).toBe(false);
   });
 
   test('afterHeist without a Workshop does nothing', () => {
