@@ -4,6 +4,7 @@ import { createDeck, shuffleDeck } from '../data/deck';
 import { JewelCard, JewelCase, JewelCasesActions, JewelCasesState } from '../types/jewelCases';
 import { evaluateHand, isNearMiss, jewelHandGold } from '../utils/pokerHands';
 import { useCrewStore } from './crewStore';
+import { gearActive } from './hideoutStore';
 import { useInventoryStore } from './inventoryStore';
 import { modifierActive } from './jobStore';
 
@@ -34,6 +35,7 @@ const INITIAL_STATE: JewelCasesState = {
   secondDrawActive: false,
   deadlockActive: false,
   appraiserActive: false,
+  trayReady: false,
 };
 
 export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((set, get) => ({
@@ -46,6 +48,7 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
       if (active) useInventoryStore.getState().removeItem(id);
       return active;
     };
+    const crew = useCrewStore.getState().activeHeistCrew;
     const pasteSwapActive = usePerk('paste-swap');
     const secondDrawActive = usePerk('second-draw');
     const shuffled = shuffleDeck(createDeck()).map(card => ({ instanceId: `jc-${++instanceCounter}`, card }));
@@ -58,9 +61,19 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
       cases,
       pasteSwapActive,
       secondDrawActive,
-      deadlockActive: useCrewStore.getState().activeHeistCrew.includes('deadlock'),
+      deadlockActive: crew.includes('deadlock'),
       appraiserActive: modifierActive('the-appraiser'),
+      trayReady: crew.includes('morrow') && gearActive('velvet-tray', crew),
     });
+  },
+
+  activateVelvetTray: () => {
+    const { phase, cases, caseIndex, trayReady } = get();
+    if (phase !== 'revealed' || !trayReady) return false;
+    const current = cases[caseIndex];
+    const reopened: JewelCase = { ...current, held: current.hand.map(() => false), drawsLeft: 1, result: null, nearMissPaid: false, gold: 0 };
+    set({ cases: cases.map((c, i) => (i === caseIndex ? reopened : c)), phase: 'holding', trayReady: false });
+    return true;
   },
 
   toggleHold: (cardIndex) => {

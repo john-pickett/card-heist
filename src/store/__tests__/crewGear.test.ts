@@ -1,9 +1,12 @@
 import { DISGUISE_KNUCKLES_PREVIEW } from '../../constants/casinoBalance';
 import { NOTEBOOK_EXTRA_CARDS, POCKET_MIRROR_MS } from '../../constants/gearBalance';
 import { SHOWROOM_KNUCKLES_KNOWN } from '../../constants/jewelryBalance';
-import { Rank } from '../../types/card';
 import { AreaId, SneakInArea, SneakInCard } from '../../types/sneakin';
+import { Rank, Suit } from '../../types/card';
+import { useCrewStore } from '../crewStore';
 import { useDisguiseStore } from '../disguiseStore';
+import { useJewelCasesStore } from '../jewelCasesStore';
+import { useRooftopStore } from '../rooftopStore';
 import { useHideoutStore } from '../hideoutStore';
 import { useInventoryStore } from '../inventoryStore';
 import { useShowroomStore } from '../showroomStore';
@@ -103,6 +106,86 @@ describe('crew gear in the act stores', () => {
       expect(useShowroomStore.getState().mirrorReady).toBe(false);
       jest.spyOn(Date, 'now').mockReturnValue(20_000);
       expect(useShowroomStore.getState().activatePocketMirror()).toBe(false);
+    });
+  });
+
+  describe("Morrow's Velvet Tray", () => {
+    test('reopens a drawn case for one more draw, once per heist', () => {
+      useHideoutStore.setState({ ownedGear: ['velvet-tray'] });
+      useCrewStore.setState({ activeHeistCrew: ['morrow'] });
+      useJewelCasesStore.getState().initGame();
+      expect(useJewelCasesStore.getState().trayReady).toBe(true);
+      expect(useJewelCasesStore.getState().activateVelvetTray()).toBe(false);
+      useJewelCasesStore.getState().draw();
+      expect(useJewelCasesStore.getState().phase).toBe('revealed');
+      const drawn = useJewelCasesStore.getState().cases[0].hand;
+      expect(useJewelCasesStore.getState().activateVelvetTray()).toBe(true);
+      const reopened = useJewelCasesStore.getState().cases[0];
+      expect(useJewelCasesStore.getState().phase).toBe('holding');
+      expect(reopened).toMatchObject({ hand: drawn, drawsLeft: 1, result: null, gold: 0 });
+      useJewelCasesStore.getState().draw();
+      expect(useJewelCasesStore.getState().activateVelvetTray()).toBe(false);
+    });
+
+    test('needs Morrow on the job', () => {
+      useHideoutStore.setState({ ownedGear: ['velvet-tray'] });
+      useCrewStore.setState({ activeHeistCrew: [] });
+      useJewelCasesStore.getState().initGame();
+      expect(useJewelCasesStore.getState().trayReady).toBe(false);
+    });
+  });
+
+  describe("Spider's Grappling Line", () => {
+    const SUIT: Record<string, Suit> = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
+    const rc = (spec: string) => ({ instanceId: `g-${spec}`, card: { rank: spec.slice(0, -1) as Rank, suit: SUIT[spec.slice(-1)], id: spec } });
+
+    function setUp(grappleReady: boolean) {
+      useRooftopStore.setState({
+        phase: 'player_turn', deck: ['2c', '3c', '4c'].map(rc), discard: [rc('9h')], activeSuit: 'hearts',
+        playerHand: ['4h', '5h', 'Kc'].map(rc), policeHand: [rc('Jh')], playerPosition: 9, policePosition: 11,
+        spiderActive: true, grappleReady,
+      });
+    }
+
+    test('the first suit match moves two roofs, then plays normally', () => {
+      setUp(true);
+      useRooftopStore.getState().playCard('g-4h');
+      expect(useRooftopStore.getState().playerPosition).toBe(7);
+      expect(useRooftopStore.getState().grappleReady).toBe(false);
+    });
+
+    test('without the line a suit match moves one roof', () => {
+      setUp(false);
+      useRooftopStore.getState().playCard('g-4h');
+      expect(useRooftopStore.getState().playerPosition).toBe(8);
+    });
+
+    test('initGame readies it only with Spider on the job', () => {
+      useHideoutStore.setState({ ownedGear: ['grappling-line'] });
+      useCrewStore.setState({ activeHeistCrew: ['spider'] });
+      useRooftopStore.getState().initGame();
+      expect(useRooftopStore.getState().grappleReady).toBe(true);
+      useCrewStore.setState({ activeHeistCrew: [] });
+      useRooftopStore.getState().initGame();
+      expect(useRooftopStore.getState().grappleReady).toBe(false);
+    });
+  });
+
+  describe("Velvet's Sleight Glove", () => {
+    test('sends the next card to the bottom of the shoe, once', () => {
+      useHideoutStore.setState({ ownedGear: ['sleight-glove'] });
+      useDisguiseStore.getState().initGame(['velvet']);
+      const [next, second] = useDisguiseStore.getState().deck;
+      expect(useDisguiseStore.getState().activateSleightGlove()).toBe(true);
+      const deck = useDisguiseStore.getState().deck;
+      expect(deck[0]).toBe(second);
+      expect(deck[deck.length - 1]).toBe(next);
+      expect(useDisguiseStore.getState().activateSleightGlove()).toBe(false);
+    });
+
+    test('needs the gear', () => {
+      useDisguiseStore.getState().initGame(['velvet']);
+      expect(useDisguiseStore.getState().activateSleightGlove()).toBe(false);
     });
   });
 });

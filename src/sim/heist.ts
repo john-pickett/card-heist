@@ -598,6 +598,7 @@ export function runHeist(params: {
     ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
     ...(run.modifiers?.length ? { modifiers: run.modifiers } : {}),
     ...(params.rerollGold ? { rerollGold: params.rerollGold } : {}),
+    ...(!won && gearActive('lucky-coin', crew) ? { luckyCoinApplied: true } : {}),
     durationMs: clock.now() - act1Start,
   };
 

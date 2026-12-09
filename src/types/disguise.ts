@@ -45,6 +45,8 @@ export interface DisguiseState {
   // How many opening cards Knuckles shows (0 without him)
   knucklesPreview: number;
   velvetActive: boolean;
+  // Velvet's Sleight Glove, unused this round
+  gloveReady: boolean;
 }
 
 export interface DisguiseActions {
@@ -58,6 +60,7 @@ export interface DisguiseActions {
   activateTimeFreeze: () => boolean;
   endTimeFreeze: () => void;
   activateSecondLook: () => boolean;
+  activateSleightGlove: () => boolean;
   activateRehearsal: () => boolean;
   swapCells: (a: number, b: number) => boolean;
 }

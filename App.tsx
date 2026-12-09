@@ -1178,6 +1178,7 @@ export default function App() {
       ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
       ...(run.modifiers?.length ? { modifiers: run.modifiers } : {}),
       ...(rerollGoldPaid > 0 ? { rerollGold: rerollGoldPaid } : {}),
+      ...(!won && gearActive('lucky-coin', useCrewStore.getState().activeHeistCrew) ? { luckyCoinApplied: true } : {}),
       durationMs: Date.now() - campaignStartTime,
     };
     useHistoryStore.getState().recordHeist(record);
@@ -1438,6 +1439,7 @@ export default function App() {
         const heistTip = !devLaunchAct && activeTip?.locationId === runConfigRef.current.locationId ? activeTip : null;
         const tipGold = tipPayout(heistTip, runConfigRef.current.locationId, heistWon);
         const totalGoldWon = computeHeistPayout({ totalScore: heistHaul, won: heistWon, jinxActive: jinxApplied }).payoutGold + tipGold;
+        const luckyCoinApplied = !heistWon && gearActive('lucky-coin', activeHeistCrew);
         const notorietyBreakdown = act1Record && act2Record
           ? computeHeistNotoriety({
             locationId: runConfigRef.current.locationId,
@@ -1445,6 +1447,7 @@ export default function App() {
             act1: act1Record,
             act2: act2Record,
             act3: buildAct3Record(!!act3Won, jinxApplied),
+            luckyCoinApplied,
           })
           : null;
         return (
@@ -1462,6 +1465,7 @@ export default function App() {
             secondChance={secondChance}
             totalGoldWon={totalGoldWon}
             jinxApplied={jinxApplied}
+            luckyCoinApplied={luckyCoinApplied}
             runNumber={currentRunNumber}
             act1Record={act1Record}
             act1Gold={act1Bonus}

@@ -11,6 +11,7 @@ import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Suit } from '../types/card';
 import { RooftopActions, RooftopCard, RooftopState } from '../types/rooftop';
 import { useCrewStore } from './crewStore';
+import { gearActive } from './hideoutStore';
 import { modifierActive } from './jobStore';
 import { SPOTTER_HAND_CUT } from '../constants/modifierBalance';
 import { useInventoryStore } from './inventoryStore';
@@ -68,6 +69,7 @@ const INITIAL_STATE: RooftopState = {
   policeSkipTurns: 0,
   lastPoliceAction: null,
   spiderActive: false,
+  grappleReady: false,
   fingersActive: false,
   parkourActive: false,
 };
@@ -120,6 +122,7 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
         playerHand,
         policeHand,
         spiderActive: crew.includes('spider'),
+        grappleReady: crew.includes('spider') && gearActive('grappling-line', crew),
         fingersActive: crew.includes('fingers'),
         parkourActive,
       });
@@ -131,7 +134,10 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       const card = state.playerHand.find(c => c.instanceId === instanceId);
       if (!card || !canPlayOn(card.card, top(), state.activeSuit)) return;
       const rankMatchOnly = card.card.rank !== '8' && card.card.rank === top().rank && card.card.suit !== state.activeSuit;
-      finishPlayerPlay([card], chosenSuit, state.spiderActive && rankMatchOnly ? 2 : 1);
+      const suitMatchOnly = card.card.rank !== '8' && card.card.suit === state.activeSuit && card.card.rank !== top().rank;
+      const grapple = state.grappleReady && suitMatchOnly;
+      if (grapple) set({ grappleReady: false });
+      finishPlayerPlay([card], chosenSuit, (state.spiderActive && rankMatchOnly) || grapple ? 2 : 1);
     },
 
     playPair: (firstId, secondId, chosenSuit) => {

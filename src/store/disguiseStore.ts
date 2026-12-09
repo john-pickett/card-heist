@@ -42,6 +42,7 @@ const INITIAL_STATE: DisguiseState = {
   knucklesActive: false,
   knucklesPreview: 0,
   velvetActive: false,
+  gloveReady: false,
 };
 
 const isActive = (phase: DisguiseState['phase']) => phase === 'idle' || phase === 'playing';
@@ -86,6 +87,7 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
         ? DISGUISE_KNUCKLES_PREVIEW + (gearActive('field-notebook', activeCrewIds) ? NOTEBOOK_EXTRA_CARDS : 0)
         : 0,
       velvetActive: activeCrewIds.includes('velvet'),
+      gloveReady: activeCrewIds.includes('velvet') && gearActive('sleight-glove', activeCrewIds),
     });
   },
 
@@ -154,6 +156,15 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
     if (!isActive(phase) || !current || deck.length === 0) return false;
     const [next, ...rest] = deck;
     set({ current: next, deck: rest, rehearsalLeft: Math.max(0, rehearsalLeft - 1) });
+    return true;
+  },
+
+  // Velvet's Sleight Glove: the next card goes to the bottom of the shoe
+  activateSleightGlove: () => {
+    const { phase, deck, gloveReady } = get();
+    if (!gloveReady || !isActive(phase) || deck.length < 2) return false;
+    const [next, ...rest] = deck;
+    set({ deck: [...rest, next], gloveReady: false });
     return true;
   },
 

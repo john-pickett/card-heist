@@ -11,6 +11,8 @@ import { useCardSound } from '../hooks/useCardSound';
 import { useCrewStore } from '../store/crewStore';
 import { useHeistInventory } from '../hooks/useHeistInventory';
 import { canPlayOn, useRooftopStore } from '../store/rooftopStore';
+import { getGear } from '../data/crewGear';
+import { gearChipInitials, gearInfo } from '../utils/buffInfo';
 import { Suit } from '../types/card';
 import { CrewMemberId } from '../types/crew';
 import theme from '../theme';
@@ -58,6 +60,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   const policeSkipTurns = useRooftopStore(s => s.policeSkipTurns);
   const lastPoliceAction = useRooftopStore(s => s.lastPoliceAction);
   const parkourActive = useRooftopStore(s => s.parkourActive);
+  const grappleReady = useRooftopStore(s => s.grappleReady);
   const playCard = useRooftopStore(s => s.playCard);
   const playPair = useRooftopStore(s => s.playPair);
   const drawCard = useRooftopStore(s => s.drawCard);
@@ -134,6 +137,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
     chips.push({ ...tool, isActive: false, isPassive: false, isDisabled: !isPlayerTurn, onPress: () => applyTool(tool.id) });
   }
   if (parkourActive) chips.push({ id: 'parkour', icon: '🤸', initials: 'PK', isActive: true, isPassive: true, isDisabled: false });
+  if (grappleReady) chips.push({ id: 'grappling-line', icon: getGear('grappling-line').icon, initials: gearChipInitials('grappling-line'), isActive: true, isPassive: true, isDisabled: false });
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -146,6 +150,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
       effect: item.effect,
       label: item.type === 'perk' ? ('perk' as const) : undefined,
     })),
+    ...(grappleReady ? [gearInfo('grappling-line')] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
       const member = crewMembers.find(m => m.id === c.id)!;
       return { icon: c.icon, initials: c.initials, name: member.nickname, effect: member.summary, label: 'crew' as const };

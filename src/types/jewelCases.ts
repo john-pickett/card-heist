@@ -43,6 +43,8 @@ export interface JewelCasesState {
   deadlockActive: boolean;
   // The Appraiser (job modifier): Two Pair pays like a Pair
   appraiserActive: boolean;
+  // Morrow's Velvet Tray, unused this heist: a drawn case can be drawn again
+  trayReady: boolean;
 }
 
 export interface JewelCasesActions {
@@ -51,4 +53,5 @@ export interface JewelCasesActions {
   draw: () => void;
   nextCase: () => void;
   activateLoupe: () => boolean;
+  activateVelvetTray: () => boolean;
 }

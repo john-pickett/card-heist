@@ -39,10 +39,10 @@ const RANKS: { level: number; title: string }[] = [
   { level: 20, title: 'Legend' },
 ];
 
-export type NotorietyInput = Pick<HeistRecord, 'locationId' | 'won' | 'act1' | 'act2' | 'act3'>;
+export type NotorietyInput = Pick<HeistRecord, 'locationId' | 'won' | 'act1' | 'act2' | 'act3' | 'luckyCoinApplied'>;
 
 export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown {
-  const base = Math.round(NOTORIETY_BASE_XP[heist.locationId] * (heist.won ? 1 : CAUGHT_XP_RATE));
+  const base = Math.round(NOTORIETY_BASE_XP[heist.locationId] * (heist.won || heist.luckyCoinApplied ? 1 : CAUGHT_XP_RATE));
 
   let fastBreakIn = 0;
   switch (heist.act1.variant) {

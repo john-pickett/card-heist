@@ -53,6 +53,7 @@ interface Props {
   won: boolean;
   secondChance: SecondChanceState;
   jinxApplied?: boolean;
+  luckyCoinApplied?: boolean;
   act1Record: Act1Record | null;
   act1Gold: number;
   act2Record: Act2Record | null;
@@ -117,6 +118,7 @@ export function GameOverScreen({
   won,
   secondChance,
   jinxApplied,
+  luckyCoinApplied = false,
   act1Record,
   act1Gold,
   act2Record,
@@ -201,7 +203,7 @@ export function GameOverScreen({
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>📖 Notoriety</Text>
             <View style={styles.statRow}>
-              <Text style={styles.statLabel}>{won ? 'Escaped' : 'Caught'}</Text>
+              <Text style={styles.statLabel}>{won ? 'Escaped' : luckyCoinApplied ? 'Caught · 🪙 Lucky Coin' : 'Caught'}</Text>
               <Text style={styles.statValue}>+{notoriety.breakdown.base}</Text>
             </View>
             {notoriety.breakdown.fastBreakIn > 0 && (

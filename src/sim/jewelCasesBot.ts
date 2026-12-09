@@ -114,6 +114,9 @@ export function playJewelCases(profile: JewelCasesProfile): JewelCasesBotResult 
   let draws = 0;
   for (let step = 0; step < MAX_STEPS && store().phase !== 'done'; step++) {
     if (store().phase === 'revealed') {
+      // Morrow's Velvet Tray redraws a case that came out with nothing
+      const result = store().cases[store().caseIndex].result;
+      if (result !== null && handRankIndex(result) < handRankIndex('pair') && store().activateVelvetTray()) continue;
       store().nextCase();
       continue;
     }

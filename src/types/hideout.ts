@@ -2,12 +2,21 @@ import { CrewMemberId } from './crew';
 
 export type HideoutRoomId = 'workshop' | 'bunk-room' | 'planning-room' | 'armory';
 
-export type GearId = 'signet-ring' | 'gold-watch' | 'field-notebook' | 'pocket-mirror';
+export type GearId =
+  | 'signet-ring'
+  | 'gold-watch'
+  | 'field-notebook'
+  | 'pocket-mirror'
+  | 'velvet-tray'
+  | 'grappling-line'
+  | 'lucky-coin'
+  | 'sleight-glove';
 
 export interface GearPiece {
   id: GearId;
   crewId: CrewMemberId;
   name: string;
+  icon: string;
   effect: string;
   cost: number;
 }

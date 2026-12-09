@@ -25,6 +25,8 @@ export interface RooftopState {
   policeSkipTurns: number;
   lastPoliceAction: string | null;
   spiderActive: boolean;
+  // Spider's Grappling Line, unused this run: the first suit match moves two roofs
+  grappleReady: boolean;
   fingersActive: boolean;
   parkourActive: boolean;
 }

@@ -5,6 +5,8 @@ import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
 import { BuffInfo, BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
 import { DEADLOCK_PAYS_AS, JEWEL_CASE_COUNT } from '../constants/jewelryBalance';
+import { getGear } from '../data/crewGear';
+import { gearChipInitials, gearInfo } from '../utils/buffInfo';
 import { crewMembers } from '../data/crew';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
@@ -43,6 +45,8 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
   const toggleHold = useJewelCasesStore(s => s.toggleHold);
   const draw = useJewelCasesStore(s => s.draw);
   const nextCase = useJewelCasesStore(s => s.nextCase);
+  const trayReady = useJewelCasesStore(s => s.trayReady);
+  const activateVelvetTray = useJewelCasesStore(s => s.activateVelvetTray);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
   const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
@@ -66,6 +70,12 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
       onPress: () => { if (useJewelCasesStore.getState().activateLoupe()) removeItem('loupe'); },
     });
   }
+  if (trayReady) {
+    chips.push({
+      id: 'velvet-tray', icon: getGear('velvet-tray').icon, initials: gearChipInitials('velvet-tray'), isActive: false, isPassive: false,
+      isDisabled: !revealed, onPress: activateVelvetTray,
+    });
+  }
   if (secondDrawActive) chips.push({ id: 'second-draw', icon: '🔁', initials: 'SD', isActive: true, isPassive: true, isDisabled: false });
   if (pasteSwapActive) chips.push({ id: 'paste-swap', icon: '💎', initials: 'PS', isActive: true, isPassive: true, isDisabled: false });
   for (const crew of CREW_CHIPS) {
@@ -80,6 +90,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
       effect: item.effect,
       label: item.type === 'perk' ? ('perk' as const) : undefined,
     })),
+    ...(trayReady ? [gearInfo('velvet-tray')] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
       const member = crewMembers.find(m => m.id === c.id)!;
       return { icon: c.icon, initials: c.initials, name: member.nickname, effect: member.summary, label: 'crew' as const };

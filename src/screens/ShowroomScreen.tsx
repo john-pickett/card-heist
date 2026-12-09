@@ -7,6 +7,7 @@ import { BuffInfo, BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
 import { SHOWROOM_ALARM_LIMIT, SHOWROOM_MAGPIE_PREVIEW_MS, SHOWROOM_PAIRS, SHOWROOM_TIME_MS } from '../constants/jewelryBalance';
 import { getGear } from '../data/crewGear';
+import { gearChipInitials, gearInfo } from '../utils/buffInfo';
 import { crewMembers } from '../data/crew';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
@@ -134,7 +135,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
   if (softGlovesLeft > 0) chips.push({ id: 'soft-gloves', icon: '🧤', initials: `${softGlovesLeft}`, isActive: true, isPassive: true, isDisabled: false });
   if (contact.chip) chips.push(contact.chip);
-  if (mirrorReady) chips.push({ id: 'pocket-mirror', icon: '🪞', initials: 'PM', isActive: false, isPassive: false, isDisabled: !running || revealing, onPress: activatePocketMirror });
+  if (mirrorReady) chips.push({ id: 'pocket-mirror', icon: getGear('pocket-mirror').icon, initials: gearChipInitials('pocket-mirror'), isActive: false, isPassive: false, isDisabled: !running || revealing, onPress: activatePocketMirror });
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -148,7 +149,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
       label: item.type === 'perk' ? ('perk' as const) : undefined,
     })),
     ...(contact.info ? [contact.info] : []),
-    ...(mirrorReady ? [{ icon: '🪞', initials: 'PM', name: getGear('pocket-mirror').name, effect: getGear('pocket-mirror').effect, label: 'gear' as const }] : []),
+    ...(mirrorReady ? [gearInfo('pocket-mirror')] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
       const member = crewMembers.find(m => m.id === c.id)!;
       return { icon: c.icon, initials: c.initials, name: member.nickname, effect: member.summary, label: 'crew' as const };

@@ -191,6 +191,10 @@ describe('computeHeistNotoriety', () => {
     expect(r.base).toBe(Math.round(100 * CAUGHT_XP_RATE));
   });
 
+  test("Jinx's Lucky Coin pays the full base on a lost heist", () => {
+    expect(computeHeistNotoriety(heist({ won: false, luckyCoinApplied: true })).base).toBe(100);
+  });
+
   test('bigger locations pay more base XP', () => {
     expect(computeHeistNotoriety(heist({ locationId: 'museum' })).base).toBe(300);
     expect(computeHeistNotoriety(heist({ locationId: 'mint', won: false })).base).toBe(160);

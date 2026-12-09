@@ -70,16 +70,19 @@ function placementGain(grid: (Card | null)[], cell: number, card: Card): number 
   return gain;
 }
 
-function bestCell(): { cell: number; gain: number } {
-  const { grid, current } = store();
-  const cards = grid.map(c => c?.card ?? null);
+function bestCellFor(card: Card): { cell: number; gain: number } {
+  const cards = store().grid.map(c => c?.card ?? null);
   const empty = cards.flatMap((c, i) => (c === null ? [i] : []));
   let best = { cell: empty[0], gain: -Infinity };
   for (const cell of empty) {
-    const gain = placementGain(cards, cell, current!.card);
+    const gain = placementGain(cards, cell, card);
     if (gain > best.gain) best = { cell, gain };
   }
   return best;
+}
+
+function bestCell(): { cell: number; gain: number } {
+  return bestCellFor(store().current!.card);
 }
 
 function chooseCell(profile: DisguiseProfile): number {
@@ -124,6 +127,12 @@ export function playDisguise(profile: DisguiseProfile, clock: SimClock): Disguis
       useTool('second-look', () => store().activateSecondLook());
     }
     store().placeCard(chooseCell(profile));
+    // Velvet's Sleight Glove sends a weak next card to the bottom of the shoe
+    const after = store();
+    if (after.gloveReady && profile.strategy !== 'random' && after.deck.length > 1 && after.grid.filter(c => c === null).length > 1
+      && bestCellFor(after.deck[0].card).gain < SECOND_LOOK_BELOW) {
+      store().activateSleightGlove();
+    }
   }
   const { phase, score, startTime, endTime } = store();
   return {

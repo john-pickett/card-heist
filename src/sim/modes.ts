@@ -301,7 +301,7 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   followTips: true,
   mintRerolls: { rerollBelow: -800, maxPrice: 1_000 },
   roomPriority: ['workshop', 'planning-room', 'bunk-room', 'armory'],
-  gearPriority: ['signet-ring', 'gold-watch', 'field-notebook', 'pocket-mirror'],
+  gearPriority: ['signet-ring', 'gold-watch', 'field-notebook', 'pocket-mirror', 'velvet-tray', 'grappling-line', 'sleight-glove', 'lucky-coin'],
 };
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew' | 'allRooms';

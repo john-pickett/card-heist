@@ -12,7 +12,8 @@ import { useCrewStore } from '../store/crewStore';
 import { disguiseRemainingMs, useDisguiseStore } from '../store/disguiseStore';
 import { CrewMemberId } from '../types/crew';
 import { DisguiseLine, DisguiseLineRef } from '../types/disguise';
-import { buffInfoFor } from '../utils/buffInfo';
+import { buffInfoFor, gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { getGear } from '../data/crewGear';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
@@ -91,6 +92,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const rehearsalLeft = useDisguiseStore(s => s.rehearsalLeft);
   const knucklesPreview = useDisguiseStore(s => s.knucklesPreview);
   const velvetActive = useDisguiseStore(s => s.velvetActive);
+  const gloveReady = useDisguiseStore(s => s.gloveReady);
   const placeCard = useDisguiseStore(s => s.placeCard);
   const chooseLanyardLine = useDisguiseStore(s => s.chooseLanyardLine);
   const timeoutGame = useDisguiseStore(s => s.timeoutGame);
@@ -182,6 +184,12 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
   if (lanyardPending || lanyard) chips.push({ id: 'vip-lanyard', icon: '🪪', initials: 'VIP', isActive: true, isPassive: true, isDisabled: false });
   if (contact.chip) chips.push(contact.chip);
+  if (gloveReady) {
+    chips.push({
+      id: 'sleight-glove', icon: getGear('sleight-glove').icon, initials: gearChipInitials('sleight-glove'), isActive: false, isPassive: false,
+      isDisabled: !running || lanyardPending, onPress: () => { if (useDisguiseStore.getState().activateSleightGlove()) playTap(); },
+    });
+  }
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -284,7 +292,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
       )}
 
       {buffInfoVisible && (
-        <BuffInfoModal visible actTitle="The Disguise" buffList={[...buffInfoFor(chips), ...(contact.info ? [contact.info] : [])]} onClose={() => setBuffInfoVisible(false)} />
+        <BuffInfoModal visible actTitle="The Disguise" buffList={[...buffInfoFor(chips), ...(gloveReady ? [gearInfo('sleight-glove')] : []), ...(contact.info ? [contact.info] : [])]} onClose={() => setBuffInfoVisible(false)} />
       )}
 
       {showTutorial && (
