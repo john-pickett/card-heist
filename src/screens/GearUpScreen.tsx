@@ -8,6 +8,7 @@ import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { HeistLocation } from '../types/location';
 import { MarketItemDefinition } from '../types/market';
+import { perkPrice } from '../utils/marketRules';
 import theme from '../theme';
 
 interface Props {
@@ -29,8 +30,9 @@ export function GearUpScreen({ location, items, onContinue }: Props) {
     .filter(section => section.items.length > 0);
 
   function handleBuy(item: MarketItemDefinition) {
-    if (item.cost === null || availableGold < item.cost) return;
-    spendGold(item.cost);
+    const price = perkPrice(item);
+    if (price === null || availableGold < price) return;
+    spendGold(price);
     addItem(item.id);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     playPurchase();
@@ -47,15 +49,19 @@ export function GearUpScreen({ location, items, onContinue }: Props) {
         {sections.map(section => (
           <View key={section.act} style={styles.section}>
             <Text style={styles.sectionTitle}>{section.act}</Text>
-            {section.items.map(item => (
-              <MarketItemCard
-                key={item.id}
-                item={item}
-                owned={inventoryItems.find(e => e.itemId === item.id)?.quantity ?? 0}
-                canBuy={item.cost !== null && availableGold >= item.cost}
-                onBuy={() => handleBuy(item)}
-              />
-            ))}
+            {section.items.map(item => {
+              const price = perkPrice(item);
+              return (
+                <MarketItemCard
+                  key={item.id}
+                  item={item}
+                  price={price}
+                  owned={inventoryItems.find(e => e.itemId === item.id)?.quantity ?? 0}
+                  canBuy={price !== null && availableGold >= price}
+                  onBuy={() => handleBuy(item)}
+                />
+              );
+            })}
           </View>
         ))}
       </ScrollView>

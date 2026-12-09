@@ -9,7 +9,10 @@ import {
   itemWorksIn,
   marketFilterLocations,
   marketTierOpen,
+  itemPriceMultiplier,
+  perkPrice,
 } from '../marketRules';
+import { FIXERS_CALL_ID, SCOUT_THE_JOB_ID } from '../../data/marketItems';
 
 const item = (id: string) => MARKET_ITEMS.find(i => i.id === id)!;
 
@@ -124,6 +127,52 @@ describe('marketRules', () => {
     test('items without a price are left out', () => {
       const unpriced = { ...item('inside-tip'), id: 'unpriced', cost: null };
       expect(heistShopItems([unpriced], bankRun, 10)).toEqual([]);
+    });
+  });
+
+  describe('perkPrice', () => {
+    const at = (variant: string, cost: number) =>
+      ({ cost, variants: [variant], locationIds: undefined }) as Parameters<typeof perkPrice>[0];
+
+    test("an item costs its location's multiplier", () => {
+      expect(itemPriceMultiplier({ variants: ['crack-the-vaults'] })).toBe(1);
+      expect(itemPriceMultiplier({ variants: ['jewel-cases'] })).toBe(1.6);
+      expect(itemPriceMultiplier({ variants: ['tumblers'] })).toBe(2.5);
+      expect(itemPriceMultiplier({ variants: ['combination'] })).toBe(4);
+    });
+
+    test('an item for several locations costs the cheapest one', () => {
+      expect(itemPriceMultiplier({ variants: ['tumblers', 'combination'] })).toBe(2.5);
+      expect(itemPriceMultiplier({ variants: ['escape', 'sewer-tunnels'] })).toBe(1);
+    });
+
+    test('matches the design table, rounded to 25', () => {
+      const games = ['crack-the-vaults', 'jewel-cases', 'tumblers', 'combination'];
+      expect(games.map(g => perkPrice(at(g, 50)))).toEqual([50, 75, 125, 200]);
+      expect(games.map(g => perkPrice(at(g, 150)))).toEqual([150, 250, 375, 600]);
+      expect(games.map(g => perkPrice(at(g, 650)))).toEqual([650, 1050, 1625, 2600]);
+    });
+
+    test('never drops below the rounding step', () => {
+      expect(perkPrice(at('crack-the-vaults', 10))).toBe(25);
+    });
+
+    test('unpriced items stay unpriced', () => {
+      expect(perkPrice({ ...at('combination', 0), cost: null })).toBeNull();
+    });
+
+    test('job items keep their price', () => {
+      expect(perkPrice(item(FIXERS_CALL_ID))).toBe(item(FIXERS_CALL_ID).cost);
+      expect(perkPrice(item(SCOUT_THE_JOB_ID))).toBe(item(SCOUT_THE_JOB_ID).cost);
+    });
+
+    test('every price is a multiple of 25 and never below the base', () => {
+      for (const i of MARKET_ITEMS) {
+        const price = perkPrice(i);
+        if (price === null || i.cost === null) continue;
+        expect(price % 25).toBe(0);
+        expect(price).toBeGreaterThanOrEqual(i.cost);
+      }
     });
   });
 });

@@ -59,6 +59,21 @@ export function itemHomeLocation(item: Pick<MarketItemDefinition, 'variants'>): 
   return homes.length === 1 ? homes[0] : null;
 }
 
+// Base × the multiplier of the cheapest location the item works at, rounded to 25. Job items keep their price
+export const PERK_PRICE_ROUNDING = 25;
+
+export function itemPriceMultiplier(item: Pick<MarketItemDefinition, 'variants'>): number {
+  const homes = LOCATIONS.filter(l => l.id !== 'mint' && item.variants.some(v => poolOf(l.id).includes(v)));
+  return homes.length ? Math.min(...homes.map(l => l.payoutMultiplier)) : 1;
+}
+
+export function perkPrice(item: Pick<MarketItemDefinition, 'cost' | 'variants' | 'locationIds'>): number | null {
+  if (item.cost === null) return null;
+  if (item.locationIds) return item.cost;
+  const scaled = item.cost * itemPriceMultiplier(item);
+  return Math.max(PERK_PRICE_ROUNDING, Math.round(scaled / PERK_PRICE_ROUNDING) * PERK_PRICE_ROUNDING);
+}
+
 // Items on sale today that work in one of this run's games, for the pre-heist shop
 export function heistShopItems(
   items: MarketItemDefinition[],

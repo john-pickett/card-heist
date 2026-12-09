@@ -7,6 +7,7 @@ import theme from '../theme';
 
 interface Props {
   item: MarketItemDefinition;
+  price: number | null;
   owned: number;
   canBuy: boolean;
   onBuy: () => void;
@@ -22,7 +23,7 @@ function LocationTag({ item }: { item: MarketItemDefinition }) {
   );
 }
 
-export function MarketItemCard({ item, owned, canBuy, onBuy }: Props) {
+export function MarketItemCard({ item, price, owned, canBuy, onBuy }: Props) {
   return (
     <View style={styles.itemCard}>
       <View style={styles.itemHeader}>
@@ -32,7 +33,7 @@ export function MarketItemCard({ item, owned, canBuy, onBuy }: Props) {
             <Text style={styles.itemTitle}>{item.title}</Text>
             <LocationTag item={item} />
             <Text style={styles.itemCost}>
-              {item.cost === null ? 'Cost: TBD' : `${item.cost} Gold`}
+              {price === null ? 'Cost: TBD' : `${price.toLocaleString()} Gold`}
             </Text>
           </View>
         </View>

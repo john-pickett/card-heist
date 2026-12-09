@@ -20,7 +20,7 @@ import { deriveSeed, mulberry32 } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
 import { crewMet, crewWorksIn, hideoutOpen } from '../utils/crewRules';
-import { blackMarketOpen, itemForSale, marketTierOpen } from '../utils/marketRules';
+import { blackMarketOpen, itemForSale, marketTierOpen, perkPrice } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
 import { ActVariants, MintJob, RunConfig } from '../types/location';
 import { getJobModifier } from '../data/jobModifiers';
@@ -170,7 +170,8 @@ export function runRoi(params: {
 
   const pool = locationVariants(locationId ?? 'bank');
   for (const item of MARKET_ITEMS) {
-    if (UNMODELED_ITEMS.includes(item.id) || item.cost === null) continue;
+    const cost = perkPrice(item);
+    if (UNMODELED_ITEMS.includes(item.id) || cost === null) continue;
     if (!item.variants.some(v => pool.includes(v))) continue;
     const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [], inventory: { [item.id]: 1 } } });
     const used = results.filter(r => r.toolsUsed.includes(item.id) || r.perksSelected.includes(item.id));
@@ -180,12 +181,12 @@ export function runRoi(params: {
     entries.push({
       id: item.id,
       kind: 'item',
-      cost: item.cost,
+      cost,
       useRate,
       goldDeltaPerHeist: delta,
       winRateDelta: rate(results.map(r => r.won)) - baseWin,
       goldPerUse,
-      netPerUse: goldPerUse === null ? null : goldPerUse - item.cost,
+      netPerUse: goldPerUse === null ? null : goldPerUse - cost,
       paybackHeists: null,
     });
   }
@@ -331,13 +332,14 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
   let budget = Math.floor(availableGold() * policy.consumableBudgetFraction);
   for (const id of policy.itemPriority) {
     const item = MARKET_ITEMS.find(i => i.id === id);
-    if (!item || item.cost === null) continue;
+    const cost = item ? perkPrice(item) : null;
+    if (!item || cost === null) continue;
     if (!itemForSale(item, level)) continue;
     const owned = useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
-    if (owned || item.cost > budget) continue;
-    spend(item.cost);
-    budget -= item.cost;
-    campaign.spend.consumables += item.cost;
+    if (owned || cost > budget) continue;
+    spend(cost);
+    budget -= cost;
+    campaign.spend.consumables += cost;
     campaign.itemsBought[id] = (campaign.itemsBought[id] ?? 0) + 1;
     useInventoryStore.getState().addItem(id);
   }

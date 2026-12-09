@@ -21,6 +21,7 @@ import {
   itemMatchesLocations,
   marketFilterLocations,
   marketTierOpen,
+  perkPrice,
 } from '../utils/marketRules';
 import { LocationId } from '../types/location';
 import { levelForXp, xpForLevel } from '../utils/notoriety';
@@ -171,14 +172,16 @@ export function MarketScreen() {
                 <View key={section.act} style={styles.section}>
                   <Text style={styles.sectionTitle}>{section.act}</Text>
                   {section.items.map(item => {
-                    const canAfford = item.cost !== null && availableGold >= item.cost;
+                    const price = perkPrice(item);
+                    const canAfford = price !== null && availableGold >= price;
                     return (
                       <MarketItemCard
                         key={item.id}
                         item={item}
+                        price={price}
                         owned={getOwnedQuantity(item.id)}
                         canBuy={canAfford}
-                        onBuy={() => item.cost !== null && handleBuy(item.id, item.cost)}
+                        onBuy={() => price !== null && handleBuy(item.id, price)}
                       />
                     );
                   })}
@@ -228,14 +231,16 @@ export function MarketScreen() {
                       <View key={act} style={styles.actGroup}>
                         <Text style={styles.actGroupTitle}>{act}</Text>
                         {items.map(item => {
-                          const canAfford = tierUnlocked && item.cost !== null && availableGold >= item.cost;
+                          const price = perkPrice(item);
+                          const canAfford = tierUnlocked && price !== null && availableGold >= price;
                           return (
                             <MarketItemCard
                               key={item.id}
                               item={item}
+                              price={price}
                               owned={getOwnedQuantity(item.id)}
                               canBuy={canAfford}
-                              onBuy={() => item.cost !== null && handleBuy(item.id, item.cost)}
+                              onBuy={() => price !== null && handleBuy(item.id, price)}
                             />
                           );
                         })}
