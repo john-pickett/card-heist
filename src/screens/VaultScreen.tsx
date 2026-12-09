@@ -22,6 +22,8 @@ import { useCardSound } from '../hooks/useCardSound';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChipBar, BuffChip } from '../components/BuffChipBar';
 import { BuffInfoModal, BuffInfo } from '../components/BuffInfoModal';
+import { getGear } from '../data/crewGear';
+import { gearChipInitials, gearInfo } from '../utils/buffInfo';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
 import { VaultCard } from '../types/vault';
@@ -114,6 +116,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
   const offshoreAccountActive = useReckoningStore((s) => s.offshoreAccountActive);
   const allInActive = useReckoningStore((s) => s.allInActive);
   const deadlockActive = useReckoningStore((s) => s.deadlockActive);
+  const wrenchReady = useReckoningStore((s) => s.wrenchReady);
   const busts = useReckoningStore((s) => s.busts);
 
   const initGame = useReckoningStore((s) => s.initGame);
@@ -499,6 +502,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
         if (offshoreAccountActive) chips.push({ id: 'offshore-account', icon: '🏝️', initials: 'OA', isActive: true, isPassive: true, isDisabled: false });
         if (allInActive) chips.push({ id: 'all-in', icon: '🎰', initials: 'AI', isActive: true, isPassive: true, isDisabled: false });
         if (deadlockActive) chips.push({ id: 'deadlock', icon: '🔐', initials: 'DD', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
+        if (wrenchReady) chips.push({ id: 'tension-wrench', icon: getGear('tension-wrench').icon, initials: gearChipInitials('tension-wrench'), isActive: true, isPassive: true, isDisabled: false });
         if (activeHeistCrew.includes('bishop')) chips.push({ id: 'bishop', icon: '♟️', initials: 'BP', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (chips.length === 0) return null;
         return (
@@ -784,6 +788,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
             buffList.push({ icon, initials, name: member.nickname, effect: member.effect, label: 'crew' });
           }
         });
+        if (wrenchReady) buffList.push(gearInfo('tension-wrench'));
         return <BuffInfoModal visible actTitle="Vaults" buffList={buffList} onClose={() => setBuffInfoVisible(false)} />;
       })()}
       {showTutorial && (

@@ -12,6 +12,7 @@ import { Card, Suit } from '../types/card';
 import { ChaseActions, ChaseCard, ChaseSide, ChaseState, ChaseTrick } from '../types/chase';
 import { followerWins, legalPlays, policeChoice, rankValue, trumpForTrick } from '../utils/chaseRules';
 import { useInventoryStore } from './inventoryStore';
+import { gearActive } from './hideoutStore';
 import { modifierActive } from './jobStore';
 import { ROADBLOCK_EXTRA_POLICE_CARDS } from '../constants/modifierBalance';
 
@@ -22,14 +23,22 @@ const toInstance = (card: Card): ChaseCard => ({ instanceId: `ch-${++instanceCou
 
 const openTrick = (leader: ChaseSide): ChaseTrick => ({ leader, playerCard: null, policeCard: null, winner: null });
 
-export const currentTrump = (state: Pick<ChaseState, 'route' | 'trickNumber'>): Suit =>
-  trumpForTrick(state.route, state.trickNumber);
+type RouteClock = Pick<ChaseState, 'route' | 'trickNumber'> & { routeDelay?: number };
+
+// The trick number the route goes by, after any Scanner Radio hold
+export const routeTrick = (state: RouteClock): number => state.trickNumber - (state.routeDelay ?? 0);
+
+export const currentTrump = (state: RouteClock): Suit => trumpForTrick(state.route, routeTrick(state));
 
 // The trump after the current stretch, or null on the last one
-export const nextTrump = (state: Pick<ChaseState, 'route' | 'trickNumber'>): Suit | null => {
-  const next = stretchOf(state.trickNumber) + 1;
+export const nextTrump = (state: RouteClock): Suit | null => {
+  const next = stretchOf(routeTrick(state)) + 1;
   return next < state.route.length ? state.route[next] : null;
 };
+
+// True when the current trick is the last before the route changes
+export const routeChangesNext = (state: RouteClock): boolean =>
+  nextTrump(state) !== null && stretchOf(routeTrick(state) + 1) !== stretchOf(routeTrick(state));
 
 export const ledCard = (trick: ChaseTrick): Card | null =>
   (trick.leader === 'player' ? trick.playerCard : trick.policeCard)?.card ?? null;
@@ -79,6 +88,8 @@ const INITIAL_STATE: ChaseState = {
   nitroActive: false,
   fingersActive: false,
   wheelsActive: false,
+  radioReady: false,
+  routeDelay: 0,
   scannedIds: [],
   smokeBombArmed: false,
   lastTrickSmoked: false,
@@ -120,6 +131,7 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
         nitroActive,
         fingersActive,
         wheelsActive: activeCrewIds.includes('wheels'),
+        radioReady: activeCrewIds.includes('wheels') && gearActive('scanner-radio', activeCrewIds),
       });
     },
 
@@ -171,9 +183,9 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
               ? 'player_turn'
               : 'police_turn';
       const trickNumber = state.trickNumber + 1;
-      const routeChanges = stretchOf(trickNumber) !== stretchOf(state.trickNumber);
+      const routeChanges = stretchOf(trickNumber - state.routeDelay) !== stretchOf(routeTrick(state));
       const swapped = state.fingersActive && routeChanges
-        ? fingersSwap(state.playerHand, state.hidden, trumpForTrick(state.route, trickNumber))
+        ? fingersSwap(state.playerHand, state.hidden, trumpForTrick(state.route, trickNumber - state.routeDelay))
         : { playerHand: state.playerHand, hidden: state.hidden };
       set({
         phase,
@@ -201,7 +213,7 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
     // The chosen suit trades places with whatever was due next on the route
     activateShortcut: suit => {
       const state = get();
-      const next = stretchOf(state.trickNumber) + 1;
+      const next = stretchOf(routeTrick(state)) + 1;
       if (state.phase === 'won' || state.phase === 'lost' || next >= state.route.length) return false;
       const at = state.route.indexOf(suit);
       if (at < next) return false;
@@ -239,6 +251,14 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
       const { phase, smokeBombArmed } = get();
       if (!inPlay(phase) || smokeBombArmed) return false;
       set({ smokeBombArmed: true });
+      return true;
+    },
+
+    // Wheels' Scanner Radio: the current suit holds for one more trick
+    activateScannerRadio: () => {
+      const state = get();
+      if (!state.radioReady || state.phase === 'won' || state.phase === 'lost' || !routeChangesNext(state)) return false;
+      set({ routeDelay: state.routeDelay + 1, radioReady: false });
       return true;
     },
 

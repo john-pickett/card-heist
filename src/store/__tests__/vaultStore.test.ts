@@ -41,6 +41,7 @@ function resetStore(overrides: Partial<ReturnType<typeof useReckoningStore.getSt
     switchSource: null,
     fuzzyMathActive: false,
     deadlockActive: false,
+    wrenchReady: false,
     offshoreAccountActive: false,
     allInActive: false,
     ...overrides,

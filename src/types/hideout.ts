@@ -10,7 +10,11 @@ export type GearId =
   | 'velvet-tray'
   | 'grappling-line'
   | 'lucky-coin'
-  | 'sleight-glove';
+  | 'sleight-glove'
+  | 'tension-wrench'
+  | 'second-ear'
+  | 'scanner-radio'
+  | 'marked-deck';
 
 export interface GearPiece {
   id: GearId;

@@ -17,6 +17,8 @@ export interface Vault {
   isStood: boolean;
   isBusted: boolean;
   targetRevealed: boolean;
+  // Deadlock's Tension Wrench pulled this vault back to its target by this much
+  wrench?: number;
 }
 
 export type ReckoningPhase = 'idle' | 'dealing' | 'assigning' | 'ace' | 'switch' | 'burn' | 'double-agent' | 'done';
@@ -44,6 +46,8 @@ export interface ReckoningState {
   switchSource: { vaultId: 0 | 1 | 2 | 3; instanceId: string } | null;
   fuzzyMathActive: boolean;
   deadlockActive: boolean;
+  // Deadlock's Tension Wrench, unused this heist
+  wrenchReady: boolean;
   offshoreAccountActive: boolean;
   allInActive: boolean;
 }

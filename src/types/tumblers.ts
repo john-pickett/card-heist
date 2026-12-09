@@ -52,6 +52,8 @@ export interface TumblersState {
   deadlockActive: boolean;
   // Whisper forgives the first failed call
   whisperLeft: boolean;
+  // Whisper's Second Ear: forgiveness comes back after each cracked safe
+  secondEarActive: boolean;
   // Stethoscope: whether the next card is high or low, until it is called
   hint: StethoscopeHint | null;
 }

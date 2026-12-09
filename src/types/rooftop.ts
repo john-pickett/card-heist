@@ -5,7 +5,7 @@ export interface RooftopCard {
   card: Card;
 }
 
-export type RooftopPhase = 'player_turn' | 'police_turn' | 'won' | 'lost';
+export type RooftopPhase = 'player_turn' | 'marked_pick' | 'police_turn' | 'won' | 'lost';
 
 export interface RooftopState {
   phase: RooftopPhase;
@@ -27,6 +27,9 @@ export interface RooftopState {
   spiderActive: boolean;
   // Spider's Grappling Line, unused this run: the first suit match moves two roofs
   grappleReady: boolean;
+  // Fingers' Marked Deck: each draw offers two cards to keep one
+  markedDeckActive: boolean;
+  markedChoice: RooftopCard[] | null;
   fingersActive: boolean;
   parkourActive: boolean;
 }
@@ -36,6 +39,7 @@ export interface RooftopActions {
   playCard: (instanceId: string, chosenSuit?: Suit) => void;
   playPair: (firstId: string, secondId: string, chosenSuit?: Suit) => void;
   drawCard: () => void;
+  keepMarkedCard: (instanceId: string) => void;
   runPoliceTurn: () => void;
   activateFalseTrail: () => boolean;
   activateSmokeBomb: () => boolean;

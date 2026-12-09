@@ -26,6 +26,8 @@ import { BuffChipBar, BuffChip } from '../components/BuffChipBar';
 import { BuffInfoModal, BuffInfo } from '../components/BuffInfoModal';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
+import { getGear } from '../data/crewGear';
+import { gearChipInitials, gearInfo } from '../utils/buffInfo';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
 
@@ -77,6 +79,8 @@ export function EscapeScreen({
     smokeBombActive,
     activateSmokeBomb,
     activateExMachina,
+    markedDeckActive,
+    returnMarkedCard,
   } = useEscapeStore();
 
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
@@ -235,6 +239,8 @@ export function EscapeScreen({
     ? infoMessage
     : phase === 'won'
     ? 'You made it to the exit.'
+    : phase === 'marked_return'
+    ? '🎴 Marked Deck: tap a card to send it to the bottom of the deck.'
     : phase === 'police_thinking'
     ? 'Police are moving...'
     : policeMessage
@@ -291,6 +297,7 @@ export function EscapeScreen({
         if (smokeBombQty > 0) chips.push({ id: 'smoke-bomb', icon: '💨', initials: 'SB', isActive: smokeBombActive, isPassive: false, isDisabled: !isPlayerTurn || smokeBombActive, onPress: () => { activateSmokeBomb(); removeItem('smoke-bomb'); } });
         if (exMachinaQty > 0) chips.push({ id: 'ex-machina', icon: '🪄', initials: 'EM', isActive: false, isPassive: false, isDisabled: !isPlayerTurn, onPress: () => { activateExMachina(); removeItem('ex-machina'); } });
         if (activeHeistCrew.includes('fingers')) chips.push({ id: 'fingers', icon: '🍀', initials: 'FG', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
+        if (markedDeckActive) chips.push({ id: 'marked-deck', icon: getGear('marked-deck').icon, initials: gearChipInitials('marked-deck'), isActive: true, isPassive: true, isDisabled: false });
         if (activeHeistCrew.includes('jinx')) chips.push({ id: 'jinx', icon: '🃏', initials: 'JX', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (chips.length === 0) return null;
         return (
@@ -466,8 +473,8 @@ export function EscapeScreen({
             return (
               <TouchableOpacity
                 key={ec.instanceId}
-                onPress={() => toggleSelect(ec.instanceId)}
-                disabled={buttonsDisabled}
+                onPress={() => (phase === 'marked_return' ? returnMarkedCard(ec.instanceId) : toggleSelect(ec.instanceId))}
+                disabled={buttonsDisabled && phase !== 'marked_return'}
                 activeOpacity={0.75}
               >
                 <View style={[
@@ -505,6 +512,7 @@ export function EscapeScreen({
             buffList.push({ icon, initials, name: member.nickname, effect: member.effect, label: 'crew' });
           }
         });
+        if (markedDeckActive) buffList.push(gearInfo('marked-deck'));
         return <BuffInfoModal visible actTitle="Escape" buffList={buffList} onClose={() => setBuffInfoVisible(false)} />;
       })()}
       <EscapeDiscardModal

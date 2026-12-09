@@ -12,7 +12,8 @@ import { useTumblersStore } from '../store/tumblersStore';
 import { Card } from '../types/card';
 import { CrewMemberId } from '../types/crew';
 import { TumblerFlip, TumblerSafe } from '../types/tumblers';
-import { buffInfoFor } from '../utils/buffInfo';
+import { buffInfoFor, gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { getGear } from '../data/crewGear';
 import { safeBag, tumblersScore } from '../utils/tumblerRules';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
@@ -68,6 +69,7 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
   const featherTouchActive = useTumblersStore(s => s.featherTouchActive);
   const deepPocketsActive = useTumblersStore(s => s.deepPocketsActive);
   const whisperLeft = useTumblersStore(s => s.whisperLeft);
+  const secondEarActive = useTumblersStore(s => s.secondEarActive);
   const callSafe = useTumblersStore(s => s.callSafe);
   const bankSafe = useTumblersStore(s => s.bankSafe);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
@@ -142,6 +144,7 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
     const spent = crew.id === 'whisper' && !whisperLeft;
     chips.push({ ...crew, isActive: !spent, isPassive: true, isDisabled: spent, isCrew: true });
   }
+  if (secondEarActive) chips.push({ id: 'second-ear', icon: getGear('second-ear').icon, initials: gearChipInitials('second-ear'), isActive: true, isPassive: true, isDisabled: false });
 
   const status = done
     ? `🔓 The cage is done. You walk out with ${tumblersScore(safes).toLocaleString()} gold.`
@@ -229,7 +232,7 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
       </View>
 
       {buffInfoVisible && (
-        <BuffInfoModal visible actTitle="Tumblers" buffList={buffInfoFor(chips)} onClose={() => setBuffInfoVisible(false)} />
+        <BuffInfoModal visible actTitle="Tumblers" buffList={[...buffInfoFor(chips), ...(secondEarActive ? [gearInfo('second-ear')] : [])]} onClose={() => setBuffInfoVisible(false)} />
       )}
 
       {showTutorial && (

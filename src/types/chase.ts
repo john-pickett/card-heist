@@ -35,6 +35,10 @@ export interface ChaseState {
   nitroActive: boolean;
   fingersActive: boolean;
   wheelsActive: boolean;
+  // Wheels' Scanner Radio, unused this Chase
+  radioReady: boolean;
+  // Tricks the route has been held back by the Scanner Radio
+  routeDelay: number;
   // Police cards shown by the Scanner
   scannedIds: string[];
   // Smoke Bomb: the next trick the police win doesn't count
@@ -56,4 +60,5 @@ export interface ChaseActions {
   activateFalseTrail: () => boolean;
   activateSmokeBomb: () => boolean;
   activateExMachina: () => boolean;
+  activateScannerRadio: () => boolean;
 }

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Rank } from '../types/card';
 import { useCrewStore } from './crewStore';
+import { gearActive } from './hideoutStore';
 import { modifierActive } from './jobStore';
 import { DOUBLE_PATROL_ALERT_START } from '../constants/modifierBalance';
 import {
@@ -214,6 +215,7 @@ const INITIAL_STATE: EscapeState = {
   pendingPoliceAlertAction: null,
   smokeBombActive: false,
   fingersActive: false,
+  markedDeckActive: false,
 };
 
 export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => ({
@@ -230,6 +232,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
     const playerHand = sortEscapeHand(openingHand);
     const deck = cards.slice(8);
     const fingersActive = useCrewStore.getState().activeHeistCrew.includes('fingers');
+    const markedDeckActive = fingersActive && gearActive('marked-deck', useCrewStore.getState().activeHeistCrew);
     set({
       ...INITIAL_STATE,
       deck,
@@ -237,6 +240,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       policeHand: [],
       policeAlertLevel: modifierActive('double-patrol') ? DOUBLE_PATROL_ALERT_START : 0,
       fingersActive,
+      markedDeckActive,
     });
   },
 
@@ -266,6 +270,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       policeAlertLevel,
       policePosition,
       fingersActive,
+      markedDeckActive,
     } = get();
     if (phase !== 'player_turn') return;
 
@@ -281,7 +286,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
     const drawCount = 8 - remaining.length;
     const newOutOfPlayBeforeDraw = [...outOfPlay, ...selectedCards];
     const { newHand, newDeck, newOutOfPlay, reshuffled } = fingersActive
-      ? drawWithMeldGuarantee(deck, remaining, drawCount, newOutOfPlayBeforeDraw)
+      ? drawWithMeldGuarantee(deck, remaining, drawCount + (markedDeckActive ? 1 : 0), newOutOfPlayBeforeDraw)
       : drawCardsWithReshuffle(deck, remaining, drawCount, newOutOfPlayBeforeDraw);
     const sortedHand = sortEscapeHand(newHand);
     const advance = selectedCards.length === 4 ? 2 : 1;
@@ -331,7 +336,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
         policeAlertLevel: nextAlertLevel,
         alertMoves: alertTriggeredMove ? get().alertMoves + 1 : get().alertMoves,
         pendingPoliceAlertAction: alertTriggeredMove ? 'The police are closing in!' : null,
-        phase: 'police_thinking',
+        phase: markedDeckActive ? 'marked_return' : 'police_thinking',
         ...meldCounters,
       });
     }
@@ -351,6 +356,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       turnsPlayed,
       policeAlertLevel,
       fingersActive,
+      markedDeckActive,
     } = get();
     if (phase !== 'player_turn') return;
     if (selectedIds.length === 0) return;
@@ -360,7 +366,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
     const drawCount = selectedIds.length;
     const newOutOfPlayBeforeDraw = [...outOfPlay, ...discarded];
     const { newHand, newDeck, newOutOfPlay, reshuffled } = fingersActive
-      ? drawWithMeldGuarantee(deck, remaining, drawCount, newOutOfPlayBeforeDraw)
+      ? drawWithMeldGuarantee(deck, remaining, drawCount + (markedDeckActive ? 1 : 0), newOutOfPlayBeforeDraw)
       : drawCardsWithReshuffle(deck, remaining, drawCount, newOutOfPlayBeforeDraw);
     const sortedHand = sortEscapeHand(newHand);
 
@@ -384,7 +390,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       alertMoves: alertTriggeredMove ? get().alertMoves + 1 : get().alertMoves,
       pendingPoliceAlertAction: alertTriggeredMove ? 'The police are closing in!' : null,
       lastPlayerAction: actionStr,
-      phase: 'police_thinking',
+      phase: markedDeckActive ? 'marked_return' : 'police_thinking',
       playerDiscardCount: newDiscardCount,
       playerCardsDrawn: playerCardsDrawn + drawCount,
       turnsPlayed: turnsPlayed + 1,
@@ -477,6 +483,15 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       lastMeldType: null,
       phase: 'player_turn',
     });
+  },
+
+  // Marked Deck: the chosen card goes to the bottom of the deck, then the police move
+  returnMarkedCard: (instanceId: string) => {
+    const { phase, playerHand, deck } = get();
+    if (phase !== 'marked_return') return;
+    const card = playerHand.find(ec => ec.instanceId === instanceId);
+    if (!card) return;
+    set({ playerHand: playerHand.filter(ec => ec !== card), deck: [...deck, card], phase: 'police_thinking' });
   },
 
   endPoliceTurn: () => {

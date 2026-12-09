@@ -11,12 +11,13 @@ import {
 } from '../constants/casinoBalance';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHeistInventory } from '../hooks/useHeistInventory';
-import { currentTrump, fakePlatesOptions, ledCard, nextTrump, useChaseStore } from '../store/chaseStore';
+import { currentTrump, fakePlatesOptions, ledCard, nextTrump, useChaseStore, routeChangesNext, routeTrick } from '../store/chaseStore';
 import { useCrewStore } from '../store/crewStore';
 import { Suit } from '../types/card';
 import { ChaseCard } from '../types/chase';
 import { CrewMemberId } from '../types/crew';
-import { buffInfoFor } from '../utils/buffInfo';
+import { buffInfoFor, gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { getGear } from '../data/crewGear';
 import { legalPlays, rankValue } from '../utils/chaseRules';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
@@ -81,6 +82,8 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
   const policeTricks = useChaseStore(s => s.policeTricks);
   const nitroActive = useChaseStore(s => s.nitroActive);
   const wheelsActive = useChaseStore(s => s.wheelsActive);
+  const radioReady = useChaseStore(s => s.radioReady);
+  const routeDelay = useChaseStore(s => s.routeDelay);
   const scannedIds = useChaseStore(s => s.scannedIds);
   const smokeBombArmed = useChaseStore(s => s.smokeBombArmed);
   const lastTrickSmoked = useChaseStore(s => s.lastTrickSmoked);
@@ -111,14 +114,15 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
     return () => clearTimeout(timer);
   }, [phase, canReplay, collectTrick]);
 
-  const trump = currentTrump({ route, trickNumber });
+  const clock = { route, trickNumber, routeDelay };
+  const trump = currentTrump(clock);
   const led = ledCard(trick);
   const isPlayerTurn = phase === 'player_turn';
   const over = phase === 'won' || phase === 'lost';
   const legalIds = new Set(
     isPlayerTurn ? legalPlays(playerHand, led).map(c => c.instanceId).filter(id => id !== replayBannedId) : [],
   );
-  const upcomingTrump = nextTrump({ route, trickNumber });
+  const upcomingTrump = nextTrump(clock);
   const shortcutSuits = upcomingTrump ? route.slice(route.indexOf(upcomingTrump)) : [];
   const scanned = policeHand.filter(c => scannedIds.includes(c.instanceId));
   const policeSuits = new Set(policeHand.map(c => c.card.suit));
@@ -159,10 +163,16 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
     chips.push({ ...tool, isActive: active, isPassive: false, isDisabled: disabled, onPress: () => useTool(tool.id) });
   }
   if (nitroActive) chips.push({ id: 'nitro', icon: '🏎️', initials: 'NO', isActive: true, isPassive: true, isDisabled: false });
+  if (radioReady) {
+    chips.push({
+      id: 'scanner-radio', icon: getGear('scanner-radio').icon, initials: gearChipInitials('scanner-radio'), isActive: false, isPassive: false,
+      isDisabled: over || !routeChangesNext(clock), onPress: () => { if (useChaseStore.getState().activateScannerRadio()) playTap(); },
+    });
+  }
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
-  const tricksLeftOnRoute = CHASE_TRICKS_PER_ROUTE - ((trickNumber - 1) % CHASE_TRICKS_PER_ROUTE);
+  const tricksLeftOnRoute = CHASE_TRICKS_PER_ROUTE - ((routeTrick(clock) - 1) % CHASE_TRICKS_PER_ROUTE);
   const hand = sortHand(playerHand);
   const cardWidth = Math.min(52, Math.floor((width - theme.spacing.md * 2) / Math.max(6, Math.ceil(hand.length / 2) + 1)) - theme.spacing.xs);
 
@@ -307,7 +317,7 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
       )}
 
       {buffInfoVisible && (
-        <BuffInfoModal visible actTitle="The Chase" buffList={buffInfoFor(chips)} onClose={() => setBuffInfoVisible(false)} />
+        <BuffInfoModal visible actTitle="The Chase" buffList={[...buffInfoFor(chips), ...(radioReady ? [gearInfo('scanner-radio')] : [])]} onClose={() => setBuffInfoVisible(false)} />
       )}
 
       {showTutorial && (

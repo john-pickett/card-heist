@@ -96,6 +96,14 @@ export function playRooftop(profile: RooftopProfile): RooftopBotResult {
     if ((alertMoveComing || gap <= 2) && useTool('fire-escape', () => store().activateFireEscape())) continue;
     store().drawCard();
     draws++;
+    const choice = store().markedChoice;
+    if (choice) {
+      // Keep the wild 8 for later; otherwise keep the card it would rather play
+      const pile = store().discard;
+      const eight = profile.strategy === 'random' ? undefined : choice.find(c => c.card.rank === '8');
+      const playableChoice = choice.filter(c => canPlayOn(c.card, pile[pile.length - 1].card, store().activeSuit));
+      store().keepMarkedCard((eight ?? (playableChoice.length > 0 ? pickCard(playableChoice, profile.strategy) : choice[0])).instanceId);
+    }
   }
 
   return { won: store().phase === 'won', turns, draws, hitTurnLimit: turns >= MAX_TURNS, toolsUsed };

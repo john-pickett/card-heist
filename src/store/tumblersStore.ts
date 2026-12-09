@@ -5,6 +5,7 @@ import { Card } from '../types/card';
 import { SafeStatus, TumblerCard, TumblerSafe, TumblersActions, TumblersState } from '../types/tumblers';
 import { callResult, hiLoValue } from '../utils/tumblerRules';
 import { useInventoryStore } from './inventoryStore';
+import { gearActive } from './hideoutStore';
 import { modifierActive } from './jobStore';
 import { TRIMMED_DECK_REMOVED_RANKS } from '../constants/modifierBalance';
 
@@ -26,6 +27,7 @@ const INITIAL_STATE: TumblersState = {
   deepPocketsActive: false,
   deadlockActive: false,
   whisperLeft: false,
+  secondEarActive: false,
   hint: null,
 };
 
@@ -58,6 +60,7 @@ export const useTumblersStore = create<TumblersState & TumblersActions>((set, ge
       deepPocketsActive,
       deadlockActive,
       whisperLeft: activeCrewIds.includes('whisper'),
+      secondEarActive: activeCrewIds.includes('whisper') && gearActive('second-ear', activeCrewIds),
     });
   },
 
@@ -84,7 +87,7 @@ export const useTumblersStore = create<TumblersState & TumblersActions>((set, ge
       lastFlip: { safeId, call, card, result, saved },
       burned: null,
       hint: null,
-      whisperLeft: state.whisperLeft && !saved,
+      whisperLeft: (state.whisperLeft && !saved) || (status === 'cracked' && state.secondEarActive),
       calls: state.calls + 1,
       rightCalls: state.rightCalls + (result === 'right' ? 1 : 0),
       phase: allClosed(safes) || deck.length === 0 ? 'done' : 'calling',

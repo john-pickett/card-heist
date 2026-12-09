@@ -3,13 +3,17 @@ import { NOTEBOOK_EXTRA_CARDS, POCKET_MIRROR_MS } from '../../constants/gearBala
 import { SHOWROOM_KNUCKLES_KNOWN } from '../../constants/jewelryBalance';
 import { AreaId, SneakInArea, SneakInCard } from '../../types/sneakin';
 import { Rank, Suit } from '../../types/card';
+import { currentTrump, useChaseStore } from '../chaseStore';
 import { useCrewStore } from '../crewStore';
 import { useDisguiseStore } from '../disguiseStore';
+import { useEscapeStore } from '../escapeStore';
 import { useJewelCasesStore } from '../jewelCasesStore';
 import { useRooftopStore } from '../rooftopStore';
 import { useHideoutStore } from '../hideoutStore';
 import { useInventoryStore } from '../inventoryStore';
+import { useReckoningStore } from '../vaultStore';
 import { useShowroomStore } from '../showroomStore';
+import { useTumblersStore } from '../tumblersStore';
 import { useSneakInStore } from '../sneakInStore';
 
 function sneakCard(rank: Rank, id: string): SneakInCard {
@@ -186,6 +190,151 @@ describe('crew gear in the act stores', () => {
     test('needs the gear', () => {
       useDisguiseStore.getState().initGame(['velvet']);
       expect(useDisguiseStore.getState().activateSleightGlove()).toBe(false);
+    });
+  });
+
+  describe("Deadlock's Tension Wrench", () => {
+    const vc = (rank: Rank, id: string) => ({ instanceId: id, card: { rank, suit: 'spades' as Suit, id: `${rank}-${id}` } });
+
+    function setUp(wrenchReady: boolean, nextRank: Rank) {
+      useReckoningStore.setState({
+        phase: 'assigning', currentCard: vc(nextRank, 'next').card, currentInstanceId: 'next',
+        vaults: [{ id: 0, target: 13, cards: [vc('10', 'a')], sum: 10, isStood: false, isBusted: false, targetRevealed: true }],
+        exactHits: 0, busts: 0, firstExactVaultId: null, fuzzyMathActive: false, deadlockActive: true, wrenchReady,
+      });
+    }
+
+    test('a vault that busts by 1 is pulled back to its target, once', () => {
+      setUp(true, '4');
+      useReckoningStore.getState().assignCard(0);
+      const s = useReckoningStore.getState();
+      expect(s.vaults[0]).toMatchObject({ sum: 13, isBusted: false, isStood: true, wrench: 1 });
+      expect(s).toMatchObject({ exactHits: 1, busts: 0, wrenchReady: false });
+    });
+
+    test('a bigger bust still busts and keeps the wrench', () => {
+      setUp(true, '5');
+      useReckoningStore.getState().assignCard(0);
+      expect(useReckoningStore.getState().vaults[0].isBusted).toBe(true);
+      expect(useReckoningStore.getState().wrenchReady).toBe(true);
+    });
+
+    test('without the wrench a bust by 1 busts', () => {
+      setUp(false, '4');
+      useReckoningStore.getState().assignCard(0);
+      expect(useReckoningStore.getState().vaults[0].isBusted).toBe(true);
+    });
+
+    test('initGame readies it only with Deadlock on the job', () => {
+      useHideoutStore.setState({ ownedGear: ['tension-wrench'] });
+      useCrewStore.setState({ activeHeistCrew: ['deadlock'] });
+      useReckoningStore.getState().initGame();
+      expect(useReckoningStore.getState().wrenchReady).toBe(true);
+      useCrewStore.setState({ activeHeistCrew: [] });
+      useReckoningStore.getState().initGame();
+      expect(useReckoningStore.getState().wrenchReady).toBe(false);
+    });
+  });
+
+  describe("Whisper's Second Ear", () => {
+    const tc = (rank: Rank, id: string) => ({ instanceId: id, card: { rank, suit: 'spades' as Suit, id: `${rank}-${id}` } });
+
+    test("cracking a safe brings Whisper's forgiveness back", () => {
+      useTumblersStore.setState({
+        phase: 'calling', current: tc('5', 'c'), deck: [tc('9', 'd1'), tc('2', 'd2'), tc('3', 'd3')], seen: [],
+        safes: [{ id: 0, name: 'A', ladder: [100], clicks: 0, status: 'open' }, { id: 1, name: 'B', ladder: [100, 200], clicks: 0, status: 'open' }],
+        tiesPush: false, whisperLeft: false, secondEarActive: true, calls: 0, rightCalls: 0,
+      });
+      useTumblersStore.getState().callSafe(0, 'higher');
+      expect(useTumblersStore.getState().safes[0].status).toBe('cracked');
+      expect(useTumblersStore.getState().whisperLeft).toBe(true);
+      useTumblersStore.getState().callSafe(1, 'higher');
+      expect(useTumblersStore.getState().safes[1].status).toBe('open');
+      expect(useTumblersStore.getState().whisperLeft).toBe(false);
+    });
+
+    test('initGame turns it on only with the gear', () => {
+      useTumblersStore.getState().initGame(['whisper']);
+      expect(useTumblersStore.getState().secondEarActive).toBe(false);
+      useHideoutStore.setState({ ownedGear: ['second-ear'] });
+      useTumblersStore.getState().initGame(['whisper']);
+      expect(useTumblersStore.getState().secondEarActive).toBe(true);
+    });
+  });
+
+  describe("Wheels' Scanner Radio", () => {
+    test('holds the current suit for one more trick, once, on the last trick of a stretch', () => {
+      useHideoutStore.setState({ ownedGear: ['scanner-radio'] });
+      useChaseStore.getState().initGame(['wheels']);
+      const { route } = useChaseStore.getState();
+      expect(useChaseStore.getState().activateScannerRadio()).toBe(false);
+      useChaseStore.setState({ trickNumber: 3 });
+      expect(useChaseStore.getState().activateScannerRadio()).toBe(true);
+      expect(useChaseStore.getState().radioReady).toBe(false);
+      useChaseStore.setState({ trickNumber: 4 });
+      expect(currentTrump(useChaseStore.getState())).toBe(route[0]);
+      useChaseStore.setState({ trickNumber: 5 });
+      expect(currentTrump(useChaseStore.getState())).toBe(route[1]);
+      useChaseStore.setState({ trickNumber: 6 });
+      expect(useChaseStore.getState().activateScannerRadio()).toBe(false);
+    });
+
+    test('needs the gear', () => {
+      useChaseStore.getState().initGame(['wheels']);
+      useChaseStore.setState({ trickNumber: 3 });
+      expect(useChaseStore.getState().activateScannerRadio()).toBe(false);
+    });
+  });
+
+  describe("Fingers' Marked Deck", () => {
+    const ec = (rank: Rank, id: string, suit: Suit = 'spades') => ({ instanceId: id, card: { rank, suit, id: `${rank}-${suit}-${id}` } });
+
+    test('Escape: a refill draws one extra card and one goes to the bottom before the police move', () => {
+      useHideoutStore.setState({ ownedGear: ['marked-deck'] });
+      useCrewStore.setState({ activeHeistCrew: ['fingers'] });
+      useEscapeStore.getState().initGame();
+      expect(useEscapeStore.getState().markedDeckActive).toBe(true);
+      useEscapeStore.setState({
+        playerHand: [ec('7', 'a'), ec('7', 'b', 'hearts'), ec('7', 'c', 'clubs'), ec('2', 'd'), ec('4', 'e'), ec('9', 'f'), ec('J', 'g'), ec('K', 'h')],
+        deck: ['3', '5', '6', '8', '10', 'Q', 'A', '2'].map((r, i) => ec(r as Rank, `x${i}`, 'diamonds')),
+        selectedIds: ['a', 'b', 'c'],
+      });
+      useEscapeStore.getState().layMeld();
+      const after = useEscapeStore.getState();
+      expect(after.phase).toBe('marked_return');
+      expect(after.playerHand).toHaveLength(9);
+      const sent = after.playerHand[0];
+      useEscapeStore.getState().returnMarkedCard(sent.instanceId);
+      const done = useEscapeStore.getState();
+      expect(done.playerHand).toHaveLength(8);
+      expect(done.deck[done.deck.length - 1]).toBe(sent);
+      expect(done.phase).toBe('police_thinking');
+    });
+
+    test('Escape: without the gear a refill fills to 8 and the police move', () => {
+      useCrewStore.setState({ activeHeistCrew: ['fingers'] });
+      useEscapeStore.getState().initGame();
+      expect(useEscapeStore.getState().markedDeckActive).toBe(false);
+    });
+
+    test('Rooftop: a draw offers two cards; the other goes to the bottom', () => {
+      useRooftopStore.setState({
+        phase: 'player_turn', deck: [ec('2', 'p', 'hearts'), ec('K', 'q', 'clubs'), ec('5', 'r', 'hearts'), ec('3', 's', 'clubs')],
+        discard: [ec('9', 't', 'hearts')], activeSuit: 'hearts', playerHand: [ec('K', 'u', 'clubs')], policeHand: [ec('J', 'v', 'hearts')],
+        playerPosition: 9, policePosition: 11, alertLevel: 0, cardsDrawn: 0, turnsPlayed: 0,
+        fingersActive: true, markedDeckActive: true, markedChoice: null,
+      });
+      useRooftopStore.getState().drawCard();
+      const offered = useRooftopStore.getState();
+      expect(offered.phase).toBe('marked_pick');
+      expect(offered.markedChoice!.map(c => c.instanceId)).toEqual(['p', 'r']);
+      useRooftopStore.getState().keepMarkedCard('r');
+      const kept = useRooftopStore.getState();
+      expect(kept.playerHand.map(c => c.instanceId)).toEqual(['u', 'r']);
+      expect(kept.deck[kept.deck.length - 1].instanceId).toBe('p');
+      expect(kept.markedChoice).toBeNull();
+      expect(kept.phase).toBe('police_turn');
+      expect(kept.cardsDrawn).toBe(1);
     });
   });
 });

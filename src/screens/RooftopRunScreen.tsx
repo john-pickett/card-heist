@@ -61,6 +61,9 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   const lastPoliceAction = useRooftopStore(s => s.lastPoliceAction);
   const parkourActive = useRooftopStore(s => s.parkourActive);
   const grappleReady = useRooftopStore(s => s.grappleReady);
+  const markedDeckActive = useRooftopStore(s => s.markedDeckActive);
+  const markedChoice = useRooftopStore(s => s.markedChoice);
+  const keepMarkedCard = useRooftopStore(s => s.keepMarkedCard);
   const playCard = useRooftopStore(s => s.playCard);
   const playPair = useRooftopStore(s => s.playPair);
   const drawCard = useRooftopStore(s => s.drawCard);
@@ -137,6 +140,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
     chips.push({ ...tool, isActive: false, isPassive: false, isDisabled: !isPlayerTurn, onPress: () => applyTool(tool.id) });
   }
   if (parkourActive) chips.push({ id: 'parkour', icon: '🤸', initials: 'PK', isActive: true, isPassive: true, isDisabled: false });
+  if (markedDeckActive) chips.push({ id: 'marked-deck', icon: getGear('marked-deck').icon, initials: gearChipInitials('marked-deck'), isActive: true, isPassive: true, isDisabled: false });
   if (grappleReady) chips.push({ id: 'grappling-line', icon: getGear('grappling-line').icon, initials: gearChipInitials('grappling-line'), isActive: true, isPassive: true, isDisabled: false });
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
@@ -151,6 +155,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
       label: item.type === 'perk' ? ('perk' as const) : undefined,
     })),
     ...(grappleReady ? [gearInfo('grappling-line')] : []),
+    ...(markedDeckActive ? [gearInfo('marked-deck')] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
       const member = crewMembers.find(m => m.id === c.id)!;
       return { icon: c.icon, initials: c.initials, name: member.nickname, effect: member.summary, label: 'crew' as const };
@@ -162,6 +167,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   const status =
     phase === 'won' ? '🏁 You made it off the rooftops!'
       : phase === 'lost' ? "🚓 They've caught you."
+        : phase === 'marked_pick' ? '🎴 Marked Deck: keep one card. The other goes to the bottom of the deck.'
         : phase === 'police_turn' ? (policeSkipTurns > 0 ? 'The police are searching the wrong roof…' : 'The police are moving…')
           : lastPoliceAction ?? 'Play a card that matches the suit or rank. 8s are wild.';
 
@@ -242,6 +248,14 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
             <TouchableOpacity style={styles.btnPrimary} onPress={() => onGameOver(phase === 'won')}>
               <Text style={styles.btnPrimaryText}>Continue</Text>
             </TouchableOpacity>
+          </View>
+        ) : markedChoice ? (
+          <View style={styles.actionRow}>
+            {markedChoice.map(c => (
+              <TouchableOpacity key={c.instanceId} onPress={() => { playTap(); keepMarkedCard(c.instanceId); }}>
+                <PlayingCard card={c.card} width={52} />
+              </TouchableOpacity>
+            ))}
           </View>
         ) : selected && selectedPlayable && selected.card.rank === '8' ? (
           <View style={styles.suitRow}>

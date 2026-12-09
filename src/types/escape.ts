@@ -9,6 +9,7 @@ export type EscapePhase =
   | 'player_turn'
   | 'police_thinking'      // 900ms: animating police advance
   | 'awaiting_continue'    // player must tap Continue to proceed
+  | 'marked_return'        // Fingers' Marked Deck: one card goes back before the police move
   | 'won'
   | 'lost';
 
@@ -55,6 +56,8 @@ export interface EscapeState {
   pendingPoliceAlertAction: string | null;
   smokeBombActive: boolean;
   fingersActive: boolean;
+  // Fingers' Marked Deck: each refill draws one extra card and one goes back
+  markedDeckActive: boolean;
 }
 
 export interface EscapeActions {
@@ -64,6 +67,7 @@ export interface EscapeActions {
   discard: () => void;
   runPoliceTurn: () => void;   // called by screen useEffect after 900 ms
   endPoliceTurn: () => void;   // called on Continue button press
+  returnMarkedCard: (instanceId: string) => void;
   clearError: () => void;
   clearInfo: () => void;
   activateFalseTrail: () => void;

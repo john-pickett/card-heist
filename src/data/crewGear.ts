@@ -65,6 +65,38 @@ export const CREW_GEAR: GearPiece[] = [
     effect: 'Caught in Act 3? The job still earns full Notoriety.',
     cost: __DEV__ ? 1 : 17_000,
   },
+  {
+    id: 'second-ear',
+    crewId: 'whisper',
+    name: 'Second Ear',
+    icon: '👂',
+    effect: "Tumblers: Whisper's forgiveness comes back each time you crack a safe.",
+    cost: __DEV__ ? 1 : 15_500,
+  },
+  {
+    id: 'scanner-radio',
+    crewId: 'wheels',
+    name: 'Scanner Radio',
+    icon: '📻',
+    effect: 'Once per Chase, hold the route on its current suit for one more trick.',
+    cost: __DEV__ ? 1 : 15_500,
+  },
+  {
+    id: 'tension-wrench',
+    crewId: 'deadlock',
+    name: 'Tension Wrench',
+    icon: '🗝️',
+    effect: 'Crack the Vaults: once per heist, a vault that busts by 1 is pulled back to its target.',
+    cost: __DEV__ ? 1 : 22_000,
+  },
+  {
+    id: 'marked-deck',
+    crewId: 'fingers',
+    name: 'Marked Deck',
+    icon: '🎴',
+    effect: "Escape and the Rooftop Run: Fingers' draws give you a choice. Draw one extra card and send one back.",
+    cost: __DEV__ ? 1 : 22_000,
+  },
 ];
 
 export function getGear(id: GearId): GearPiece {

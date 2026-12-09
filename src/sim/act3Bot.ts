@@ -191,6 +191,10 @@ export function playAct3(profile: Act3Profile): Act3BotResult {
       store().endPoliceTurn();
       continue;
     }
+    if (s.phase === 'marked_return') {
+      store().returnMarkedCard(byUsefulness(s.playerHand)[0].instanceId);
+      continue;
+    }
 
     const meld = chooseMeld(profile, s.playerHand);
     const advance = meld ? (meld.length === 4 ? 2 : 1) : 0;

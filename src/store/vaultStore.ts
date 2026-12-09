@@ -5,6 +5,7 @@ import { HEAVY_DOORS_EXTRA_RANKS, HEAVY_DOORS_REMOVED_RANKS } from '../constants
 import { Card, Rank } from '../types/card';
 import { useInventoryStore } from './inventoryStore';
 import { useCrewStore } from './crewStore';
+import { gearActive } from './hideoutStore';
 import { bustThreshold, isInExactZone, vaultGold } from '../utils/vaultRules';
 import {
   AceValue,
@@ -71,6 +72,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
   switchSource: null,
   fuzzyMathActive: false,
   deadlockActive: false,
+  wrenchReady: false,
   offshoreAccountActive: false,
   allInActive: false,
 
@@ -115,6 +117,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       switchSource: null,
       fuzzyMathActive: hasFuzzyMath,
       deadlockActive: hasDeadlock,
+      wrenchReady: hasDeadlock && gearActive('tension-wrench', useCrewStore.getState().activeHeistCrew),
       offshoreAccountActive: hasOffshore,
       allInActive: hasAllIn,
     });
@@ -155,6 +158,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       switchSource: null,
       fuzzyMathActive: false,
       deadlockActive: false,
+      wrenchReady: false,
       offshoreAccountActive: false,
       allInActive: false,
     });
@@ -175,7 +179,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
   },
 
   assignCard: (vaultId: 0 | 1 | 2 | 3) => {
-    const { currentCard, currentInstanceId, vaults, phase, exactHits, busts, fuzzyMathActive, deadlockActive, firstExactVaultId } = get();
+    const { currentCard, currentInstanceId, vaults, phase, exactHits, busts, fuzzyMathActive, deadlockActive, wrenchReady, firstExactVaultId } = get();
     if (phase !== 'assigning' || !currentCard || !currentInstanceId) return;
 
     const vault = vaults[vaultId];
@@ -197,7 +201,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
     };
 
     const newCards = [...vault.cards, vaultCard];
-    const newSum = computeSum(newCards);
+    const { sum: newSum, wrench } = withWrench(computeSum(newCards), vault.target, fuzzyMathActive, wrenchReady);
     const threshold = bustThreshold(vault.target, fuzzyMathActive);
     const isBusted = newSum > threshold;
     const isExactHit = !isBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
@@ -208,6 +212,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       sum: newSum,
       isBusted,
       isStood: vault.isStood || isExactHit,
+      ...(wrench > 0 ? { wrench } : {}),
     };
 
     const newVaults = vaults.map((v) => (v.id === vaultId ? updatedVault : v));
@@ -219,13 +224,14 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       exactHits: isExactHit ? exactHits + 1 : exactHits,
       busts: isBusted ? busts + 1 : busts,
       firstExactVaultId: isExactHit && firstExactVaultId === null ? vaultId : firstExactVaultId,
+      wrenchReady: wrenchReady && wrench === 0,
     });
 
     checkGameEnd(get, set, newVaults);
   },
 
   chooseAceValue: (value: AceValue) => {
-    const { pendingAce, vaults, exactHits, busts, aceOnes, aceElevens, fuzzyMathActive, deadlockActive, firstExactVaultId } = get();
+    const { pendingAce, vaults, exactHits, busts, aceOnes, aceElevens, fuzzyMathActive, deadlockActive, wrenchReady, firstExactVaultId } = get();
     if (!pendingAce) return;
 
     const { card, instanceId, targetVaultId } = pendingAce;
@@ -238,7 +244,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
     };
 
     const newCards = [...vault.cards, vaultCard];
-    const newSum = computeSum(newCards);
+    const { sum: newSum, wrench } = withWrench(computeSum(newCards), vault.target, fuzzyMathActive, wrenchReady);
     const threshold = bustThreshold(vault.target, fuzzyMathActive);
     const isBusted = newSum > threshold;
     const isExactHit = !isBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
@@ -249,6 +255,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       sum: newSum,
       isBusted,
       isStood: vault.isStood || isExactHit,
+      ...(wrench > 0 ? { wrench } : {}),
     };
 
     const newVaults = vaults.map((v) => (v.id === targetVaultId ? updatedVault : v));
@@ -263,6 +270,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       aceOnes: value === 1 ? aceOnes + 1 : aceOnes,
       aceElevens: value === 11 ? aceElevens + 1 : aceElevens,
       firstExactVaultId: isExactHit && firstExactVaultId === null ? targetVaultId : firstExactVaultId,
+      wrenchReady: wrenchReady && wrench === 0,
     });
 
     checkGameEnd(get, set, newVaults);
@@ -372,7 +380,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
     if (!found) return;
 
     const newCards = vault.cards.filter((vc) => vc.instanceId !== instanceId);
-    const newSum = computeSum(newCards);
+    const newSum = computeSum(newCards) - (vault.wrench ?? 0);
     const threshold = bustThreshold(vault.target, fuzzyMathActive);
     const newBusted = newSum > threshold;
     const newExactHit = !newBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
@@ -429,7 +437,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
     const newCards = vault.cards.map((c, i) =>
       i === cardIdx ? { ...c, aceValue: next } : c
     );
-    const newSum = computeSum(newCards);
+    const newSum = computeSum(newCards) - (vault.wrench ?? 0);
     const threshold = bustThreshold(vault.target, fuzzyMathActive);
     const isBusted = newSum > threshold;
     const isStood = !isBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
@@ -442,6 +450,11 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
     checkGameEnd(get, set, newVaults);
   },
 }));
+
+// Tension Wrench: a vault that would bust by exactly 1 is pulled back to its target
+function withWrench(sum: number, target: number, fuzzyMathActive: boolean, wrenchReady: boolean): { sum: number; wrench: number } {
+  return wrenchReady && sum === bustThreshold(target, fuzzyMathActive) + 1 ? { sum: target, wrench: sum - target } : { sum, wrench: 0 };
+}
 
 function checkGameEnd(
   get: () => ReckoningStore,

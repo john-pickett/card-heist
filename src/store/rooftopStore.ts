@@ -70,6 +70,8 @@ const INITIAL_STATE: RooftopState = {
   lastPoliceAction: null,
   spiderActive: false,
   grappleReady: false,
+  markedDeckActive: false,
+  markedChoice: null,
   fingersActive: false,
   parkourActive: false,
 };
@@ -78,6 +80,26 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
   const top = () => get().discard[get().discard.length - 1].card;
 
   // Shared by single plays and Parkour pairs
+  const finishDraw = (card: RooftopCard | null, deck: RooftopCard[], discard: RooftopCard[]) => {
+    const state = get();
+    const raised = state.alertLevel + 1;
+    const alertMove = raised >= ROOFTOP_ALERT_THRESHOLD;
+    const policePosition = alertMove ? state.policePosition - 1 : state.policePosition;
+    const caught = policePosition <= state.playerPosition;
+    set({
+      deck,
+      discard,
+      playerHand: card ? [...state.playerHand, card] : state.playerHand,
+      cardsDrawn: state.cardsDrawn + (card ? 1 : 0),
+      turnsPlayed: state.turnsPlayed + 1,
+      alertLevel: alertMove ? 0 : raised,
+      alertMoves: state.alertMoves + (alertMove ? 1 : 0),
+      policePosition: caught ? state.playerPosition : policePosition,
+      lastPoliceAction: alertMove ? 'The noise draws the police closer.' : null,
+      phase: caught ? 'lost' : 'police_turn',
+    });
+  };
+
   const finishPlayerPlay = (played: RooftopCard[], chosenSuit: Suit | undefined, steps: number) => {
     const state = get();
     const ids = played.map(c => c.instanceId);
@@ -124,6 +146,7 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
         spiderActive: crew.includes('spider'),
         grappleReady: crew.includes('spider') && gearActive('grappling-line', crew),
         fingersActive: crew.includes('fingers'),
+        markedDeckActive: crew.includes('fingers') && gearActive('marked-deck', crew),
         parkourActive,
       });
     },
@@ -155,23 +178,27 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       if (state.phase !== 'player_turn') return;
       const pick = state.fingersActive ? (c: RooftopCard) => canPlayOn(c.card, top(), state.activeSuit) : undefined;
       const { card, deck, discard } = drawFrom(state.deck, state.discard, pick);
-      const raised = state.alertLevel + 1;
-      const alertMove = raised >= ROOFTOP_ALERT_THRESHOLD;
-      const policePosition = alertMove ? state.policePosition - 1 : state.policePosition;
-      const caught = policePosition <= state.playerPosition;
-      set({
-        deck,
-        discard,
-        playerHand: card ? [...state.playerHand, card] : state.playerHand,
-        cardsDrawn: state.cardsDrawn + (card ? 1 : 0),
-        turnsPlayed: state.turnsPlayed + 1,
-        alertLevel: alertMove ? 0 : raised,
-        alertMoves: state.alertMoves + (alertMove ? 1 : 0),
-        policePosition: caught ? state.playerPosition : policePosition,
-        lastPoliceAction: alertMove ? 'The noise draws the police closer.' : null,
-        phase: caught ? 'lost' : 'police_turn',
-      });
+      if (card && state.markedDeckActive) {
+        const second = drawFrom(deck, discard, pick);
+        if (second.card) {
+          set({ deck: second.deck, discard: second.discard, markedChoice: [card, second.card], phase: 'marked_pick' });
+          return;
+        }
+      }
+      finishDraw(card, deck, discard);
     },
+
+    // Marked Deck: keep one of the two drawn cards; the other goes to the bottom of the deck
+    keepMarkedCard: instanceId => {
+      const state = get();
+      if (state.phase !== 'marked_pick' || !state.markedChoice) return;
+      const kept = state.markedChoice.find(c => c.instanceId === instanceId);
+      if (!kept) return;
+      const other = state.markedChoice.filter(c => c !== kept);
+      set({ markedChoice: null });
+      finishDraw(kept, [...state.deck, ...other], state.discard);
+    },
+
 
     runPoliceTurn: () => {
       const state = get();

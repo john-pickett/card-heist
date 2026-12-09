@@ -1,6 +1,6 @@
 import { CHASE_TRICKS_TO_CATCH, CHASE_TRICKS_TO_ESCAPE } from '../constants/casinoBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
-import { currentTrump, fakePlatesOptions, ledCard, nextTrump, useChaseStore } from '../store/chaseStore';
+import { currentTrump, fakePlatesOptions, ledCard, nextTrump, routeChangesNext, routeTrick, useChaseStore } from '../store/chaseStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { Card, Suit } from '../types/card';
 import { ChaseCard, ChaseSide } from '../types/chase';
@@ -113,7 +113,7 @@ function countingChoice(legal: ChaseCard[], policeVoids: Suit[], samples: number
         player: s.playerHand.filter(c => c.instanceId !== card.instanceId),
         police: world.police,
         route: world.route,
-        trickNumber: s.trickNumber,
+        trickNumber: routeTrick(s),
         leader: s.trick.leader,
         playerCard: card.card,
         policeCard: s.trick.policeCard?.card ?? null,
@@ -178,6 +178,11 @@ export function playChase(profile: ChaseProfile): ChaseBotResult {
       if (store().phase !== 'player_turn') continue;
       useTool('smoke-bomb', () => store().activateSmokeBomb());
       if (store().policeTricks > 0) useTool('false-trail', () => store().activateFalseTrail());
+      // Wheels' Scanner Radio holds a trump suit the bot is long in
+      if (smart && store().radioReady && routeChangesNext(store())) {
+        const held = (suit: Suit | null) => store().playerHand.filter(c => c.card.suit === suit).length;
+        if (held(currentTrump(store())) > held(nextTrump(store()))) store().activateScannerRadio();
+      }
       const shortcut = smart ? bestShortcut() : null;
       if (shortcut) useTool('shortcut', () => store().activateShortcut(shortcut));
       store().playCard(chooseCard(profile, policeVoids).instanceId);
