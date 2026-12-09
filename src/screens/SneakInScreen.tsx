@@ -1,3 +1,4 @@
+import { useInsideContact } from '../hooks/useInsideContact';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
@@ -158,6 +159,7 @@ interface Props {
 export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
   const styles = useTableStyles(baseStyles, 'bank');
   const phase = useSneakInStore(s => s.phase);
+  const contact = useInsideContact(phase === 'idle', useSneakInStore(s => s.redeal));
   const hand = useSneakInStore(s => s.hand);
   const areas = useSneakInStore(s => s.areas);
   const startTime = useSneakInStore(s => s.startTime);
@@ -401,6 +403,7 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
         if (blueprintQty > 0) chips.push({ id: 'peek-blueprint', icon: '🗺️', initials: 'PB', isActive: pickingBlueprintArea, isPassive: false, isDisabled: false, onPress: () => setPickingBlueprintArea(v => !v) });
         if (quickFingersQty > 0) chips.push({ id: 'quick-fingers', icon: '🖐️', initials: 'QF', isActive: pickingQuickFingersArea, isPassive: false, isDisabled: false, onPress: () => setPickingQuickFingersArea(v => !v) });
         if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
+        if (contact.chip) chips.push(contact.chip);
         if (activeHeistCrew.includes('knuckles')) chips.push({ id: 'knuckles', icon: '🤜', initials: 'KN', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (activeHeistCrew.includes('tico')) chips.push({ id: 'tico', icon: '⏱️', initials: 'TC', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (chips.length === 0) return null;
@@ -752,6 +755,7 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
           { id: 'knuckles', icon: '🤜', initials: 'KN' },
           { id: 'tico',     icon: '⏱️', initials: 'TC' },
         ];
+        if (contact.info) buffList.push(contact.info);
         CREW_CHIPS.forEach(({ id, icon, initials }) => {
           if (activeHeistCrew.includes(id)) {
             const member = crewMembers.find(c => c.id === id)!;

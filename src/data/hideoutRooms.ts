@@ -20,7 +20,18 @@ export const HIDEOUT_ROOMS: HideoutRoom[] = [
     tiers: [
       { name: 'Cots', effect: 'Crew rest 1 heist after a streak instead of 2.', cost: __DEV__ ? 1 : 6_000 },
       { name: 'Rotation', effect: 'Crew can work 3 heists in a row before resting.', cost: __DEV__ ? 1 : 20_000 },
-      { name: 'Third Bunk', effect: 'Take 3 crew on a job instead of 2.', cost: __DEV__ ? 1 : 60_000 },
+      { name: 'Third Bunk', effect: 'Take 3 crew on a job instead of 2.', cost: __DEV__ ? 1 : 150_000 },
+    ],
+  },
+  {
+    id: 'planning-room',
+    name: 'The Planning Room',
+    flavor: 'Maps on the wall, string between the pins, and a phone that rings at odd hours.',
+    notorietyLevel: 4,
+    tiers: [
+      { name: 'Casing Reports', effect: "Hear about a tip one heist before it goes live.", cost: __DEV__ ? 1 : 5_000 },
+      { name: 'Blueprints', effect: "See Act 2's setup before you gear up.", cost: __DEV__ ? 1 : 20_000 },
+      { name: 'Inside Contact', effect: "Once per heist, throw back Act 1's opening deal for a fresh one.", cost: __DEV__ ? 1 : 50_000 },
     ],
   },
 ];

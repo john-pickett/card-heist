@@ -7,6 +7,8 @@ import { useInventoryStore } from '../store/inventoryStore';
 import { useMintStore } from '../store/mintStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useTipStore } from '../store/tipStore';
+import { useHideoutStore } from '../store/hideoutStore';
+import { casingReportsOpen } from '../utils/hideoutRules';
 import { LocationId } from '../types/location';
 import { mintRerollPrice } from '../utils/mintJob';
 import { levelForXp } from '../utils/notoriety';
@@ -23,6 +25,8 @@ export function JobBoardList({ onSelect }: Props) {
   const spentGold = useHistoryStore(s => s.spentGold);
   const availableGold = lifetimeGold - spentGold;
   const tip = useTipStore(s => s.tip);
+  const upcoming = useTipStore(s => s.upcoming);
+  const casing = casingReportsOpen(useHideoutStore(s => s.roomTiers));
   const mintOpen = locationStatus('mint', level) === 'open';
   const mintJob = useMintStore(s => s.job);
   const rerollPrice = mintRerollPrice(useMintStore(s => s.rerolls));
@@ -46,6 +50,7 @@ export function JobBoardList({ onSelect }: Props) {
           status={locationStatus(location.id, level)}
           canAfford={availableGold >= location.entryFee}
           tip={tip?.locationId === location.id ? tip : null}
+          upcomingTip={casing && upcoming?.locationId === location.id ? upcoming : null}
           onPress={onSelect && (() => onSelect(location.id))}
           jobPanel={location.id === 'mint' && mintOpen && mintJob ? (
             <MintJobPanel

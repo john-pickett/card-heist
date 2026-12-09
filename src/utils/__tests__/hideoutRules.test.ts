@@ -3,6 +3,9 @@ import { FIXERS_CALL_ID, MARKET_ITEMS } from '../../data/marketItems';
 import {
   benchOpen,
   benchPackPrice,
+  blueprintsOpen,
+  casingReportsOpen,
+  insideContactOpen,
   crewShift,
   itemsUsed,
   nextRoomTier,
@@ -96,5 +99,13 @@ describe('hideoutRules', () => {
 
   test('itemsUsed counts what went missing', () => {
     expect(itemsUsed({ a: 3, b: 1, c: 2 }, { a: 1, c: 2 })).toEqual({ a: 2, b: 1 });
+  });
+
+  test('Planning Room tiers open Casing Reports, Blueprints, then Inside Contact', () => {
+    expect(roomOpen('planning-room', 4)).toBe(true);
+    expect([casingReportsOpen({}), blueprintsOpen({}), insideContactOpen({})]).toEqual([false, false, false]);
+    const t = { 'planning-room': 2 };
+    expect([casingReportsOpen(t), blueprintsOpen(t), insideContactOpen(t)]).toEqual([true, true, false]);
+    expect(insideContactOpen({ 'planning-room': 3 })).toBe(true);
   });
 });

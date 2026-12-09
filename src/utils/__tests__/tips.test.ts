@@ -7,7 +7,7 @@ const never = () => 0.99;
 describe('tips', () => {
   test('no tips while the Bank is the only open location', () => {
     expect(tipCandidates(1)).toEqual([]);
-    expect(advanceTips({ tip: null, heistsSinceTip: 10 }, 3, [], always)).toEqual({ tip: null, heistsSinceTip: 10 });
+    expect(advanceTips({ tip: null, heistsSinceTip: 10 }, 3, [], always)).toEqual({ tip: null, upcoming: null, heistsSinceTip: 10 });
   });
 
   test('once the Jewelry Store opens, the Bank is the step back', () => {
@@ -26,7 +26,7 @@ describe('tips', () => {
   });
 
   test('a rolled tip uses recent payouts', () => {
-    expect(advanceTips({ tip: null, heistsSinceTip: 5 }, 4, [6_000], always).tip).toEqual({ locationId: 'bank', bonus: 6_000 });
+    expect(advanceTips({ tip: null, heistsSinceTip: 5 }, 4, [6_000], always).upcoming).toEqual({ locationId: 'bank', bonus: 6_000 });
   });
 
   test('recent payouts: the last 10 heists, without tip gold', () => {
@@ -39,13 +39,35 @@ describe('tips', () => {
     let state = NO_TIPS;
     for (let i = 1; i < TIP_MIN_GAP; i++) {
       state = advanceTips(state, 4, [], always);
-      expect(state).toEqual({ tip: null, heistsSinceTip: i });
+      expect(state).toEqual({ tip: null, upcoming: null, heistsSinceTip: i });
     }
-    expect(advanceTips(state, 4, [], always).tip).toEqual({ locationId: 'bank', bonus: 1_500 });
+    expect(advanceTips(state, 4, [], always).upcoming).toEqual({ locationId: 'bank', bonus: 1_500 });
+  });
+
+  test('a rolled tip is upcoming for a heist, then goes live', () => {
+    const rolled = advanceTips({ tip: null, heistsSinceTip: 5 }, 4, [], always);
+    expect(rolled.tip).toBeNull();
+    const live = advanceTips(rolled, 4, [], always);
+    expect(live.tip).toEqual({ locationId: 'bank', bonus: 1_500 });
+    expect(live.upcoming).toBeNull();
+  });
+
+  test('a tip goes live 3 heists after the last one at the earliest, as before tips rolled ahead', () => {
+    let state = advanceTips({ tip: { locationId: 'bank', bonus: 1_500 }, heistsSinceTip: 4 }, 4, [], always);
+    let heists = 0;
+    while (!state.tip) {
+      state = advanceTips(state, 4, [], always);
+      heists++;
+    }
+    expect(heists).toBe(3);
+  });
+
+  test('saves from before upcoming tips still roll', () => {
+    expect(advanceTips({ tip: null, heistsSinceTip: 5 }, 4, [], always).upcoming).not.toBeNull();
   });
 
   test('after the gap, the roll can still miss', () => {
-    expect(advanceTips({ tip: null, heistsSinceTip: 5 }, 4, [], never)).toEqual({ tip: null, heistsSinceTip: 6 });
+    expect(advanceTips({ tip: null, heistsSinceTip: 5 }, 4, [], never)).toEqual({ tip: null, upcoming: null, heistsSinceTip: 6 });
   });
 
   test('a tip lasts one heist, then the gap starts over', () => {

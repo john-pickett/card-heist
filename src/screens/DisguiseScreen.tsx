@@ -1,3 +1,4 @@
+import { useInsideContact } from '../hooks/useInsideContact';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
@@ -74,6 +75,7 @@ function LineScore({ line, lineRef, lanyard, choosing, onChoose }: LineScoreProp
 export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
   const styles = useTableStyles(baseStyles, 'casino');
   const phase = useDisguiseStore(s => s.phase);
+  const contact = useInsideContact(phase === 'idle', useDisguiseStore(s => s.redeal));
   const grid = useDisguiseStore(s => s.grid);
   const current = useDisguiseStore(s => s.current);
   const deck = useDisguiseStore(s => s.deck);
@@ -179,6 +181,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   }
   if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
   if (lanyardPending || lanyard) chips.push({ id: 'vip-lanyard', icon: '🪪', initials: 'VIP', isActive: true, isPassive: true, isDisabled: false });
+  if (contact.chip) chips.push(contact.chip);
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -281,7 +284,7 @@ export function DisguiseScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
       )}
 
       {buffInfoVisible && (
-        <BuffInfoModal visible actTitle="The Disguise" buffList={buffInfoFor(chips)} onClose={() => setBuffInfoVisible(false)} />
+        <BuffInfoModal visible actTitle="The Disguise" buffList={[...buffInfoFor(chips), ...(contact.info ? [contact.info] : [])]} onClose={() => setBuffInfoVisible(false)} />
       )}
 
       {showTutorial && (

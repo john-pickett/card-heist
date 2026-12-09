@@ -1,4 +1,4 @@
-export type HideoutRoomId = 'workshop' | 'bunk-room';
+export type HideoutRoomId = 'workshop' | 'bunk-room' | 'planning-room';
 
 export interface HideoutRoomTier {
   name: string;

@@ -3,6 +3,7 @@ import { buildRunConfig, getLocation, isLocationPlayable, LOCATIONS, mintRunConf
 import { MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
 import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHideoutStore } from '../store/hideoutStore';
+import { bestOpenLocation } from '../utils/tips';
 import { HIDEOUT_ROOMS } from '../data/hideoutRooms';
 import { HideoutRoomId } from '../types/hideout';
 import { BENCH_PACK_SIZE, benchOpen, benchPackPrice, crewShift, itemsUsed, nextRoomTier, roomOpen } from '../utils/hideoutRules';
@@ -258,7 +259,7 @@ export interface ShopPolicy {
   followTips: boolean;
   // Rework a poor Mint job; null keeps every job as rolled
   mintRerolls: MintRerollPolicy | null;
-  // Hideout rooms built in this order, a tier whenever its price fits banked gold
+  // Hideout rooms built in this order, a tier whenever its price fits banked gold above the fee reserve
   roomPriority: HideoutRoomId[];
 }
 
@@ -273,7 +274,7 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   maxFeeShare: 0.25,
   followTips: true,
   mintRerolls: { rerollBelow: -800, maxPrice: 1_000 },
-  roomPriority: ['workshop', 'bunk-room'],
+  roomPriority: ['workshop', 'planning-room', 'bunk-room'],
 };
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew' | 'allRooms';
@@ -339,10 +340,12 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
   }
 
   if (hideoutOpen(level)) {
+    // Keep enough to still afford the best open location under maxFeeShare, so rooms never stall the climb
+    const reserve = getLocation(bestOpenLocation(level)).entryFee / policy.maxFeeShare;
     for (const id of policy.roomPriority) {
       const hideout = useHideoutStore.getState();
       const tier = nextRoomTier(hideout.roomTiers, id);
-      if (!tier || !roomOpen(id, level) || availableGold() < tier.cost) continue;
+      if (!tier || !roomOpen(id, level) || availableGold() - tier.cost < reserve) continue;
       hideout.buyRoomTier(id, level);
       campaign.spend.hideout += tier.cost;
     }

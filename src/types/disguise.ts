@@ -47,6 +47,8 @@ export interface DisguiseState {
 
 export interface DisguiseActions {
   initGame: (activeCrewIds?: string[], selectedPerkIds?: string[]) => void;
+  // The Planning Room's Inside Contact: a fresh deal before the first move, keeping perks, crew and heat
+  redeal: () => boolean;
   chooseLanyardLine: (line: DisguiseLineRef) => void;
   placeCard: (cell: number) => void;
   timeoutGame: () => void;

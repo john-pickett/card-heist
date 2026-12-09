@@ -1,3 +1,4 @@
+import { useInsideContact } from '../hooks/useInsideContact';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
@@ -59,6 +60,7 @@ interface Props {
 export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
   const styles = useTableStyles(baseStyles, 'museum');
   const phase = useTripwiresStore(s => s.phase);
+  const contact = useInsideContact(phase === 'idle', useTripwiresStore(s => s.redeal));
   const tableau = useTripwiresStore(s => s.tableau);
   const faceUp = useTripwiresStore(s => s.faceUp);
   const stock = useTripwiresStore(s => s.stock);
@@ -172,6 +174,7 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
   }
   if (bypassActive) chips.push({ id: 'bypass-loop', icon: '🔁', initials: 'BL', isActive: true, isPassive: true, isDisabled: false });
   if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
+  if (contact.chip) chips.push(contact.chip);
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -285,7 +288,7 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
       )}
 
       {buffInfoVisible && (
-        <BuffInfoModal visible actTitle="Tripwires" buffList={buffInfoFor(chips)} onClose={() => setBuffInfoVisible(false)} />
+        <BuffInfoModal visible actTitle="Tripwires" buffList={[...buffInfoFor(chips), ...(contact.info ? [contact.info] : [])]} onClose={() => setBuffInfoVisible(false)} />
       )}
 
       {showTutorial && (

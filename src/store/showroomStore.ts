@@ -48,6 +48,20 @@ const INITIAL_STATE: ShowroomState = {
   magpieActive: false,
 };
 
+function dealShowroom(knuckles: boolean) {
+  const cards = buildCards();
+  if (!knuckles) return cards;
+  // One card from each of several different pairs: information, not free matches
+  const knownRanks = new Set<Rank>();
+  return cards.map(c => {
+    if (knownRanks.size < SHOWROOM_KNUCKLES_KNOWN && !knownRanks.has(c.card.rank)) {
+      knownRanks.add(c.card.rank);
+      return { ...c, known: true };
+    }
+    return c;
+  });
+}
+
 const isActive = (phase: ShowroomState['phase']) => phase === 'idle' || phase === 'playing';
 
 export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, get) => ({
@@ -56,18 +70,7 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
   initGame: (activeCrewIds = [], selectedPerkIds = []) => {
     const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
     const selected = (id: string) => selectedPerkIds.includes(id) && owns(id);
-    let cards = buildCards();
-    if (activeCrewIds.includes('knuckles')) {
-      // One card from each of several different pairs: information, not free matches
-      const knownRanks = new Set<Rank>();
-      cards = cards.map(c => {
-        if (knownRanks.size < SHOWROOM_KNUCKLES_KNOWN && !knownRanks.has(c.card.rank)) {
-          knownRanks.add(c.card.rank);
-          return { ...c, known: true };
-        }
-        return c;
-      });
-    }
+    const cards = dealShowroom(activeCrewIds.includes('knuckles'));
     const softGloves = selected('soft-gloves');
     if (softGloves) useInventoryStore.getState().removeItem('soft-gloves');
     set({
@@ -78,6 +81,13 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
       bonusCutActive: selected('bonus-cut'),
       magpieActive: activeCrewIds.includes('magpie'),
     });
+  },
+
+  redeal: () => {
+    const state = get();
+    if (state.phase !== 'idle') return false;
+    set({ cards: dealShowroom(state.cards.some(c => c.known)) });
+    return true;
   },
 
   flipCard: (instanceId) => {

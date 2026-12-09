@@ -64,7 +64,8 @@ import { playCombination } from './combinationBot';
 import { playSewerTunnels } from './sewerBot';
 import { SimClock } from './clock';
 import { SkillLevel, SkillProfile } from './profiles';
-import { deriveSeed, mulberry32, seedGlobalRandom } from './rng';
+import { deriveSeed, mulberry32 } from './rng';
+import { withSeededRandom } from '../utils/seededRandom';
 
 export interface HeistResult {
   skill: SkillLevel;
@@ -117,14 +118,7 @@ function unbuilt(act: string, variant: string): never {
   throw new Error(`Sim has no bot for ${act} variant: ${variant}`);
 }
 
-function withSeed<T>(seed: number, fn: () => T): T {
-  const restore = seedGlobalRandom(seed);
-  try {
-    return fn();
-  } finally {
-    restore();
-  }
-}
+const withSeed = withSeededRandom;
 
 type Act1Outcome = { result: HeistResult['act1']; record: Act1Record };
 type Act2Outcome = { result: HeistResult['act2']; record: Act2Record };

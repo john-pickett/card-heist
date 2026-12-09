@@ -11,7 +11,7 @@ export type HideoutView = 'home' | 'crew' | 'rooms' | 'ledger' | 'practice';
 
 const BUTTONS: { id: HideoutView; label: string; subtitle: string }[] = [
   { id: 'crew', label: 'Crew', subtitle: 'Hire and manage your crew' },
-  { id: 'rooms', label: 'Rooms', subtitle: 'Build out the Workshop and the Bunk Room' },
+  { id: 'rooms', label: 'Rooms', subtitle: 'Build out the Workshop, the Planning Room and the Bunk Room' },
   { id: 'practice', label: 'The Practice Table', subtitle: 'Play any game you know, with nothing on the line' },
   { id: 'ledger', label: 'The Ledger', subtitle: 'Your record, your name, your story so far' },
 ];

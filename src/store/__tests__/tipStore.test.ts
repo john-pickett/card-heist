@@ -10,14 +10,17 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { useTipStore } from '../tipStore';
 
 function resetStore(overrides = {}) {
-  useTipStore.setState({ tip: null, heistsSinceTip: 0, ...overrides });
+  useTipStore.setState({ tip: null, upcoming: null, heistsSinceTip: 0, ...overrides });
 }
 
 describe('tipStore', () => {
   beforeEach(() => resetStore());
 
-  test('afterHeist rolls a tip once the gap has passed', () => {
+  test('afterHeist rolls an upcoming tip once the gap has passed, live after the next heist', () => {
     resetStore({ heistsSinceTip: 5 });
+    useTipStore.getState().afterHeist(4, [], () => 0);
+    expect(useTipStore.getState().upcoming).toEqual({ locationId: 'bank', bonus: 1_500 });
+    expect(useTipStore.getState().tip).toBeNull();
     useTipStore.getState().afterHeist(4, [], () => 0);
     expect(useTipStore.getState().tip).toEqual({ locationId: 'bank', bonus: 1_500 });
   });

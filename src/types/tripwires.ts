@@ -38,6 +38,8 @@ export interface TripwiresState {
 
 export interface TripwiresActions {
   initGame: (activeCrewIds?: string[], selectedPerkIds?: string[]) => void;
+  // The Planning Room's Inside Contact: a fresh deal before the first move, keeping perks, crew and heat
+  redeal: () => boolean;
   clearCard: (slot: number) => boolean;
   drawCard: () => boolean;
   timeoutGame: () => void;

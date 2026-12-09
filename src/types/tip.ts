@@ -8,6 +8,8 @@ export interface HeistTip {
 
 export interface TipState {
   tip: HeistTip | null;
+  // Rolled one heist ahead: goes live after the next heist. Seen only with the Planning Room's Casing Reports
+  upcoming?: HeistTip | null;
   // Heists since the last tip resolved, counted only while an older location could get one
   heistsSinceTip: number;
 }

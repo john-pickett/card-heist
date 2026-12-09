@@ -13,6 +13,9 @@ export const WORKSHOP_SALVAGE = 3;
 export const BUNK_COTS = 1;
 export const BUNK_ROTATION = 2;
 export const BUNK_THIRD = 3;
+export const PLANNING_CASING = 1;
+export const PLANNING_BLUEPRINTS = 2;
+export const PLANNING_CONTACT = 3;
 
 export type RoomTiers = Partial<Record<HideoutRoomId, number>>;
 
@@ -36,6 +39,18 @@ export function crewShift(tiers: RoomTiers): CrewShift {
     maxStreak: bunk >= BUNK_ROTATION ? 3 : 2,
     restHeists: bunk >= BUNK_COTS ? 1 : 2,
   };
+}
+
+export function casingReportsOpen(tiers: RoomTiers): boolean {
+  return roomTier(tiers, 'planning-room') >= PLANNING_CASING;
+}
+
+export function blueprintsOpen(tiers: RoomTiers): boolean {
+  return roomTier(tiers, 'planning-room') >= PLANNING_BLUEPRINTS;
+}
+
+export function insideContactOpen(tiers: RoomTiers): boolean {
+  return roomTier(tiers, 'planning-room') >= PLANNING_CONTACT;
 }
 
 export function benchOpen(tiers: RoomTiers): boolean {

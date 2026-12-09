@@ -63,7 +63,10 @@ import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
 import { useCrewStore } from './src/store/crewStore';
 import { useHideoutStore } from './src/store/hideoutStore';
-import { itemsUsed } from './src/utils/hideoutRules';
+import { blueprintsOpen, itemsUsed } from './src/utils/hideoutRules';
+import { randomSeed, withSeededRandom } from './src/utils/seededRandom';
+import { act2Blueprint } from './src/utils/blueprints';
+import { Act2Blueprint } from './src/types/blueprint';
 import { useMintStore } from './src/store/mintStore';
 import { useJobStore } from './src/store/jobStore';
 import { CrewMemberId } from './src/types/crew';
@@ -286,10 +289,14 @@ export default function App() {
   // A ref, not state: the act starters run in the same tick the config is chosen
   const runConfigRef = useRef<RunConfig>(BANK_RUN);
   // The act stores read tonight's modifiers from the job store, so it always follows the run
+  // Act 2 is dealt from this seed so the Planning Room's Blueprints can show it before Gear Up
+  const act2SeedRef = useRef(randomSeed());
   const setRun = (config: RunConfig) => {
     runConfigRef.current = config;
+    act2SeedRef.current = randomSeed();
     useJobStore.getState().setModifiers(config.modifiers ?? []);
   };
+  const [gearBlueprint, setGearBlueprint] = useState<Act2Blueprint | null>(null);
   const [act1TimeBonus, setAct1TimeBonus] = useState(0);
   const [act2Score, setAct2Score] = useState(0);
   const [campaignStartTime, setCampaignStartTime] = useState<number | null>(null);
@@ -546,6 +553,9 @@ export default function App() {
 
   const offerGearOrLaunch = () => {
     if (gearForRun().length > 0) {
+      setGearBlueprint(blueprintsOpen(useHideoutStore.getState().roomTiers)
+        ? act2Blueprint(runConfigRef.current.act2, act2SeedRef.current)
+        : null);
       setGameFlow('gear-up');
     } else {
       launchHeist();
@@ -586,7 +596,9 @@ export default function App() {
     setGameFlow('act1');
   };
 
-  const startAct2 = (perkIds: string[]) => {
+  const startAct2 = (perkIds: string[]) => withSeededRandom(act2SeedRef.current, () => dealAct2(perkIds));
+
+  const dealAct2 = (perkIds: string[]) => {
     const variant = runConfigRef.current.act2;
     switch (variant) {
       case 'crack-the-vaults':
@@ -1381,6 +1393,7 @@ export default function App() {
         return (
           <GearUpScreen
             location={getLocation(runConfigRef.current.locationId)}
+            blueprint={gearBlueprint}
             items={gearForRun()}
             onContinue={launchHeist}
           />

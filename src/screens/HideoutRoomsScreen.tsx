@@ -54,7 +54,7 @@ export function HideoutRoomsScreen({ onBack }: Props) {
       <HideoutSubBar title="ROOMS" onBack={onBack} />
       <Text style={styles.gold}>{availableGold.toLocaleString()} Gold</Text>
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-        {HIDEOUT_ROOMS.map(room => {
+        {[...HIDEOUT_ROOMS].sort((a, b) => a.notorietyLevel - b.notorietyLevel).map(room => {
           const open = roomOpen(room.id, notorietyLevel);
           const owned = roomTier(roomTiers, room.id);
           const next = room.tiers[owned];

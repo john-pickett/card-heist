@@ -207,6 +207,23 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
     });
   },
 
+  redeal: () => {
+    const state = get();
+    if (state.phase !== 'idle' || state.totalMoves > 0) return false;
+    const { targets, hand, solution } = buildGame();
+    set({
+      hand,
+      areas: makeAreas(targets),
+      solution,
+      selectedCard: null,
+      selectedSource: null,
+      insideTipHint: null,
+      blueprintHint: null,
+      knucklesHints: state.knucklesHints ? computeKnucklesHints(hand, solution) : null,
+    });
+    return true;
+  },
+
   moveCard: (card: SneakInCard, from: CardSource, to: CardSource) => {
     if (from === to) return;
 

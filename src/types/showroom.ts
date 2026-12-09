@@ -30,6 +30,8 @@ export interface ShowroomState {
 
 export interface ShowroomActions {
   initGame: (activeCrewIds?: string[], selectedPerkIds?: string[]) => void;
+  // The Planning Room's Inside Contact: a fresh deal before the first move, keeping perks, crew and heat
+  redeal: () => boolean;
   flipCard: (instanceId: string) => void;
   clearMismatch: () => void;
   timeoutGame: () => void;

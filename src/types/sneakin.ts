@@ -70,6 +70,8 @@ export interface SneakInState {
 
 export interface SneakInActions {
   initGame: (activeCrewIds?: string[], selectedPerkIds?: string[]) => void;
+  // The Planning Room's Inside Contact: a fresh deal before the first move, keeping perks, crew and heat
+  redeal: () => boolean;
   moveCard: (card: SneakInCard, from: CardSource, to: CardSource) => void;
   selectCard: (card: SneakInCard, source: CardSource) => void;
   deselect: () => void;

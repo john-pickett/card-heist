@@ -12,6 +12,8 @@ interface Props {
   status: LocationStatus;
   canAfford: boolean;
   tip?: HeistTip | null;
+  // A tip rolled for the heist after next, shown with the Planning Room's Casing Reports
+  upcomingTip?: HeistTip | null;
   onPress?: () => void;
   // Shown in place of the games line (tonight's Mint job)
   jobPanel?: React.ReactNode;
@@ -25,7 +27,7 @@ function gamesLine(location: HeistLocation): string {
   return [act1[0], act2[0], act3[0]].map(v => VARIANT_NAMES[v]).join(' · ');
 }
 
-export function LocationCard({ location, status, canAfford, tip, onPress, jobPanel }: Props) {
+export function LocationCard({ location, status, canAfford, tip, upcomingTip, onPress, jobPanel }: Props) {
   const accent = theme.locationAccents[location.id];
   const selectable = status === 'open' && canAfford && !!onPress;
   const risk = '★'.repeat(location.riskStars) + '☆'.repeat(MAX_RISK - location.riskStars);
@@ -58,6 +60,11 @@ export function LocationCard({ location, status, canAfford, tip, onPress, jobPan
           <Text style={styles.tipBody}>{tipStory(location.id, tip.bonus)}</Text>
           <Text style={styles.tipTerms}>Paid on top of the haul if you get out. Gone after your next heist.</Text>
         </View>
+      )}
+      {upcomingTip && (
+        <Text style={styles.upcoming}>
+          📒 Casing report: a tip here next time, +{upcomingTip.bonus.toLocaleString()} gold if you get out. Live after your next heist.
+        </Text>
       )}
       {status !== 'locked' && <Text style={styles.tagline}>{location.tagline}</Text>}
       {status !== 'locked' && (jobPanel ?? <Text style={styles.games}>{gamesLine(location)}</Text>)}
@@ -116,6 +123,11 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.md,
     lineHeight: 18,
     marginTop: theme.spacing.xs,
+  },
+  upcoming: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.s,
+    fontStyle: 'italic',
   },
   tipTerms: {
     color: theme.colors.textSoft,

@@ -134,6 +134,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 ### Tonight-Only Tips
 
 - A tip puts extra gold at an older open location (below the best open one, never the Mint) for the next heist only
+- Tips roll a heist ahead into `upcoming` and go live after the next heist (`advanceTips`); only the Planning Room's Casing Reports shows the upcoming one
 - Rules live in `src/utils/tips.ts`, numbers in `src/constants/tipBalance.ts`, copy in `src/constants/tipStories.ts`; App and the sim both use them
 - After each recorded heist `tipStore.afterHeist` expires the active tip, or rolls one once the gap has passed
 - Bonus = median payout of the last 10 heists (tip gold excluded), never below the best open location's floor, rounded to 250
@@ -239,6 +240,8 @@ Multi-step buff actions use a phase system:
 - Rooms in `src/data/hideoutRooms.ts`: three tiers each, bought in order once the room's Notoriety level is reached; rules in `src/utils/hideoutRules.ts`; tiers in `hideoutStore` (`buyRoomTier` charges `historyStore.spendGold`)
 - **Workshop (L3):** Bench sells any non-job item in a 5-pack for the price of 4 (Market and Gear Up); Supplier drops one free item after each heist; Salvage gives each item used in a won heist a 1 in 4 chance to come back. App and the sim call `hideoutStore.afterHeist` after recording a heist, with the items used (`itemsUsed` of the inventory at launch vs now)
 - **Bunk Room (L6):** Cots (rest 1 heist), Rotation (3 in a row), Third Bunk (3 crew)
+- **Planning Room (L4):** Casing Reports shows `tipStore.upcoming` on the Job Board; Blueprints shows part of tonight's Act 2 in Gear Up (`act2Blueprint` in `src/utils/blueprints.ts`); Inside Contact adds a redeal chip to Act 1 (`useInsideContact`, each Act 1 store's `redeal()`, only before the first move, never at the Practice Table)
+- App deals Act 2 from a per-heist seed (`act2SeedRef`, `withSeededRandom` in `src/utils/seededRandom.ts`) so the Blueprint matches the real deal. A new Act 2 game needs a case in `act2Blueprint`, and no perk or crew may draw from `Math.random` before its shuffle; a new Act 1 game needs a `redeal()` and the chip
 - Sim campaigns build rooms in `ShopPolicy.roomPriority` order whenever a tier's price fits banked gold, and count the Bench as its discount only (buying packs changes how the bot stocks up, not what the room is worth)
 
 ## Coding Conventions

@@ -69,6 +69,19 @@ const bankChain = (state: Pick<TripwiresState, 'chain' | 'chainPoints'>) => ({
   chain: 0,
 });
 
+function dealTripwires(knucklesActive: boolean) {
+  const deck = shuffleDeck(createDeck()).map(toInstance);
+  const tableau = deck.slice(0, TRIPWIRES_SLOTS);
+  // Knuckles has seen the grid plans: every card starts face up
+  const faceUp = tableau.map((_, slot) => knucklesActive || slot >= BASE_ROW_START);
+  return {
+    tableau,
+    faceUp,
+    discard: [deck[TRIPWIRES_SLOTS]],
+    stock: deck.slice(TRIPWIRES_SLOTS + 1, modifierActive('short-fuse') ? -SHORT_FUSE_DRAW_CUT : undefined),
+  };
+}
+
 export const useTripwiresStore = create<TripwiresState & TripwiresActions>((set, get) => {
   // Every card cleared, or nothing left to turn and nothing to clear: the act is over
   const settle = () => {
@@ -95,21 +108,21 @@ export const useTripwiresStore = create<TripwiresState & TripwiresActions>((set,
       const bypassActive = selected('bypass-loop');
       if (bypassActive) useInventoryStore.getState().removeItem('bypass-loop');
       const knucklesActive = activeCrewIds.includes('knuckles');
-      const deck = shuffleDeck(createDeck()).map(toInstance);
-      const tableau = deck.slice(0, TRIPWIRES_SLOTS);
-      // Knuckles has seen the grid plans: every card starts face up
-      const faceUp = tableau.map((_, slot) => knucklesActive || slot >= BASE_ROW_START);
       set({
         ...INITIAL_STATE,
-        tableau,
-        faceUp,
-        discard: [deck[TRIPWIRES_SLOTS]],
-        stock: deck.slice(TRIPWIRES_SLOTS + 1, modifierActive('short-fuse') ? -SHORT_FUSE_DRAW_CUT : undefined),
+        ...dealTripwires(knucklesActive),
         bypassActive,
         bonusCutActive: selected('bonus-cut'),
         laceyActive: activeCrewIds.includes('lacey'),
         knucklesActive,
       });
+    },
+
+    redeal: () => {
+      const state = get();
+      if (state.phase !== 'idle') return false;
+      set(dealTripwires(state.knucklesActive));
+      return true;
     },
 
     clearCard: slot => {

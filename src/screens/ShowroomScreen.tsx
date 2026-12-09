@@ -1,3 +1,4 @@
+import { useInsideContact } from '../hooks/useInsideContact';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
@@ -46,6 +47,7 @@ interface Props {
 export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismissTutorial }: Props) {
   const styles = useTableStyles(baseStyles, 'jewelry');
   const phase = useShowroomStore(s => s.phase);
+  const contact = useInsideContact(phase === 'idle', useShowroomStore(s => s.redeal));
   const cards = useShowroomStore(s => s.cards);
   const flipped = useShowroomStore(s => s.flipped);
   const mismatch = useShowroomStore(s => s.mismatch);
@@ -128,6 +130,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   }
   if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
   if (softGlovesLeft > 0) chips.push({ id: 'soft-gloves', icon: '🧤', initials: `${softGlovesLeft}`, isActive: true, isPassive: true, isDisabled: false });
+  if (contact.chip) chips.push(contact.chip);
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -140,6 +143,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
       effect: item.effect,
       label: item.type === 'perk' ? ('perk' as const) : undefined,
     })),
+    ...(contact.info ? [contact.info] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
       const member = crewMembers.find(m => m.id === c.id)!;
       return { icon: c.icon, initials: c.initials, name: member.nickname, effect: member.summary, label: 'crew' as const };

@@ -82,6 +82,14 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
     });
   },
 
+  redeal: () => {
+    const state = get();
+    if (state.phase !== 'idle' || state.grid.some(c => c !== null)) return false;
+    const [current, ...deck] = shuffleDeck(createDeck()).map(toInstance);
+    set({ current, deck });
+    return true;
+  },
+
   chooseLanyardLine: line => {
     if (!get().lanyardPending || get().phase !== 'idle') return;
     set({ lanyardPending: false, lanyard: { kind: line.kind, index: line.index } });

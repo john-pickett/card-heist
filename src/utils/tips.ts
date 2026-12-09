@@ -11,7 +11,7 @@ import { HeistRecord } from '../types/history';
 import { LocationId } from '../types/location';
 import { HeistTip, TipState } from '../types/tip';
 
-export const NO_TIPS: TipState = { tip: null, heistsSinceTip: 0 };
+export const NO_TIPS: TipState = { tip: null, upcoming: null, heistsSinceTip: 0 };
 
 export function bestOpenLocation(level: number): LocationId {
   return openLocations(level).reduce((best, id) =>
@@ -47,7 +47,7 @@ export function tipPayout(tip: HeistTip | null, locationId: LocationId, won: boo
   return tip && won && tip.locationId === locationId ? tip.bonus : 0;
 }
 
-// Call once per recorded heist: an active tip expires; otherwise one may roll for the next heist
+// Call once per recorded heist: an active tip expires, an upcoming one goes live, or one may roll for the heist after next
 export function advanceTips(
   state: TipState,
   level: number,
@@ -55,10 +55,11 @@ export function advanceTips(
   random: () => number = Math.random,
 ): TipState {
   if (state.tip) return NO_TIPS;
+  if (state.upcoming) return { tip: state.upcoming, upcoming: null, heistsSinceTip: state.heistsSinceTip };
   const candidates = tipCandidates(level);
-  if (candidates.length === 0) return state;
+  if (candidates.length === 0) return { ...state, upcoming: null };
   const heistsSinceTip = state.heistsSinceTip + 1;
-  if (heistsSinceTip < TIP_MIN_GAP || random() >= TIP_CHANCE) return { tip: null, heistsSinceTip };
+  if (heistsSinceTip < TIP_MIN_GAP || random() >= TIP_CHANCE) return { tip: null, upcoming: null, heistsSinceTip };
   const locationId = candidates[Math.floor(random() * candidates.length)];
-  return { tip: { locationId, bonus: tipBonus(level, payouts) }, heistsSinceTip };
+  return { tip: null, upcoming: { locationId, bonus: tipBonus(level, payouts) }, heistsSinceTip };
 }

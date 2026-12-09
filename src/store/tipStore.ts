@@ -14,8 +14,8 @@ export const useTipStore = create<TipStore>()(
     (set, get) => ({
       ...NO_TIPS,
       afterHeist: (level, payouts, random = Math.random) => {
-        const { tip, heistsSinceTip } = get();
-        set(advanceTips({ tip, heistsSinceTip }, level, payouts, random));
+        const { tip, upcoming, heistsSinceTip } = get();
+        set(advanceTips({ tip, upcoming, heistsSinceTip }, level, payouts, random));
       },
       resetTips: () => set(NO_TIPS),
     }),
