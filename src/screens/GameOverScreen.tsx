@@ -16,6 +16,8 @@ import { LevelUpModal } from '../components/LevelUpModal';
 import { LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
 import { SecondChanceState } from '../types/secondChance';
 import { HeistTip } from '../types/tip';
+import { WorkshopDrop } from '../types/hideout';
+import { workshopDropText } from '../utils/hideoutRules';
 import { SafeStatus } from '../types/tumblers';
 import theme from '../theme';
 
@@ -46,6 +48,7 @@ interface Props {
   entryFee: number;
   rerollGold?: number;
   tip: HeistTip | null;
+  workshopDrop?: WorkshopDrop | null;
   totalGoldWon: number;
   won: boolean;
   secondChance: SecondChanceState;
@@ -109,6 +112,7 @@ export function GameOverScreen({
   entryFee,
   rerollGold = 0,
   tip,
+  workshopDrop = null,
   totalGoldWon,
   won,
   secondChance,
@@ -188,6 +192,9 @@ export function GameOverScreen({
                 ? `💼 Tip: +${tip.bonus.toLocaleString()} gold on top`
                 : `💼 The ${tip.bonus.toLocaleString()} gold tip stayed behind`}
             </Text>
+          )}
+          {workshopDrop && (
+            <Text style={styles.dropNote}>🔧 Workshop: {workshopDropText(workshopDrop)}</Text>
           )}
         </View>
         {notoriety && (
@@ -446,6 +453,12 @@ const styles = StyleSheet.create({
   },
   tipNoteLost: {
     color: theme.colors.textMuted,
+  },
+  dropNote: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSizes.sm,
+    marginTop: theme.spacing.xs,
+    textAlign: 'center',
   },
   screen: {
     flex: 1,

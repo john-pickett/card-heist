@@ -8,6 +8,7 @@ import {
   insideContactOpen,
   crewShift,
   itemsUsed,
+  workshopDropText,
   nextRoomTier,
   roomOpen,
   supplierPool,
@@ -95,6 +96,14 @@ describe('hideoutRules', () => {
       const drop = workshopReturns({ tiers: { workshop: 3 }, notorietyLevel: 10, won: false, usedItems: used, random: () => 0 });
       expect(drop.salvaged).toEqual([]);
     });
+  });
+
+  test('workshopDropText names the supplied and salvaged items', () => {
+    const [a, b] = MARKET_ITEMS;
+    expect(workshopDropText({ supplied: a.id, salvaged: [] })).toBe(`the Supplier left ${a.title}`);
+    expect(workshopDropText({ supplied: a.id, salvaged: [b.id, a.id] }))
+      .toBe(`the Supplier left ${a.title}; salvaged ${b.title}, ${a.title}`);
+    expect(workshopDropText({ supplied: null, salvaged: [b.id] })).toBe(`salvaged ${b.title}`);
   });
 
   test('itemsUsed counts what went missing', () => {

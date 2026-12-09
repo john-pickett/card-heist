@@ -101,3 +101,12 @@ export function itemsUsed(before: Record<string, number>, after: Record<string, 
   }
   return out;
 }
+
+const itemTitle = (id: string) => MARKET_ITEMS.find(i => i.id === id)?.title ?? id;
+
+export function workshopDropText({ supplied, salvaged }: WorkshopDrop): string {
+  const parts: string[] = [];
+  if (supplied) parts.push(`the Supplier left ${itemTitle(supplied)}`);
+  if (salvaged.length) parts.push(`salvaged ${salvaged.map(itemTitle).join(', ')}`);
+  return parts.join('; ');
+}

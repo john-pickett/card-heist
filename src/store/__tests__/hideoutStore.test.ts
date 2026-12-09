@@ -50,6 +50,14 @@ describe('hideoutStore', () => {
     expect(useHideoutStore.getState().lastDrop).toEqual(drop);
   });
 
+  test('applyDrop adds a rolled drop and an empty one clears the last', () => {
+    useHideoutStore.getState().applyDrop({ supplied: 'smoke-bomb', salvaged: ['smoke-bomb'] });
+    expect(useInventoryStore.getState().items).toEqual([{ itemId: 'smoke-bomb', quantity: 2 }]);
+    expect(useHideoutStore.getState().lastDrop).toEqual({ supplied: 'smoke-bomb', salvaged: ['smoke-bomb'] });
+    useHideoutStore.getState().applyDrop({ supplied: null, salvaged: [] });
+    expect(useHideoutStore.getState().lastDrop).toBeNull();
+  });
+
   test('afterHeist without a Workshop does nothing', () => {
     const drop = useHideoutStore.getState().afterHeist({ notorietyLevel: 10, won: true, usedItems: { 'smoke-bomb': 1 } });
     expect(drop).toEqual({ supplied: null, salvaged: [] });

@@ -3,27 +3,17 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-nati
 import * as Haptics from 'expo-haptics';
 import { HideoutSubBar } from '../components/HideoutSubBar';
 import { HIDEOUT_ROOMS } from '../data/hideoutRooms';
-import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHideoutStore } from '../store/hideoutStore';
 import { useHistoryStore } from '../store/historyStore';
 import { useNotorietyStore } from '../store/notorietyStore';
-import { HideoutRoom, WorkshopDrop } from '../types/hideout';
-import { roomOpen, roomTier } from '../utils/hideoutRules';
+import { HideoutRoom } from '../types/hideout';
+import { roomOpen, roomTier, workshopDropText } from '../utils/hideoutRules';
 import { levelForXp } from '../utils/notoriety';
 import theme from '../theme';
 
 interface Props {
   onBack: () => void;
-}
-
-const itemTitle = (id: string) => MARKET_ITEMS.find(i => i.id === id)?.title ?? id;
-
-function dropLine({ supplied, salvaged }: WorkshopDrop): string {
-  const parts: string[] = [];
-  if (supplied) parts.push(`the Supplier left ${itemTitle(supplied)}`);
-  if (salvaged.length) parts.push(`salvaged ${salvaged.map(itemTitle).join(', ')}`);
-  return `After the last job: ${parts.join('; ')}.`;
 }
 
 export function HideoutRoomsScreen({ onBack }: Props) {
@@ -99,7 +89,7 @@ export function HideoutRoomsScreen({ onBack }: Props) {
                   ) : (
                     <Text style={styles.finished}>Fully built</Text>
                   )}
-                  {room.id === 'workshop' && lastDrop && <Text style={styles.drop}>{dropLine(lastDrop)}</Text>}
+                  {room.id === 'workshop' && lastDrop && <Text style={styles.drop}>After the last job: {workshopDropText(lastDrop)}.</Text>}
                 </>
               )}
             </View>

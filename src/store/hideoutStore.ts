@@ -13,6 +13,7 @@ interface HideoutState {
   buyRoomTier: (id: HideoutRoomId, notorietyLevel: number) => boolean;
   // The Workshop's Supplier and Salvage put their items in the inventory
   afterHeist: (params: { notorietyLevel: number; won: boolean; usedItems: Record<string, number>; random?: () => number }) => WorkshopDrop;
+  applyDrop: (drop: WorkshopDrop) => void;
   resetHideout: () => void;
 }
 
@@ -35,11 +36,15 @@ export const useHideoutStore = create<HideoutState>()(
 
       afterHeist: ({ notorietyLevel, won, usedItems, random }) => {
         const drop = workshopReturns({ tiers: get().roomTiers, notorietyLevel, won, usedItems, random });
+        get().applyDrop(drop);
+        return drop;
+      },
+
+      applyDrop: drop => {
         const inventory = useInventoryStore.getState();
         if (drop.supplied) inventory.addItem(drop.supplied);
         drop.salvaged.forEach(id => inventory.addItem(id));
         set({ lastDrop: drop.supplied || drop.salvaged.length ? drop : null });
-        return drop;
       },
 
       resetHideout: () => set({ roomTiers: {}, lastDrop: null }),

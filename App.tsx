@@ -63,7 +63,7 @@ import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
 import { useCrewStore } from './src/store/crewStore';
 import { useHideoutStore } from './src/store/hideoutStore';
-import { blueprintsOpen, itemsUsed } from './src/utils/hideoutRules';
+import { blueprintsOpen, itemsUsed, workshopReturns } from './src/utils/hideoutRules';
 import { randomSeed, withSeededRandom } from './src/utils/seededRandom';
 import { act2Blueprint } from './src/utils/blueprints';
 import { Act2Blueprint } from './src/types/blueprint';
@@ -124,6 +124,7 @@ import {
   shouldOfferSecondChance,
 } from './src/utils/secondChance';
 import { SecondChanceState } from './src/types/secondChance';
+import { WorkshopDrop } from './src/types/hideout';
 import { useTipStore } from './src/store/tipStore';
 import { recentPayouts, tipPayout } from './src/utils/tips';
 import theme from './src/theme';
@@ -309,6 +310,7 @@ export default function App() {
   const [devSummaryData, setDevSummaryData] = useState<DevSummaryData | null>(null);
   const [act3Won, setAct3Won] = useState<boolean | null>(null);
   const [secondChance, setSecondChance] = useState<SecondChanceState>(NO_SECOND_CHANCE);
+  const [workshopDrop, setWorkshopDrop] = useState<WorkshopDrop | null>(null);
   const [entryFeePaid, setEntryFeePaid] = useState(0);
   const [rerollGoldPaid, setRerollGoldPaid] = useState(0);
   const [act2VaultResults, setAct2VaultResults] = useState<Act2VaultResult[]>([]);
@@ -458,6 +460,18 @@ export default function App() {
     if (!tutorialsReady) return;
     AsyncStorage.setItem(TUTORIALS_STORAGE_KEY, JSON.stringify(tutorialsSeen)).catch(() => {});
   }, [tutorialsReady, tutorialsSeen]);
+
+  // Rolled when Game Over opens so it can show there; applied when the heist is recorded on leaving
+  useEffect(() => {
+    if (gameFlow !== 'act3-gameover' || devLaunchAct || !act1Record || !act2Record) return;
+    const drop = workshopReturns({
+      tiers: useHideoutStore.getState().roomTiers,
+      notorietyLevel: levelForXp(useNotorietyStore.getState().xp),
+      won: heistEscaped(act3GameWon(), secondChance),
+      usedItems: itemsUsed(heistStartInventory ?? {}, toInventoryCounts(useInventoryStore.getState().items)),
+    });
+    setWorkshopDrop(drop.supplied || drop.salvaged.length ? drop : null);
+  }, [gameFlow]);
 
   const dismissTutorial = (act: TutorialAct) => {
     setTutorialsSeen(prev => ({ ...prev, [act]: true }));
@@ -1162,11 +1176,7 @@ export default function App() {
     };
     useHistoryStore.getState().recordHeist(record);
     useCrewStore.getState().recordHeistEnd();
-    useHideoutStore.getState().afterHeist({
-      notorietyLevel: levelForXp(useNotorietyStore.getState().xp),
-      won,
-      usedItems: itemsUsed(heistStartInventory ?? {}, toInventoryCounts(useInventoryStore.getState().items)),
-    });
+    useHideoutStore.getState().applyDrop(workshopDrop ?? { supplied: null, salvaged: [] });
     useNotorietyStore.getState().awardXp(computeHeistNotoriety(record).total);
     useTipStore.getState().afterHeist(
       levelForXp(useNotorietyStore.getState().xp),
@@ -1184,6 +1194,7 @@ export default function App() {
     setSecondChance(NO_SECOND_CHANCE);
     setEntryFeePaid(0);
     setRerollGoldPaid(0);
+    setWorkshopDrop(null);
     setAct2VaultResults([]);
     setHeistStartInventory(null);
     setDevSummaryData(null);
@@ -1439,6 +1450,7 @@ export default function App() {
             entryFee={entryFeePaid}
             rerollGold={rerollGoldPaid}
             tip={heistTip}
+            workshopDrop={workshopDrop}
             won={heistWon}
             secondChance={secondChance}
             totalGoldWon={totalGoldWon}
