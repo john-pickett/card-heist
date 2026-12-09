@@ -9,6 +9,8 @@ import { useInventoryStore } from '../store/inventoryStore';
 import { HeistLocation } from '../types/location';
 import { MarketItemDefinition } from '../types/market';
 import { perkPrice } from '../utils/marketRules';
+import { useHideoutStore } from '../store/hideoutStore';
+import { BENCH_PACK_SIZE, benchOpen, benchPackPrice } from '../utils/hideoutRules';
 import theme from '../theme';
 
 interface Props {
@@ -23,17 +25,20 @@ export function GearUpScreen({ location, items, onContinue }: Props) {
   const spendGold = useHistoryStore(s => s.spendGold);
   const addItem = useInventoryStore(s => s.addItem);
   const inventoryItems = useInventoryStore(s => s.items);
+  const hasBench = benchOpen(useHideoutStore(s => s.roomTiers));
   const { playPurchase } = useCardSound();
 
   const availableGold = lifetimeGold - spentGold;
   const sections = MARKET_ACT_ORDER.map(act => ({ act, items: items.filter(item => item.act === act) }))
     .filter(section => section.items.length > 0);
 
-  function handleBuy(item: MarketItemDefinition) {
-    const price = perkPrice(item);
-    if (price === null || availableGold < price) return;
+  function handleBuy(item: MarketItemDefinition, quantity = 1) {
+    const unit = perkPrice(item);
+    if (unit === null) return;
+    const price = quantity === 1 ? unit : benchPackPrice(unit);
+    if (availableGold < price) return;
     spendGold(price);
-    addItem(item.id);
+    addItem(item.id, quantity);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     playPurchase();
   }
@@ -59,6 +64,11 @@ export function GearUpScreen({ location, items, onContinue }: Props) {
                   owned={inventoryItems.find(e => e.itemId === item.id)?.quantity ?? 0}
                   canBuy={price !== null && availableGold >= price}
                   onBuy={() => handleBuy(item)}
+                  pack={hasBench && price !== null && !item.locationIds ? {
+                    price: benchPackPrice(price),
+                    canBuy: availableGold >= benchPackPrice(price),
+                    onBuy: () => handleBuy(item, BENCH_PACK_SIZE),
+                  } : undefined}
                 />
               );
             })}

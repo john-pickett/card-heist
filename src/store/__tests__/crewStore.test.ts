@@ -1,9 +1,13 @@
 import { useCrewStore, isCrewAvailable } from '../crewStore';
+import { useHideoutStore } from '../hideoutStore';
+import { crewShift } from '../../utils/hideoutRules';
 import { CrewMemberId } from '../../types/crew';
 
 const TICO: CrewMemberId    = 'tico';
 const BISHOP: CrewMemberId  = 'bishop';
 const JINX: CrewMemberId    = 'jinx';
+
+beforeEach(() => useHideoutStore.setState({ roomTiers: {} }));
 
 function resetStore(overrides: Partial<{
   unlockedIds: CrewMemberId[];
@@ -219,5 +223,46 @@ describe('crewStore — markIntroSeen', () => {
     useCrewStore.getState().markIntroSeen(BISHOP);
     useCrewStore.getState().markIntroSeen(BISHOP);
     expect(useCrewStore.getState().introsSeen).toEqual([BISHOP]);
+  });
+});
+
+describe('crewStore — Bunk Room', () => {
+  beforeEach(() => resetStore());
+
+  test('Cots: a finished streak rests 1 heist', () => {
+    useHideoutStore.setState({ roomTiers: { 'bunk-room': 1 } });
+    resetStore({ activeHeistCrew: [TICO], consecutiveHeists: { tico: 1 } });
+    useCrewStore.getState().recordHeistEnd();
+    expect(useCrewStore.getState().restHeistsRemaining[TICO]).toBe(1);
+    useCrewStore.getState().recordHeistEnd();
+    const { consecutiveHeists, restHeistsRemaining } = useCrewStore.getState();
+    expect(isCrewAvailable(TICO, [TICO], consecutiveHeists, restHeistsRemaining, crewShift({ 'bunk-room': 1 }))).toBe(true);
+  });
+
+  test('Cots bought mid-rest cuts the rest short', () => {
+    useHideoutStore.setState({ roomTiers: { 'bunk-room': 1 } });
+    resetStore({ consecutiveHeists: { tico: 2 }, restHeistsRemaining: { tico: 2 } });
+    useCrewStore.getState().recordHeistEnd();
+    expect(useCrewStore.getState().restHeistsRemaining[TICO]).toBe(0);
+    expect(useCrewStore.getState().consecutiveHeists[TICO]).toBe(0);
+  });
+
+  test('Rotation: a second job in a row does not start a rest', () => {
+    useHideoutStore.setState({ roomTiers: { 'bunk-room': 2 } });
+    const shift = crewShift({ 'bunk-room': 2 });
+    resetStore({ activeHeistCrew: [TICO], consecutiveHeists: { tico: 1 } });
+    useCrewStore.getState().recordHeistEnd();
+    let state = useCrewStore.getState();
+    expect(state.restHeistsRemaining[TICO] ?? 0).toBe(0);
+    expect(isCrewAvailable(TICO, [TICO], state.consecutiveHeists, state.restHeistsRemaining, shift)).toBe(true);
+    useCrewStore.setState({ activeHeistCrew: [TICO] });
+    useCrewStore.getState().recordHeistEnd();
+    state = useCrewStore.getState();
+    expect(state.restHeistsRemaining[TICO]).toBe(1);
+    expect(isCrewAvailable(TICO, [TICO], state.consecutiveHeists, state.restHeistsRemaining, shift)).toBe(false);
+  });
+
+  test('a resting crew member is unavailable even with a longer shift', () => {
+    expect(isCrewAvailable(TICO, [TICO], { tico: 2 }, { tico: 1 }, crewShift({ 'bunk-room': 2 }))).toBe(false);
   });
 });

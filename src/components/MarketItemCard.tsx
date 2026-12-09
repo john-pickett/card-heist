@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getLocation } from '../data/locations';
 import { MarketItemDefinition } from '../types/market';
 import { itemHomeLocation } from '../utils/marketRules';
+import { BENCH_PACK_SIZE } from '../utils/hideoutRules';
 import theme from '../theme';
 
 interface Props {
@@ -11,6 +12,8 @@ interface Props {
   owned: number;
   canBuy: boolean;
   onBuy: () => void;
+  // The Workshop's Bench: a 5-pack for the price of 4
+  pack?: { price: number; canBuy: boolean; onBuy: () => void };
 }
 
 function LocationTag({ item }: { item: MarketItemDefinition }) {
@@ -23,7 +26,7 @@ function LocationTag({ item }: { item: MarketItemDefinition }) {
   );
 }
 
-export function MarketItemCard({ item, price, owned, canBuy, onBuy }: Props) {
+export function MarketItemCard({ item, price, owned, canBuy, onBuy, pack }: Props) {
   return (
     <View style={styles.itemCard}>
       <View style={styles.itemHeader}>
@@ -48,6 +51,17 @@ export function MarketItemCard({ item, price, owned, canBuy, onBuy }: Props) {
               BUY
             </Text>
           </TouchableOpacity>
+          {pack && (
+            <TouchableOpacity
+              style={[styles.packButton, !pack.canBuy && styles.buyButtonDisabled]}
+              onPress={pack.onBuy}
+              disabled={!pack.canBuy}
+              activeOpacity={0.7}
+            >
+              <Text style={[styles.packButtonText, !pack.canBuy && styles.buyButtonTextDisabled]}>×{BENCH_PACK_SIZE}</Text>
+              <Text style={[styles.packPriceText, !pack.canBuy && styles.buyButtonTextDisabled]}>{pack.price.toLocaleString()}</Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
       <View style={styles.itemBody}>
@@ -178,6 +192,26 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.bgOverlaySoft,
     borderWidth: theme.borderWidths.thin,
     borderColor: theme.colors.borderSubtle,
+  },
+  packButton: {
+    marginTop: theme.spacing.xs,
+    borderRadius: theme.radii.md,
+    borderWidth: theme.borderWidths.thin,
+    borderColor: theme.colors.gold,
+    paddingVertical: theme.spacing.two,
+    paddingHorizontal: theme.spacing.sm,
+    alignItems: 'center',
+    minWidth: 52,
+  },
+  packButtonText: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: theme.fontWeights.black,
+  },
+  packPriceText: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: theme.fontWeights.bold,
   },
   buyButtonText: {
     color: theme.colors.bgDeep,

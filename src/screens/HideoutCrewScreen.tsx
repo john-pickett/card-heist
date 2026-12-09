@@ -8,6 +8,8 @@ import {
   View,
 } from 'react-native';
 import { useCrewStore, isCrewAvailable } from '../store/crewStore';
+import { useHideoutStore } from '../store/hideoutStore';
+import { crewShift } from '../utils/hideoutRules';
 import { useHistoryStore } from '../store/historyStore';
 import { CrewMember, CrewMemberId } from '../types/crew';
 import { HideoutSubBar } from '../components/HideoutSubBar';
@@ -27,6 +29,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
   const consecutiveHeists = useCrewStore(s => s.consecutiveHeists);
   const restHeistsRemaining = useCrewStore(s => s.restHeistsRemaining);
   const purchaseCrew = useCrewStore(s => s.purchaseCrew);
+  const shift = crewShift(useHideoutStore(s => s.roomTiers));
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
   const spentGold = useHistoryStore(s => s.spentGold);
   const spendGold = useHistoryStore(s => s.spendGold);
@@ -44,9 +47,10 @@ export function HideoutCrewScreen({ onBack }: Props) {
   function getStatusLabel(member: CrewMember): string {
     const streak   = consecutiveHeists[member.id]     ?? 0;
     const restLeft = restHeistsRemaining[member.id]   ?? 0;
-    if (streak >= 2 && restLeft === 1) return `${member.nickname} is sleeping it off — back next job`;
-    if (streak >= 2)                   return `${member.nickname} is lying low — back in 2 jobs`;
-    if (streak === 1)                  return 'Ready — one more job before a break';
+    if (restLeft === 1) return `${member.nickname} is sleeping it off — back next job`;
+    if (restLeft > 1)   return `${member.nickname} is lying low — back in ${restLeft} jobs`;
+    if (streak > 0 && streak === shift.maxStreak - 1) return 'Ready — one more job before a break';
+    if (streak > 0) return `Ready — ${shift.maxStreak - streak} more jobs before a break`;
     return 'Ready';
   }
 
@@ -82,7 +86,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
           }
           const isUnlocked = unlockedIds.includes(member.id);
           const canAfford = availableGold >= member.cost;
-          const available = isCrewAvailable(member.id, unlockedIds, consecutiveHeists);
+          const available = isCrewAvailable(member.id, unlockedIds, consecutiveHeists, restHeistsRemaining, shift);
 
           return (
             <TouchableOpacity
@@ -176,7 +180,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
               <View style={styles.infoSection}>
                 <Text style={styles.infoSectionTitle}>Before Each Heist</Text>
                 <Text style={styles.infoSectionBody}>
-                  Before you head out, you can bring up to 2 crew members with you. Each one has a unique specialty that kicks in automatically at different points in the job — no extra steps required.
+                  Before you head out, you can bring up to {shift.maxCrew} crew members with you. Each one has a unique specialty that kicks in automatically at different points in the job — no extra steps required.
                 </Text>
               </View>
               <View style={styles.infoSection}>

@@ -62,6 +62,8 @@ import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from
 import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
 import { useCrewStore } from './src/store/crewStore';
+import { useHideoutStore } from './src/store/hideoutStore';
+import { itemsUsed } from './src/utils/hideoutRules';
 import { useMintStore } from './src/store/mintStore';
 import { useJobStore } from './src/store/jobStore';
 import { CrewMemberId } from './src/types/crew';
@@ -1148,6 +1150,11 @@ export default function App() {
     };
     useHistoryStore.getState().recordHeist(record);
     useCrewStore.getState().recordHeistEnd();
+    useHideoutStore.getState().afterHeist({
+      notorietyLevel: levelForXp(useNotorietyStore.getState().xp),
+      won,
+      usedItems: itemsUsed(heistStartInventory ?? {}, toInventoryCounts(useInventoryStore.getState().items)),
+    });
     useNotorietyStore.getState().awardXp(computeHeistNotoriety(record).total);
     useTipStore.getState().afterHeist(
       levelForXp(useNotorietyStore.getState().xp),

@@ -1,0 +1,88 @@
+import { getHideoutRoom } from '../data/hideoutRooms';
+import { MARKET_ITEMS } from '../data/marketItems';
+import { CrewShift, HideoutRoomId, HideoutRoomTier, WorkshopDrop } from '../types/hideout';
+import { blackMarketOpen, itemForSale } from './marketRules';
+
+export const BENCH_PACK_SIZE = 5;
+export const BENCH_PACK_PAID = 4;
+export const SALVAGE_CHANCE = 0.25;
+
+export const WORKSHOP_BENCH = 1;
+export const WORKSHOP_SUPPLIER = 2;
+export const WORKSHOP_SALVAGE = 3;
+export const BUNK_COTS = 1;
+export const BUNK_ROTATION = 2;
+export const BUNK_THIRD = 3;
+
+export type RoomTiers = Partial<Record<HideoutRoomId, number>>;
+
+export function roomTier(tiers: RoomTiers, id: HideoutRoomId): number {
+  return tiers[id] ?? 0;
+}
+
+export function roomOpen(id: HideoutRoomId, notorietyLevel: number): boolean {
+  return notorietyLevel >= getHideoutRoom(id).notorietyLevel;
+}
+
+// The tier the room can buy next, or null once it's finished
+export function nextRoomTier(tiers: RoomTiers, id: HideoutRoomId): HideoutRoomTier | null {
+  return getHideoutRoom(id).tiers[roomTier(tiers, id)] ?? null;
+}
+
+export function crewShift(tiers: RoomTiers): CrewShift {
+  const bunk = roomTier(tiers, 'bunk-room');
+  return {
+    maxCrew: bunk >= BUNK_THIRD ? 3 : 2,
+    maxStreak: bunk >= BUNK_ROTATION ? 3 : 2,
+    restHeists: bunk >= BUNK_COTS ? 1 : 2,
+  };
+}
+
+export function benchOpen(tiers: RoomTiers): boolean {
+  return roomTier(tiers, 'workshop') >= WORKSHOP_BENCH;
+}
+
+export function benchPackPrice(unitPrice: number): number {
+  return unitPrice * BENCH_PACK_PAID;
+}
+
+// Items the Supplier can leave: on sale now and played in a game, so never job items
+export function supplierPool(notorietyLevel: number): string[] {
+  if (!blackMarketOpen(notorietyLevel)) return [];
+  return MARKET_ITEMS
+    .filter(i => !i.locationIds && i.cost !== null && itemForSale(i, notorietyLevel))
+    .map(i => i.id);
+}
+
+// Items to add to the inventory after a heist: the Supplier's drop and whatever Salvage brings back
+export function workshopReturns(params: {
+  tiers: RoomTiers;
+  notorietyLevel: number;
+  won: boolean;
+  usedItems: Record<string, number>;
+  random?: () => number;
+}): WorkshopDrop {
+  const { tiers, notorietyLevel, won, usedItems, random = Math.random } = params;
+  const tier = roomTier(tiers, 'workshop');
+  const drop: WorkshopDrop = { supplied: null, salvaged: [] };
+  if (tier >= WORKSHOP_SUPPLIER) {
+    const pool = supplierPool(notorietyLevel);
+    if (pool.length) drop.supplied = pool[Math.floor(random() * pool.length)];
+  }
+  if (tier >= WORKSHOP_SALVAGE && won) {
+    for (const [itemId, qty] of Object.entries(usedItems)) {
+      for (let i = 0; i < qty; i++) if (random() < SALVAGE_CHANCE) drop.salvaged.push(itemId);
+    }
+  }
+  return drop;
+}
+
+// Items used up between two inventory counts
+export function itemsUsed(before: Record<string, number>, after: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [id, qty] of Object.entries(before)) {
+    const used = qty - (after[id] ?? 0);
+    if (used > 0) out[id] = used;
+  }
+  return out;
+}

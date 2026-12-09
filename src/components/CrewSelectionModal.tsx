@@ -2,12 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { crewMembers } from '../data/crew';
 import { useCrewStore, isCrewAvailable } from '../store/crewStore';
+import { useHideoutStore } from '../store/hideoutStore';
+import { crewShift } from '../utils/hideoutRules';
 import { CrewMemberId } from '../types/crew';
 import { RunConfig } from '../types/location';
 import { crewWorksIn } from '../utils/crewRules';
 import theme from '../theme';
-
-const MAX_CREW = 2;
 
 interface Props {
   visible: boolean;
@@ -19,6 +19,9 @@ export function CrewSelectionModal({ visible, run, onApply }: Props) {
   const unlockedIds = useCrewStore(s => s.unlockedIds);
   const consecutiveHeists = useCrewStore(s => s.consecutiveHeists);
   const restHeistsRemaining = useCrewStore(s => s.restHeistsRemaining);
+  const roomTiers = useHideoutStore(s => s.roomTiers);
+  const shift = crewShift(roomTiers);
+  const MAX_CREW = shift.maxCrew;
   const [selectedIds, setSelectedIds] = useState<CrewMemberId[]>([]);
 
   const unlockedMembers = crewMembers.filter(m => unlockedIds.includes(m.id) && crewWorksIn(m, run));
@@ -27,7 +30,7 @@ export function CrewSelectionModal({ visible, run, onApply }: Props) {
     if (visible) {
       // Pre-select all available members up to MAX_CREW
       const available = unlockedMembers
-        .filter(m => isCrewAvailable(m.id, unlockedIds, consecutiveHeists))
+        .filter(m => isCrewAvailable(m.id, unlockedIds, consecutiveHeists, restHeistsRemaining, shift))
         .slice(0, MAX_CREW)
         .map(m => m.id);
       setSelectedIds(available);
@@ -50,7 +53,7 @@ export function CrewSelectionModal({ visible, run, onApply }: Props) {
       <View style={styles.card}>
         <Text style={styles.title}>Assemble Your Crew</Text>
         <Text style={styles.subtitle}>
-          Choose up to {MAX_CREW} crew members. Crew need 2 heists off after working back-to-back.
+          Choose up to {MAX_CREW} crew members. Crew need {shift.restHeists === 1 ? '1 heist' : `${shift.restHeists} heists`} off after {shift.maxStreak} jobs in a row.
         </Text>
 
         <ScrollView
@@ -59,7 +62,7 @@ export function CrewSelectionModal({ visible, run, onApply }: Props) {
           showsVerticalScrollIndicator={false}
         >
           {unlockedMembers.map(member => {
-            const available = isCrewAvailable(member.id, unlockedIds, consecutiveHeists);
+            const available = isCrewAvailable(member.id, unlockedIds, consecutiveHeists, restHeistsRemaining, shift);
             const selected = selectedIds.includes(member.id);
             const atMax = selectedIds.length >= MAX_CREW && !selected;
             const disabled = !available || atMax;
@@ -90,7 +93,7 @@ export function CrewSelectionModal({ visible, run, onApply }: Props) {
                           {(() => {
                             const restLeft = restHeistsRemaining[member.id] ?? 0;
                             if (restLeft === 1) return 'Resting (1 heist)';
-                            if (restLeft >= 2) return 'Resting (2 heists)';
+                            if (restLeft >= 2) return `Resting (${restLeft} heists)`;
                             return 'Resting';
                           })()}
                         </Text>

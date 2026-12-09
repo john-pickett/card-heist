@@ -2,6 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { CrewMemberId } from '../types/crew';
+import { CrewShift } from '../types/hideout';
+import { crewShift } from '../utils/hideoutRules';
+import { useHideoutStore } from './hideoutStore';
 
 interface CrewStore {
   unlockedIds: CrewMemberId[];
@@ -38,6 +41,7 @@ export const useCrewStore = create(
 
       recordHeistEnd: () => {
         const { unlockedIds, activeHeistCrew, consecutiveHeists, restHeistsRemaining } = get();
+        const { maxStreak, restHeists } = crewShift(useHideoutStore.getState().roomTiers);
         const updatedStreaks: Record<string, number> = { ...consecutiveHeists };
         const updatedRest: Record<string, number>    = { ...restHeistsRemaining };
 
@@ -49,14 +53,12 @@ export const useCrewStore = create(
           if (wasActive) {
             const newStreak = streak + 1;
             updatedStreaks[id] = newStreak;
-            if (newStreak >= 2) {
-              updatedRest[id] = 2; // must rest for 2 heists
-            }
+            if (newStreak >= maxStreak) updatedRest[id] = restHeists;
           } else {
             // Any heist where crew is not taken counts as a rest heist
             if (restLeft > 0) {
-              // Currently in mandatory rest — decrement counter
-              const newRestLeft = restLeft - 1;
+              // Currently in mandatory rest; a shorter rest bought mid-rest applies at once
+              const newRestLeft = Math.min(restLeft, restHeists) - 1;
               updatedRest[id] = newRestLeft;
               if (newRestLeft === 0) {
                 updatedStreaks[id] = 0; // fully rested, reset streak
@@ -88,10 +90,16 @@ export const useCrewStore = create(
   )
 );
 
+export const DEFAULT_CREW_SHIFT: CrewShift = { maxCrew: 2, maxStreak: 2, restHeists: 2 };
+
 export function isCrewAvailable(
   id: CrewMemberId,
   unlockedIds: CrewMemberId[],
-  consecutiveHeists: Record<string, number>
+  consecutiveHeists: Record<string, number>,
+  restHeistsRemaining: Record<string, number> = {},
+  shift: CrewShift = DEFAULT_CREW_SHIFT,
 ): boolean {
-  return unlockedIds.includes(id) && (consecutiveHeists[id] ?? 0) < 2;
+  return unlockedIds.includes(id)
+    && (restHeistsRemaining[id] ?? 0) === 0
+    && (consecutiveHeists[id] ?? 0) < shift.maxStreak;
 }

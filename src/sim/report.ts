@@ -213,7 +213,7 @@ export function formatProgression(summaries: ProgressionSummary[]): string {
     '\nWhere the gold went',
     table(
       ['category', ...summaries.map(s => s.skill)],
-      (['locationFees', 'consumables', 'crew', 'mintRerolls'] as const).map(k => [k, ...summaries.map(s => pct(s.spendShare[k]))]),
+      (['locationFees', 'consumables', 'crew', 'hideout', 'mintRerolls'] as const).map(k => [k, ...summaries.map(s => pct(s.spendShare[k]))]),
     ),
   );
   if (summaries.some(s => s.mint.jobsPerCampaign > 0)) {

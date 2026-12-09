@@ -13,6 +13,9 @@ import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useSettingsStore } from '../store/settingsStore';
+import { useHideoutStore } from '../store/hideoutStore';
+import { BENCH_PACK_SIZE, benchOpen, benchPackPrice } from '../utils/hideoutRules';
+import { MarketItemDefinition } from '../types/market';
 import { getLocation } from '../data/locations';
 import { MarketItemCard } from '../components/MarketItemCard';
 import {
@@ -37,6 +40,7 @@ export function MarketScreen() {
   const inventoryItems = useInventoryStore(s => s.items);
   const { playPurchase } = useCardSound();
   const xp = useNotorietyStore(s => s.xp);
+  const hasBench = benchOpen(useHideoutStore(s => s.roomTiers));
   const notorietyLevel = levelForXp(xp);
   const [tab, setTab] = useState<'standard' | 'premium'>('standard');
   const [locationFilter, setLocationFilter] = useState<LocationId[]>([]);
@@ -61,13 +65,24 @@ export function MarketScreen() {
   const xpToGo = (level: number) => Math.max(0, xpForLevel(level) - xp);
   const allPremiumTiersUnlocked = MARKET_TIER_IDS.every(id => marketTierOpen(id, notorietyLevel, unlockedPremiumTiers));
 
+  function packFor(item: MarketItemDefinition, price: number | null, open = true) {
+    if (!hasBench || price === null || item.locationIds) return undefined;
+    const packPrice = benchPackPrice(price);
+    return {
+      price: packPrice,
+      canBuy: open && availableGold >= packPrice,
+      onBuy: () => handleBuy(item.id, packPrice, BENCH_PACK_SIZE),
+    };
+  }
+
   function getOwnedQuantity(itemId: string): number {
     return inventoryItems.find(e => e.itemId === itemId)?.quantity ?? 0;
   }
 
-  function handleBuy(itemId: string, cost: number) {
+  function handleBuy(itemId: string, cost: number, quantity = 1) {
+    if (availableGold < cost) return;
     spendGold(cost);
-    addItem(itemId);
+    addItem(itemId, quantity);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     playPurchase();
   }
@@ -182,6 +197,7 @@ export function MarketScreen() {
                         owned={getOwnedQuantity(item.id)}
                         canBuy={canAfford}
                         onBuy={() => price !== null && handleBuy(item.id, price)}
+                        pack={packFor(item, price)}
                       />
                     );
                   })}
@@ -241,6 +257,7 @@ export function MarketScreen() {
                               owned={getOwnedQuantity(item.id)}
                               canBuy={canAfford}
                               onBuy={() => price !== null && handleBuy(item.id, price)}
+                              pack={packFor(item, price, tierUnlocked)}
                             />
                           );
                         })}

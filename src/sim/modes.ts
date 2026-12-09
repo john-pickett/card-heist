@@ -2,6 +2,10 @@ import { crewMembers } from '../data/crew';
 import { buildRunConfig, getLocation, isLocationPlayable, LOCATIONS, mintRunConfig, openLocations } from '../data/locations';
 import { MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
 import { isCrewAvailable, useCrewStore } from '../store/crewStore';
+import { useHideoutStore } from '../store/hideoutStore';
+import { HIDEOUT_ROOMS } from '../data/hideoutRooms';
+import { HideoutRoomId } from '../types/hideout';
+import { BENCH_PACK_SIZE, benchOpen, benchPackPrice, crewShift, itemsUsed, nextRoomTier, roomOpen } from '../utils/hideoutRules';
 import { useHistoryStore } from '../store/historyStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { useNotorietyStore } from '../store/notorietyStore';
@@ -75,7 +79,9 @@ export const DEFAULT_ITEM_PRIORITY = [
 // Velvet and Wheels only show information the bots don't use, so they are never hired here
 export const DEFAULT_CREW_PRIORITY: CrewMemberId[] = ['bishop', 'tico', 'fingers', 'deadlock', 'jinx', 'knuckles', 'spider', 'morrow', 'magpie', 'whisper'];
 
-const MAX_CREW = 2;
+function inventoryCounts(): Record<string, number> {
+  return Object.fromEntries(useInventoryStore.getState().items.map(e => [e.itemId, e.quantity]));
+}
 
 export function resetAccount(inventory: Record<string, number> = {}, obols = 0): void {
   useInventoryStore.setState({
@@ -88,6 +94,7 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
   useObolStore.getState().resetObols();
   useTipStore.getState().resetTips();
   useMintStore.getState().resetMint();
+  useHideoutStore.getState().resetHideout();
   if (obols > 0) useObolStore.getState().grantObols(obols, 'story');
   useCrewStore.setState({
     unlockedIds: [],
@@ -251,6 +258,8 @@ export interface ShopPolicy {
   followTips: boolean;
   // Rework a poor Mint job; null keeps every job as rolled
   mintRerolls: MintRerollPolicy | null;
+  // Hideout rooms built in this order, a tier whenever its price fits banked gold
+  roomPriority: HideoutRoomId[];
 }
 
 // Retry whenever possible; save up for buyouts on big hauls
@@ -264,10 +273,11 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   maxFeeShare: 0.25,
   followTips: true,
   mintRerolls: { rerollBelow: -800, maxPrice: 1_000 },
+  roomPriority: ['workshop', 'bunk-room'],
 };
 
-export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew';
-export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'firstCrew', 'allCrew'];
+export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew' | 'allRooms';
+export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'firstCrew', 'allCrew', 'allRooms'];
 
 export interface CampaignResult {
   payouts: number[];
@@ -275,7 +285,7 @@ export interface CampaignResult {
   lifetimeGold: number[];
   bankedGold: number[];
   milestones: Record<Milestone, number | null>;
-  spend: { consumables: number; crew: number; locationFees: number; mintRerolls: number };
+  spend: { consumables: number; crew: number; locationFees: number; mintRerolls: number; hideout: number };
   mint: { jobs: number; rerolls: number; fixerCalls: number; scouts: number };
   itemsBought: Record<string, number>;
   heistsByLocation: Partial<Record<LocationId, number>>;
@@ -328,7 +338,20 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     }
   }
 
+  if (hideoutOpen(level)) {
+    for (const id of policy.roomPriority) {
+      const hideout = useHideoutStore.getState();
+      const tier = nextRoomTier(hideout.roomTiers, id);
+      if (!tier || !roomOpen(id, level) || availableGold() < tier.cost) continue;
+      hideout.buyRoomTier(id, level);
+      campaign.spend.hideout += tier.cost;
+    }
+    const tiers = useHideoutStore.getState().roomTiers;
+    if (HIDEOUT_ROOMS.every(r => nextRoomTier(tiers, r.id) === null)) hit('allRooms');
+  }
+
   if (!marketOpen) return;
+  const bench = benchOpen(useHideoutStore.getState().roomTiers);
   let budget = Math.floor(availableGold() * policy.consumableBudgetFraction);
   for (const id of policy.itemPriority) {
     const item = MARKET_ITEMS.find(i => i.id === id);
@@ -337,9 +360,11 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     if (!itemForSale(item, level)) continue;
     const owned = useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
     if (owned || cost > budget) continue;
-    spend(cost);
-    budget -= cost;
-    campaign.spend.consumables += cost;
+    // The Bench counts as its discount only: buying in packs would change how the bot stocks up, not what the room is worth
+    const paid = bench && !item.locationIds ? Math.round(benchPackPrice(cost) / BENCH_PACK_SIZE) : cost;
+    spend(paid);
+    budget -= paid;
+    campaign.spend.consumables += paid;
     campaign.itemsBought[id] = (campaign.itemsBought[id] ?? 0) + 1;
     useInventoryStore.getState().addItem(id);
   }
@@ -356,13 +381,14 @@ export function pickLocation(policy: ShopPolicy): LocationId {
 }
 
 function pickCrew(policy: ShopPolicy, run: RunConfig): CrewMemberId[] {
-  const { unlockedIds, consecutiveHeists } = useCrewStore.getState();
+  const { unlockedIds, consecutiveHeists, restHeistsRemaining } = useCrewStore.getState();
+  const shift = crewShift(useHideoutStore.getState().roomTiers);
   const worksHere = (id: CrewMemberId) => crewWorksIn(crewMembers.find(m => m.id === id)!, run);
   // Specialists first wherever they work
   const order = [...policy.crewPriority].sort((a, b) => Number(!!crewMembers.find(m => m.id === b)!.locationId) - Number(!!crewMembers.find(m => m.id === a)!.locationId));
   return order
-    .filter(id => worksHere(id) && isCrewAvailable(id, unlockedIds, consecutiveHeists))
-    .slice(0, MAX_CREW);
+    .filter(id => worksHere(id) && isCrewAvailable(id, unlockedIds, consecutiveHeists, restHeistsRemaining, shift))
+    .slice(0, shift.maxCrew);
 }
 
 const MINT_VALUE_RUNS = 3000;
@@ -446,8 +472,8 @@ export function runCampaign(params: {
     wins: [],
     lifetimeGold: [],
     bankedGold: [],
-    milestones: { marketEntry: null, tier1: null, tier2: null, firstCrew: null, allCrew: null },
-    spend: { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0 },
+    milestones: { marketEntry: null, tier1: null, tier2: null, firstCrew: null, allCrew: null, allRooms: null },
+    spend: { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0, hideout: 0 },
     mint: { jobs: 0, rerolls: 0, fixerCalls: 0, scouts: 0 },
     itemsBought: {},
     heistsByLocation: {},
@@ -480,6 +506,7 @@ export function runCampaign(params: {
     campaign.heistsByLocation[heistLocation] = (campaign.heistsByLocation[heistLocation] ?? 0) + 1;
     const { tip } = useTipStore.getState();
     if (tip?.locationId === heistLocation) campaign.tips.taken++;
+    const inventoryBefore = inventoryCounts();
     const result = runHeist({
       profile, crew: pickCrew(policy, mint ? mintRunConfig(mint.job) : buildRunConfig(heistLocation, () => 0)), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy, tip,
       ...(mint ? { job: mint.job, rerollGold: mint.rerollGold } : {}),
@@ -497,6 +524,13 @@ export function runCampaign(params: {
     if (result.secondChance.obolsSpent > 0) sc.covered++;
     useHistoryStore.getState().recordHeist(result.record);
     useCrewStore.getState().recordHeistEnd();
+    // Own RNG stream so Workshop drops never shift the heist seeds
+    useHideoutStore.getState().afterHeist({
+      notorietyLevel: levelForXp(useNotorietyStore.getState().xp),
+      won: result.won,
+      usedItems: itemsUsed(inventoryBefore, inventoryCounts()),
+      random: mulberry32(deriveSeed(seed, 300_000 + h)),
+    });
     const xpGain = computeHeistNotoriety(result.record).total;
     useNotorietyStore.getState().awardXp(xpGain);
     campaign.xp.push(xpGain);
@@ -534,7 +568,7 @@ export interface ProgressionSummary {
   notorietyUnlocks: { label: string; reachedRate: number; heist: Dist | null }[];
   levelAt: Record<string, Dist>;
   obolsEarnedAt: Record<string, Dist>;
-  spendShare: { consumables: number; crew: number; locationFees: number; mintRerolls: number };
+  spendShare: { consumables: number; crew: number; locationFees: number; mintRerolls: number; hideout: number };
   mint: { jobsPerCampaign: number; rerollsPerJob: number; rerollGoldPerCampaign: number };
   heistShareByLocation: Partial<Record<LocationId, number>>;
   tips: { offeredPer100: number; takenRate: number; paidRate: number; goldPerCampaign: number };
@@ -577,19 +611,21 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     return { label, reachedRate: reached.length / campaigns.length, heist: reached.length ? dist(reached) : null };
   });
 
-  const totals = { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0 };
+  const totals = { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0, hideout: 0 };
   for (const c of campaigns) {
     totals.consumables += c.spend.consumables;
     totals.crew += c.spend.crew;
     totals.locationFees += c.spend.locationFees;
     totals.mintRerolls += c.spend.mintRerolls;
+    totals.hideout += c.spend.hideout;
   }
-  const spentAll = totals.consumables + totals.crew + totals.locationFees + totals.mintRerolls || 1;
+  const spentAll = totals.consumables + totals.crew + totals.locationFees + totals.mintRerolls + totals.hideout || 1;
   const spendShare = {
     consumables: totals.consumables / spentAll,
     crew: totals.crew / spentAll,
     locationFees: totals.locationFees / spentAll,
     mintRerolls: totals.mintRerolls / spentAll,
+    hideout: totals.hideout / spentAll,
   };
   const mintJobs = campaigns.reduce((s, c) => s + c.mint.jobs, 0);
   const mint = {

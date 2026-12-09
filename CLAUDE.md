@@ -78,6 +78,7 @@ export const useMyStore = create<StoreState>()(
 - `tipStore` — The active tonight-only tip and heists since the last one, persisted
 - `jobStore` — Tonight's job modifiers (not persisted); App and the sim set it from the run, act stores read it in `initGame`
 - `mintStore` — Tonight's Mint job (games + modifier), its reroll count and reroll gold, persisted
+- `hideoutStore` — Hideout room tiers and the Workshop's last drop, persisted
 
 ### Navigation
 
@@ -156,7 +157,8 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `Act2BridgeScreen` — Vault breakdown, gold calculation
 - `EscapeScreen` — Act 3 gameplay
 - `GameOverScreen` — Final summary, heist record
-- `HideoutScreen` — Hub: Crew, The Practice Table, The Ledger (opens at Notoriety L2)
+- `HideoutScreen` — Hub: Crew, Rooms, The Practice Table, The Ledger (opens at Notoriety L2)
+- `HideoutRoomsScreen` — Build Hideout room tiers (see Hideout Rooms)
 - `PracticeTableScreen` / `PracticeResultScreen` — Replay any built game from an open location with no stakes (see Practice Table)
 - `LedgerScreen` — Notoriety bar, lifetime stats (Mint escapes as "Marks in the Ledger", `mintEscapes`), Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
 - `LastPageScreen` — Chapter Six (`src/constants/lastPage.ts`), shown once on Home after the first Mint escape (`notorietyStore.lastPageSeen`). Points toward Retirement; it is not the ending
@@ -229,9 +231,15 @@ Multi-step buff actions use a phase system:
 - `__DEV__` mode: all prices set to 1 gold
 
 ### Crew Streak System
-- Crew can be used max 2 consecutive heists
-- 3rd consecutive use forces a rest (skips next heist)
-- Tracked in `consecutiveHeists` map in crewStore
+- Crew can work 2 heists in a row, then rest 2 heists; up to 2 crew per job
+- The Bunk Room changes these numbers: `crewShift(roomTiers)` in `src/utils/hideoutRules.ts` gives `maxCrew`, `maxStreak`, `restHeists`. `crewStore.recordHeistEnd`, `isCrewAvailable`, the crew picker and the sim's `pickCrew` all use it
+- Tracked in `consecutiveHeists` / `restHeistsRemaining` in crewStore
+
+### Hideout Rooms (gold sinks)
+- Rooms in `src/data/hideoutRooms.ts`: three tiers each, bought in order once the room's Notoriety level is reached; rules in `src/utils/hideoutRules.ts`; tiers in `hideoutStore` (`buyRoomTier` charges `historyStore.spendGold`)
+- **Workshop (L3):** Bench sells any non-job item in a 5-pack for the price of 4 (Market and Gear Up); Supplier drops one free item after each heist; Salvage gives each item used in a won heist a 1 in 4 chance to come back. App and the sim call `hideoutStore.afterHeist` after recording a heist, with the items used (`itemsUsed` of the inventory at launch vs now)
+- **Bunk Room (L6):** Cots (rest 1 heist), Rotation (3 in a row), Third Bunk (3 crew)
+- Sim campaigns build rooms in `ShopPolicy.roomPriority` order whenever a tier's price fits banked gold, and count the Bench as its discount only (buying packs changes how the bot stocks up, not what the room is worth)
 
 ## Coding Conventions
 
@@ -304,6 +312,7 @@ AsyncStorage keys (all stores use `createJSONStorage(() => AsyncStorage)`):
 - `card-heist:obols-v1` — Obol balance and totals
 - `card-heist:tip-v1` — Active tip and tip gap
 - `card-heist:mint-v1` — Tonight's Mint job and its rerolls
+- `card-heist:hideout-v1` — Hideout room tiers
 - `card-heist:tutorials` — tutorial seen flags
 
 Never read/write AsyncStorage directly — go through stores.
