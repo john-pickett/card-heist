@@ -78,6 +78,15 @@ const theme = {
     museum: '#281c35',
     mint: '#332b10',
   },
+  // Card back cosmetics: base fill and pattern ink
+  cardBacks: {
+    classic: { base: '#9B1C1C', ink: '#ffffff' },
+    pinstripe: { base: '#1f2a44', ink: '#c8d0e0' },
+    'bank-note': { base: '#2f5233', ink: '#cfe8b8' },
+    houndstooth: { base: '#2b2b2b', ink: '#f2efe6' },
+    gilded: { base: '#151515', ink: '#d4af37' },
+    'black-velvet': { base: '#24102a', ink: '#e3bdf0' },
+  },
   locationAccents: {
     bank: '#40916c',
     jewelry: '#5dade2',

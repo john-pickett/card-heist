@@ -28,6 +28,7 @@ import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
 import { VaultCard } from '../types/vault';
 import theme from '../theme';
+import { CardBack } from '../components/CardBack';
 import { useTableStyles } from '../hooks/useTableStyles';
 
 const SUIT_SYMBOL: Record<string, string> = {
@@ -570,29 +571,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
                 deck.length === 0 && !hasCard && { opacity: 0.35 },
               ]}
             >
-              <View style={styles.vaultBack}>
-                <View style={styles.vaultBackOuter}>
-                  <View style={styles.vaultBackInner}>
-                    <View style={styles.vaultBackPattern}>
-                      {Array.from({ length: 25 }).map((_, i) => {
-                        const row = Math.floor(i / 5);
-                        const col = i % 5;
-                        return (
-                          <Text
-                            key={i}
-                            style={[
-                              styles.vaultBackDiamond,
-                              { opacity: (row + col) % 2 === 0 ? 0.85 : 0.2 },
-                            ]}
-                          >
-                            ◆
-                          </Text>
-                        );
-                      })}
-                    </View>
-                  </View>
-                </View>
-              </View>
+              <CardBack width={72} />
             </Animated.View>
 
             {/* Front face */}
@@ -886,45 +865,6 @@ const baseStyles = StyleSheet.create({
     position: 'absolute',
     top: 0,
     left: 0,
-  },
-  vaultBack: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: theme.colors.cardBack,
-    borderRadius: theme.radii.md,
-    padding: theme.spacing.five,
-  },
-  vaultBackOuter: {
-    flex: 1,
-    borderWidth: theme.borderWidths.medium,
-    borderColor: theme.colors.text75,
-    borderRadius: theme.radii.r5,
-    padding: theme.spacing.two,
-  },
-  vaultBackInner: {
-    flex: 1,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.text40,
-    borderRadius: theme.radii.xs,
-    overflow: 'hidden',
-  },
-  vaultBackPattern: {
-    flex: 1,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignContent: 'center',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  vaultBackDiamond: {
-    width: '20%',
-    textAlign: 'center',
-    fontSize: theme.fontSizes.s,
-    color: theme.colors.textPrimary,
-    lineHeight: 16,
   },
   cardDisplay: {
     backgroundColor: theme.colors.cardFace,

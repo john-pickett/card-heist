@@ -5,7 +5,8 @@ import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHideoutStore } from '../store/hideoutStore';
 import { bestOpenLocation } from '../utils/tips';
 import { HIDEOUT_ROOMS } from '../data/hideoutRooms';
-import { GearId, HideoutRoomId } from '../types/hideout';
+import { CardBackId, GearId, HideoutRoomId } from '../types/hideout';
+import { cosmeticsForSale } from '../utils/trophyRules';
 import { CREW_GEAR, getGear } from '../data/crewGear';
 import { BENCH_PACK_SIZE, benchOpen, benchPackPrice, canBuyGear, crewShift, itemsUsed, nextRoomTier, roomOpen } from '../utils/hideoutRules';
 import { useHistoryStore } from '../store/historyStore';
@@ -287,6 +288,8 @@ export interface ShopPolicy {
   roomPriority: HideoutRoomId[];
   // Armory gear bought in this order once the Armory is built, under the same fee reserve; counted as hideout spend
   gearPriority: GearId[];
+  // Once no room tier or gear piece is left to buy, buy Trophy Room cosmetics cheapest first under the same reserve
+  buyCosmetics: boolean;
 }
 
 // Retry whenever possible; save up for buyouts on big hauls
@@ -302,6 +305,7 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   mintRerolls: { rerollBelow: -800, maxPrice: 1_000 },
   roomPriority: ['workshop', 'planning-room', 'bunk-room', 'armory'],
   gearPriority: ['signet-ring', 'gold-watch', 'field-notebook', 'pocket-mirror', 'velvet-tray', 'grappling-line', 'sleight-glove', 'lucky-coin', 'second-ear', 'scanner-radio', 'tension-wrench', 'marked-deck'],
+  buyCosmetics: true,
 };
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew' | 'allRooms';
@@ -313,7 +317,7 @@ export interface CampaignResult {
   lifetimeGold: number[];
   bankedGold: number[];
   milestones: Record<Milestone, number | null>;
-  spend: { consumables: number; crew: number; locationFees: number; mintRerolls: number; hideout: number };
+  spend: { consumables: number; crew: number; locationFees: number; mintRerolls: number; hideout: number; cosmetics: number };
   mint: { jobs: number; rerolls: number; fixerCalls: number; scouts: number };
   itemsBought: Record<string, number>;
   heistsByLocation: Partial<Record<LocationId, number>>;
@@ -384,8 +388,14 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
       hideout.buyGear(id);
       campaign.spend.hideout += cost;
     }
-    const tiers = useHideoutStore.getState().roomTiers;
-    if (HIDEOUT_ROOMS.every(r => nextRoomTier(tiers, r.id) === null)) hit('allRooms');
+    const { roomTiers: tiers, ownedGear } = useHideoutStore.getState();
+    const roomsDone = HIDEOUT_ROOMS.every(r => nextRoomTier(tiers, r.id) === null);
+    if (roomsDone) hit('allRooms');
+    const hiredCrew = useCrewStore.getState().unlockedIds;
+    const gearDone = policy.gearPriority.every(id => !canBuyGear({ tiers, ownedGear, hiredCrew, id }));
+    if (policy.buyCosmetics && roomsDone && gearDone) {
+      buyCosmetics(campaign, reserve);
+    }
   }
 
   if (!marketOpen) return;
@@ -405,6 +415,18 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     campaign.spend.consumables += paid;
     campaign.itemsBought[id] = (campaign.itemsBought[id] ?? 0) + 1;
     useInventoryStore.getState().addItem(id);
+  }
+}
+
+function buyCosmetics(campaign: CampaignResult, reserve: number): void {
+  const hideout = useHideoutStore.getState();
+  const offers = cosmeticsForSale({ trophies: hideout.trophies, cardBacks: hideout.cardBacks, records: useHistoryStore.getState().records });
+  for (const offer of offers) {
+    if (availableGold() - offer.cost < reserve) break;
+    const bought = offer.kind === 'trophy'
+      ? useHideoutStore.getState().buyTrophy(offer.id as LocationId)
+      : useHideoutStore.getState().buyCardBack(offer.id as CardBackId);
+    if (bought) campaign.spend.cosmetics += offer.cost;
   }
 }
 
@@ -511,7 +533,7 @@ export function runCampaign(params: {
     lifetimeGold: [],
     bankedGold: [],
     milestones: { marketEntry: null, tier1: null, tier2: null, firstCrew: null, allCrew: null, allRooms: null },
-    spend: { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0, hideout: 0 },
+    spend: { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0, hideout: 0, cosmetics: 0 },
     mint: { jobs: 0, rerolls: 0, fixerCalls: 0, scouts: 0 },
     itemsBought: {},
     heistsByLocation: {},
@@ -649,21 +671,23 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     return { label, reachedRate: reached.length / campaigns.length, heist: reached.length ? dist(reached) : null };
   });
 
-  const totals = { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0, hideout: 0 };
+  const totals = { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0, hideout: 0, cosmetics: 0 };
   for (const c of campaigns) {
     totals.consumables += c.spend.consumables;
     totals.crew += c.spend.crew;
     totals.locationFees += c.spend.locationFees;
     totals.mintRerolls += c.spend.mintRerolls;
     totals.hideout += c.spend.hideout;
+    totals.cosmetics += c.spend.cosmetics;
   }
-  const spentAll = totals.consumables + totals.crew + totals.locationFees + totals.mintRerolls + totals.hideout || 1;
+  const spentAll = totals.consumables + totals.crew + totals.locationFees + totals.mintRerolls + totals.hideout + totals.cosmetics || 1;
   const spendShare = {
     consumables: totals.consumables / spentAll,
     crew: totals.crew / spentAll,
     locationFees: totals.locationFees / spentAll,
     mintRerolls: totals.mintRerolls / spentAll,
     hideout: totals.hideout / spentAll,
+    cosmetics: totals.cosmetics / spentAll,
   };
   const mintJobs = campaigns.reduce((s, c) => s + c.mint.jobs, 0);
   const mint = {

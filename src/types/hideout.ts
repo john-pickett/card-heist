@@ -1,4 +1,5 @@
 import { CrewMemberId } from './crew';
+import { LocationId } from './location';
 
 export type HideoutRoomId = 'workshop' | 'bunk-room' | 'planning-room' | 'armory';
 
@@ -48,4 +49,30 @@ export interface CrewShift {
   maxCrew: number;
   maxStreak: number;
   restHeists: number;
+}
+
+export type CardBackId = 'classic' | 'pinstripe' | 'bank-note' | 'houndstooth' | 'gilded' | 'black-velvet';
+
+export interface CardBackDesign {
+  id: CardBackId;
+  name: string;
+  glyph: string;
+  // Alternate glyphs fade in a checkerboard; otherwise every glyph is drawn the same
+  checker: boolean;
+  cost: number;
+}
+
+// A display piece for the Trophy Room shelf; one per location, bought after the first win there
+export interface TrophyPiece {
+  locationId: LocationId;
+  name: string;
+  icon: string;
+  flavor: string;
+  cost: number;
+}
+
+export interface LocationTrophy {
+  locationId: LocationId;
+  wins: number;
+  bestHaul: number;
 }

@@ -2,8 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { getGear } from '../data/crewGear';
-import { GearId, HideoutRoomId, WorkshopDrop } from '../types/hideout';
+import { getCardBack, getTrophyPiece } from '../data/cosmetics';
+import { CardBackId, GearId, HideoutRoomId, WorkshopDrop } from '../types/hideout';
+import { LocationId } from '../types/location';
 import { canBuyGear, gearOnJob, nextRoomTier, RoomTiers, roomOpen, roomTier, workshopReturns } from '../utils/hideoutRules';
+import { canBuyTrophy, cardBackOwned } from '../utils/trophyRules';
 import { useCrewStore } from './crewStore';
 import { useHistoryStore } from './historyStore';
 import { useInventoryStore } from './inventoryStore';
@@ -13,8 +16,16 @@ interface HideoutState {
   ownedGear: GearId[];
   // What the Workshop left after the last heist, shown on its card
   lastDrop: WorkshopDrop | null;
+  // Trophy Room display pieces bought, by location
+  trophies: LocationId[];
+  // Card backs bought; House Red is always owned
+  cardBacks: CardBackId[];
+  cardBack: CardBackId;
   buyRoomTier: (id: HideoutRoomId, notorietyLevel: number) => boolean;
   buyGear: (id: GearId) => boolean;
+  buyTrophy: (id: LocationId) => boolean;
+  buyCardBack: (id: CardBackId) => boolean;
+  selectCardBack: (id: CardBackId) => void;
   // The Workshop's Supplier and Salvage put their items in the inventory
   afterHeist: (params: { notorietyLevel: number; won: boolean; usedItems: Record<string, number>; random?: () => number }) => WorkshopDrop;
   applyDrop: (drop: WorkshopDrop) => void;
@@ -27,6 +38,9 @@ export const useHideoutStore = create<HideoutState>()(
       roomTiers: {},
       ownedGear: [],
       lastDrop: null,
+      trophies: [],
+      cardBacks: [],
+      cardBack: 'classic',
 
       buyRoomTier: (id, notorietyLevel) => {
         const { roomTiers } = get();
@@ -50,6 +64,32 @@ export const useHideoutStore = create<HideoutState>()(
         return true;
       },
 
+      buyTrophy: id => {
+        const { trophies } = get();
+        const history = useHistoryStore.getState();
+        if (!canBuyTrophy(id, trophies, history.records)) return false;
+        const cost = getTrophyPiece(id).cost;
+        if (history.lifetimeGold - history.spentGold < cost) return false;
+        history.spendGold(cost);
+        set({ trophies: [...trophies, id] });
+        return true;
+      },
+
+      buyCardBack: id => {
+        const { cardBacks } = get();
+        if (cardBackOwned(id, cardBacks)) return false;
+        const cost = getCardBack(id).cost;
+        const history = useHistoryStore.getState();
+        if (history.lifetimeGold - history.spentGold < cost) return false;
+        history.spendGold(cost);
+        set({ cardBacks: [...cardBacks, id], cardBack: id });
+        return true;
+      },
+
+      selectCardBack: id => {
+        if (cardBackOwned(id, get().cardBacks)) set({ cardBack: id });
+      },
+
       afterHeist: ({ notorietyLevel, won, usedItems, random }) => {
         const drop = workshopReturns({ tiers: get().roomTiers, notorietyLevel, won, usedItems, random });
         get().applyDrop(drop);
@@ -63,7 +103,7 @@ export const useHideoutStore = create<HideoutState>()(
         set({ lastDrop: drop.supplied || drop.salvaged.length ? drop : null });
       },
 
-      resetHideout: () => set({ roomTiers: {}, ownedGear: [], lastDrop: null }),
+      resetHideout: () => set({ roomTiers: {}, ownedGear: [], lastDrop: null, trophies: [], cardBacks: [], cardBack: 'classic' }),
     }),
     {
       name: 'card-heist:hideout-v1',

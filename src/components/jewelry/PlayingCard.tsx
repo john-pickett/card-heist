@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { Card } from '../../types/card';
 import theme from '../../theme';
+import { CardBack } from '../CardBack';
 
 const SUIT_SYMBOL: Record<Card['suit'], string> = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
 const RED = new Set<Card['suit']>(['hearts', 'diamonds']);
@@ -21,7 +22,7 @@ export function PlayingCard({ card, faceDown = false, width, corner = false, sty
   if (faceDown) {
     return (
       <View style={[styles.card, styles.back, { width, height }, style]}>
-        <View style={styles.backInner} />
+        <CardBack width={width} />
         {children}
       </View>
     );
@@ -58,16 +59,7 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.cardBorder,
   },
   back: {
-    backgroundColor: theme.colors.cardBack,
     borderColor: theme.colors.cardBorderSubtle,
-    padding: theme.spacing.xs,
-  },
-  backInner: {
-    flex: 1,
-    alignSelf: 'stretch',
-    borderRadius: theme.radii.sm,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.text50,
   },
   corner: {
     flexDirection: 'row',

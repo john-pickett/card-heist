@@ -5,13 +5,15 @@ import { HideoutCrewScreen } from './HideoutCrewScreen';
 import { HideoutRoomsScreen } from './HideoutRoomsScreen';
 import { LedgerScreen } from './LedgerScreen';
 import { PracticeTableScreen } from './PracticeTableScreen';
+import { TrophyRoomScreen } from './TrophyRoomScreen';
 import { PracticeGame } from '../utils/practice';
 
-export type HideoutView = 'home' | 'crew' | 'rooms' | 'ledger' | 'practice';
+export type HideoutView = 'home' | 'crew' | 'rooms' | 'trophies' | 'ledger' | 'practice';
 
 const BUTTONS: { id: HideoutView; label: string; subtitle: string }[] = [
   { id: 'crew', label: 'Crew', subtitle: 'Hire and manage your crew' },
   { id: 'rooms', label: 'Rooms', subtitle: 'Build out the Workshop, the Planning Room, the Bunk Room and the Armory' },
+  { id: 'trophies', label: 'The Trophy Room', subtitle: 'Your best scores on the shelf, and a deck worth dealing' },
   { id: 'practice', label: 'The Practice Table', subtitle: 'Play any game you know, with nothing on the line' },
   { id: 'ledger', label: 'The Ledger', subtitle: 'Your record, your name, your story so far' },
 ];
@@ -26,6 +28,7 @@ export function HideoutScreen({ initialView = 'home', onStartPractice }: Props) 
 
   if (view === 'crew') return <HideoutCrewScreen onBack={() => setView('home')} />;
   if (view === 'rooms') return <HideoutRoomsScreen onBack={() => setView('home')} />;
+  if (view === 'trophies') return <TrophyRoomScreen onBack={() => setView('home')} />;
   if (view === 'ledger') return <LedgerScreen onBack={() => setView('home')} />;
   if (view === 'practice') return <PracticeTableScreen onBack={() => setView('home')} onPlay={onStartPractice} />;
 
