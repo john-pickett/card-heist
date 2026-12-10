@@ -1,3 +1,4 @@
+import { bankrollRun } from '../utils/bankroll';
 import { buildRunConfig } from '../data/locations';
 import { HeistTip } from '../types/tip';
 import { tipPayout } from '../utils/tips';
@@ -537,11 +538,14 @@ export function runHeist(params: {
   // Tonight's Mint job and the gold spent rerolling it; without one the Mint rolls a job
   job?: MintJob;
   rerollGold?: number;
+  // Gold staked to play the job Bankrolled (every game's heat, a bigger cut)
+  bankroll?: number;
 }): HeistResult {
   const { profile, crew, seed, clock, locationId = 'bank', obolPolicy = NO_OBOL_POLICY, tip = null } = params;
   // Own RNG stream so rolling the run never shifts the per-act seeds
   const rolled = buildRunConfig(locationId, mulberry32(deriveSeed(seed, 0)), params.job);
-  const run = params.modifiers ? { ...rolled, modifiers: params.modifiers } : rolled;
+  const forced = params.modifiers ? { ...rolled, modifiers: params.modifiers } : rolled;
+  const run = params.bankroll ? bankrollRun(forced, params.bankroll) : forced;
   useCrewStore.getState().setActiveHeistCrew(crew);
   useJobStore.getState().setModifiers(run.modifiers ?? []);
   const act1Start = clock.now();
@@ -581,6 +585,7 @@ export function runHeist(params: {
     totalScore: haul,
     won,
     jinxActive: crew.includes('jinx'),
+    bankrolled: !!run.bankroll,
   });
   const tipGold = tipPayout(tip, run.locationId, won);
 
@@ -598,6 +603,7 @@ export function runHeist(params: {
     ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
     ...(run.modifiers?.length ? { modifiers: run.modifiers } : {}),
     ...(params.rerollGold ? { rerollGold: params.rerollGold } : {}),
+    ...(run.bankroll ? { bankroll: run.bankroll } : {}),
     ...(!won && gearActive('lucky-coin', crew) ? { luckyCoinApplied: true } : {}),
     durationMs: clock.now() - act1Start,
   };

@@ -1,3 +1,4 @@
+import { bankrollStake } from '../utils/bankroll';
 import { crewMembers } from '../data/crew';
 import { buildRunConfig, getLocation, isLocationPlayable, LOCATIONS, mintRunConfig, openLocations } from '../data/locations';
 import { MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
@@ -290,6 +291,8 @@ export interface ShopPolicy {
   gearPriority: GearId[];
   // Once no room tier or gear piece is left to buy, buy Trophy Room cosmetics cheapest first under the same reserve
   buyCosmetics: boolean;
+  // Bankroll a job when this share of the last BANKROLL_WINDOW heists were won and the stake fits the fee budget; null never does
+  bankrollWinRate: number | null;
 }
 
 // Retry whenever possible; save up for buyouts on big hauls
@@ -306,7 +309,10 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
   roomPriority: ['workshop', 'planning-room', 'bunk-room', 'armory'],
   gearPriority: ['signet-ring', 'gold-watch', 'field-notebook', 'pocket-mirror', 'velvet-tray', 'grappling-line', 'sleight-glove', 'lucky-coin', 'second-ear', 'scanner-radio', 'tension-wrench', 'marked-deck'],
   buyCosmetics: true,
+  bankrollWinRate: 0.8,
 };
+
+const BANKROLL_WINDOW = 10;
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew' | 'allRooms';
 export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'firstCrew', 'allCrew', 'allRooms'];
@@ -326,6 +332,8 @@ export interface CampaignResult {
   obolsEarned: number[];
   secondChance: { losses: number; covered: number; retries: number; retryEscapes: number; buyouts: number; obolsSpent: number };
   tips: { offered: number; taken: number; paid: number; gold: number };
+  // Bankrolled jobs: count, wins, gold staked, and the extra cut paid on wins
+  bankroll: { jobs: number; wins: number; staked: number; bonusGold: number };
 }
 
 // Notoriety levels that unlock a location, e.g. { level: 4, label: 'L4 jewelry' }
@@ -428,6 +436,16 @@ function buyCosmetics(campaign: CampaignResult, reserve: number): void {
       : useHideoutStore.getState().buyCardBack(offer.id as CardBackId);
     if (bought) campaign.spend.cosmetics += offer.cost;
   }
+}
+
+// The stake to put up tonight, or 0: only on a hot streak, and only when fee and stake fit the fee budget
+function chooseBankroll(policy: ShopPolicy, campaign: CampaignResult, fee: number): number {
+  if (policy.bankrollWinRate === null || campaign.wins.length < BANKROLL_WINDOW) return 0;
+  const recent = campaign.wins.slice(-BANKROLL_WINDOW);
+  if (recent.filter(Boolean).length / BANKROLL_WINDOW < policy.bankrollWinRate) return 0;
+  const stake = bankrollStake(recentPayouts(useHistoryStore.getState().records));
+  // The fee is already paid, so the budget is measured against gold before it
+  return fee + stake <= (availableGold() + fee) * policy.maxFeeShare ? stake : 0;
 }
 
 export function pickLocation(policy: ShopPolicy): LocationId {
@@ -542,6 +560,7 @@ export function runCampaign(params: {
     obolsEarned: [],
     secondChance: { losses: 0, covered: 0, retries: 0, retryEscapes: 0, buyouts: 0, obolsSpent: 0 },
     tips: { offered: 0, taken: 0, paid: 0, gold: 0 },
+    bankroll: { jobs: 0, wins: 0, staked: 0, bonusGold: 0 },
   };
 
   for (let h = 0; h < heists; h++) {
@@ -563,6 +582,12 @@ export function runCampaign(params: {
       spend(fee);
       campaign.spend.locationFees += fee;
     }
+    const stake = chooseBankroll(policy, campaign, fee);
+    if (stake > 0) {
+      spend(stake);
+      campaign.bankroll.jobs++;
+      campaign.bankroll.staked += stake;
+    }
     campaign.heistsByLocation[heistLocation] = (campaign.heistsByLocation[heistLocation] ?? 0) + 1;
     const { tip } = useTipStore.getState();
     if (tip?.locationId === heistLocation) campaign.tips.taken++;
@@ -570,7 +595,12 @@ export function runCampaign(params: {
     const result = runHeist({
       profile, crew: pickCrew(policy, mint ? mintRunConfig(mint.job) : buildRunConfig(heistLocation, () => 0)), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy, tip,
       ...(mint ? { job: mint.job, rerollGold: mint.rerollGold } : {}),
+      ...(stake > 0 ? { bankroll: stake } : {}),
     });
+    if (stake > 0 && result.won) {
+      campaign.bankroll.wins++;
+      campaign.bankroll.bonusGold += result.payoutGold - result.haul;
+    }
     if (result.tipGold > 0) {
       campaign.tips.paid++;
       campaign.tips.gold += result.tipGold;
@@ -628,10 +658,12 @@ export interface ProgressionSummary {
   notorietyUnlocks: { label: string; reachedRate: number; heist: Dist | null }[];
   levelAt: Record<string, Dist>;
   obolsEarnedAt: Record<string, Dist>;
-  spendShare: { consumables: number; crew: number; locationFees: number; mintRerolls: number; hideout: number };
+  spendShare: { consumables: number; crew: number; locationFees: number; mintRerolls: number; hideout: number; cosmetics: number };
   mint: { jobsPerCampaign: number; rerollsPerJob: number; rerollGoldPerCampaign: number };
   heistShareByLocation: Partial<Record<LocationId, number>>;
   tips: { offeredPer100: number; takenRate: number; paidRate: number; goldPerCampaign: number };
+  // Net gold per job = extra cut on wins minus the stake (heat's cost to the haul is not separated out here; see scripts/sim/bankroll.ts)
+  bankroll: { jobsPer100: number; winRate: number; stakePerJob: number; bonusPerJob: number };
   itemsBoughtPerCampaign: Record<string, number>;
 }
 
@@ -746,6 +778,16 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
         takenRate: offered ? taken / offered : 0,
         paidRate: taken ? sum(c => c.tips.paid) / taken : 0,
         goldPerCampaign: sum(c => c.tips.gold) / campaigns.length,
+      };
+    })(),
+    bankroll: (() => {
+      const sum = (f: (c: CampaignResult) => number) => campaigns.reduce((s, c) => s + f(c), 0);
+      const jobs = sum(c => c.bankroll.jobs);
+      return {
+        jobsPer100: (jobs / (campaigns.length * heists)) * 100,
+        winRate: jobs ? sum(c => c.bankroll.wins) / jobs : 0,
+        stakePerJob: jobs ? sum(c => c.bankroll.staked) / jobs : 0,
+        bonusPerJob: jobs ? sum(c => c.bankroll.bonusGold) / jobs : 0,
       };
     })(),
     itemsBoughtPerCampaign,

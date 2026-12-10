@@ -1,5 +1,6 @@
 import { CHASE_CLEAN_POLICE_TRICKS, DISGUISE_PASS_SCORE, DISGUISE_SHARP_OVER } from '../constants/casinoBalance';
 import { SHOWROOM_FAST_MS } from '../constants/jewelryBalance';
+import { BANKROLL_XP_BONUS } from '../constants/bankrollBalance';
 import { crewMembers } from '../data/crew';
 import { LOCATIONS } from '../data/locations';
 import { BLACK_MARKET_LEVEL, MARKET_TIER_IDS, MARKET_TIER_LEVELS } from '../data/marketItems';
@@ -39,7 +40,7 @@ const RANKS: { level: number; title: string }[] = [
   { level: 20, title: 'Legend' },
 ];
 
-export type NotorietyInput = Pick<HeistRecord, 'locationId' | 'won' | 'act1' | 'act2' | 'act3' | 'luckyCoinApplied'>;
+export type NotorietyInput = Pick<HeistRecord, 'locationId' | 'won' | 'act1' | 'act2' | 'act3' | 'luckyCoinApplied' | 'bankroll'>;
 
 export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown {
   const base = Math.round(NOTORIETY_BASE_XP[heist.locationId] * (heist.won || heist.luckyCoinApplied ? 1 : CAUGHT_XP_RATE));
@@ -93,7 +94,9 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
     }
   }
 
-  return { base, fastBreakIn, perfectHits, cleanEscape, total: base + fastBreakIn + perfectHits + cleanEscape };
+  const earned = base + fastBreakIn + perfectHits + cleanEscape;
+  const bankroll = heist.won && heist.bankroll ? Math.round(earned * BANKROLL_XP_BONUS) : 0;
+  return { base, fastBreakIn, perfectHits, cleanEscape, bankroll, total: earned + bankroll };
 }
 
 export function xpForLevel(level: number): number {

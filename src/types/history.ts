@@ -208,5 +208,6 @@ export interface HeistRecord {
   modifiers?: JobModifierId[]; // job modifiers in play; absent when there were none
   rerollGold?: number; // gold spent rerolling this Mint job; absent when it was never rerolled
   luckyCoinApplied?: boolean; // Jinx's Lucky Coin paid full base Notoriety on a lost heist
+  bankroll?: number; // gold staked on a Bankrolled job; absent on a normal one
   durationMs: number;
 }

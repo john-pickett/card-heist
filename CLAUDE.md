@@ -109,11 +109,18 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 
 ### Job Modifiers ("heat")
 
-- One per game in `src/data/jobModifiers.ts`, numbers in `src/constants/modifierBalance.ts`. The Mint's `buildRunConfig` rolls one onto `RunConfig.modifiers`; Bankrolled jobs will reuse them
+- One per game in `src/data/jobModifiers.ts`, numbers in `src/constants/modifierBalance.ts`. The Mint's `buildRunConfig` rolls one onto `RunConfig.modifiers`; Bankrolled jobs turn on every game's
 - App's `setRun` and the sim's `runHeist` copy the run's modifiers into `jobStore`. Each act store reads `modifierActive(id)` in `initGame` and copies the changed number into its own state (e.g. `passScore`, `poolSize`, `appraiserActive`); screens and bots read that state, never the modifier
 - Prefer modifiers that only move starting numbers. The Disguise pass mark and The Appraiser also reach the payout (`computeDisguisePayout`'s `passScore`, `jewelHandGold`)
 - Recorded on `HeistRecord.modifiers`; named on the bridges (`HeatNotice`) and Game Over
 - A new game needs at least one modifier, wired into its store's `initGame`, with a case in `src/store/__tests__/jobModifiers.test.ts`
+
+### Bankrolled Jobs (paid risk)
+- A **Bankroll it** toggle on each open Job Board card (`LocationCard`'s `bankroll` option, state in `JobBoardList`); App's `beginHeistAt(id, bankrolled)` charges the fee plus the stake
+- Rules in `src/utils/bankroll.ts`, numbers in `src/constants/bankrollBalance.ts`. `bankrollStake` = half the median of `recentPayouts` (floor 250, rounded to 250). `bankrollRun` adds every game's heat (`bankrollModifiers`; a Mint job keeps its rolled one) and sets `RunConfig.bankroll` to the stake
+- A win pays the haul ×1.5 (`computeHeistPayout`'s `bankrolled`) and +50% Notoriety (`NotorietyBreakdown.bankroll`); a loss pays the usual rate and the stake is gone. Tip gold is never multiplied. Cancelling in Act 1 refunds the stake with the fee. Second Chance works as usual
+- Recorded as `HeistRecord.bankroll`. `recentPayouts` counts a won Bankrolled job at its usual cut, so stakes and tips never feed on the bonus
+- Sim: `runHeist`'s `bankroll` stake; campaigns bankroll with `ShopPolicy.bankrollWinRate` (0.8 of the last 10 won, fee + stake within `maxFeeShare`). `scripts/sim/bankroll.ts` compares paired plain and Bankrolled heists per location (`--crew`, `--stake-rate`)
 
 ### Tonight's Mint Job
 - `mintStore` holds a `MintJob` (`rollMintJob` in `locations.ts`) from the moment it's shown until a Mint heist starts with it (`takeJob`); leaving never rerolls it for free

@@ -5,7 +5,7 @@ import { LocationId } from '../types/location';
 import theme from '../theme';
 
 interface Props {
-  onSelect: (id: LocationId) => void;
+  onSelect: (id: LocationId, bankrolled: boolean) => void;
   onBack: () => void;
 }
 

@@ -19,6 +19,7 @@ import { HeistTip } from '../types/tip';
 import { WorkshopDrop } from '../types/hideout';
 import { workshopDropText } from '../utils/hideoutRules';
 import { SafeStatus } from '../types/tumblers';
+import { BANKROLL_PAYOUT_MULTIPLIER } from '../constants/bankrollBalance';
 import theme from '../theme';
 
 type Act2VaultResult = {
@@ -47,6 +48,8 @@ interface Props {
   modifiers?: JobModifierId[];
   entryFee: number;
   rerollGold?: number;
+  // Gold staked on a Bankrolled job
+  bankroll?: number;
   tip: HeistTip | null;
   workshopDrop?: WorkshopDrop | null;
   totalGoldWon: number;
@@ -112,6 +115,7 @@ export function GameOverScreen({
   modifiers = [],
   entryFee,
   rerollGold = 0,
+  bankroll = 0,
   tip,
   workshopDrop = null,
   totalGoldWon,
@@ -224,13 +228,19 @@ export function GameOverScreen({
                 <Text style={styles.statValue}>+{notoriety.breakdown.cleanEscape}</Text>
               </View>
             )}
+            {notoriety.breakdown.bankroll > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Bankrolled job</Text>
+                <Text style={styles.statValue}>+{notoriety.breakdown.bankroll}</Text>
+              </View>
+            )}
             <View style={styles.statRow}>
               <Text style={styles.statLabel}>Total</Text>
               <Text style={styles.statGold}>+{notoriety.breakdown.total} XP</Text>
             </View>
           </View>
         )}
-        {(payoutMultiplier !== 1 || entryFee > 0 || modifiers.length > 0) && (
+        {(payoutMultiplier !== 1 || entryFee > 0 || modifiers.length > 0 || bankroll > 0) && (
           <View style={styles.section}>
             {mintRates && (
               <>
@@ -260,6 +270,18 @@ export function GameOverScreen({
               <View style={styles.statRow}>
                 <Text style={styles.statLabel}>Crew expenses (paid up front)</Text>
                 <Text style={styles.statValue}>−{entryFee} gold</Text>
+              </View>
+            )}
+            {bankroll > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>💰 Bankroll stake (paid up front)</Text>
+                <Text style={styles.statValue}>−{bankroll} gold</Text>
+              </View>
+            )}
+            {bankroll > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Bankrolled cut</Text>
+                <Text style={styles.statValue}>{won ? `×${BANKROLL_PAYOUT_MULTIPLIER}` : 'Stake lost'}</Text>
               </View>
             )}
             {rerollGold > 0 && (

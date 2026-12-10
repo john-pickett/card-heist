@@ -1,3 +1,4 @@
+import { BANKROLL_PAYOUT_MULTIPLIER } from '../constants/bankrollBalance';
 import {
   TIP_CHANCE,
   TIP_GOLD_PER_MULTIPLIER,
@@ -24,12 +25,15 @@ export function tipCandidates(level: number): LocationId[] {
   return openLocations(level).filter(id => id !== 'mint' && getLocation(id).notorietyLevel < bestLevel);
 }
 
-// Haul payouts of the last few heists, without any tip gold they carried
-export function recentPayouts(records: Pick<HeistRecord, 'totalGold' | 'tipBonus'>[]): number[] {
-  return records.slice(-TIP_PAYOUT_WINDOW).map(r => r.totalGold - (r.tipBonus ?? 0));
+// Haul payouts of the last few heists, without any tip gold they carried; a won Bankrolled job counts at its usual cut
+export function recentPayouts(records: (Pick<HeistRecord, 'totalGold' | 'tipBonus' | 'bankroll'> & { won?: boolean })[]): number[] {
+  return records.slice(-TIP_PAYOUT_WINDOW).map(r => {
+    const haul = r.totalGold - (r.tipBonus ?? 0);
+    return r.bankroll && r.won ? Math.round(haul / BANKROLL_PAYOUT_MULTIPLIER) : haul;
+  });
 }
 
-function median(values: number[]): number {
+export function median(values: number[]): number {
   if (values.length === 0) return 0;
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);

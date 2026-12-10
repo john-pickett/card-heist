@@ -5,6 +5,7 @@ import { MINT_ACT1_SCORE_FACTOR, MINT_ACT2_SCORE_FACTOR } from '../constants/min
 import { CombinationVault } from '../types/combination';
 import { combinationVaultResult } from './combinationRules';
 import { passesTripwires, tripwiresBaseBonus } from './tripwiresRules';
+import { BANKROLL_PAYOUT_MULTIPLIER } from '../constants/bankrollBalance';
 import { getLocation } from '../data/locations';
 import { JewelCase } from '../types/jewelCases';
 import { LocationId, RunConfig } from '../types/location';
@@ -298,9 +299,10 @@ export function computeHeistPayout(params: {
   totalScore: number;
   won: boolean;
   jinxActive: boolean;
+  bankrolled?: boolean;
 }): { payoutGold: number; jinxApplied: boolean } {
-  const { totalScore, won, jinxActive } = params;
-  if (won) return { payoutGold: totalScore, jinxApplied: false };
+  const { totalScore, won, jinxActive, bankrolled = false } = params;
+  if (won) return { payoutGold: bankrolled ? Math.round(totalScore * BANKROLL_PAYOUT_MULTIPLIER) : totalScore, jinxApplied: false };
   const jinxApplied = jinxActive;
   const rate = jinxApplied ? JINX_LOSS_PAYOUT_RATE : LOSS_PAYOUT_RATE;
   return { payoutGold: Math.round(totalScore * rate), jinxApplied };

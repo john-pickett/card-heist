@@ -4,6 +4,8 @@ import { VARIANT_NAMES } from '../data/locations';
 import { TIP_HEADLINE, tipStory } from '../constants/tipStories';
 import { HeistLocation, LocationStatus } from '../types/location';
 import { HeistTip } from '../types/tip';
+import { JobModifier } from '../types/jobModifier';
+import { BANKROLL_PAYOUT_MULTIPLIER, BANKROLL_XP_BONUS } from '../constants/bankrollBalance';
 import { rankTitle } from '../utils/notoriety';
 import theme from '../theme';
 
@@ -17,6 +19,15 @@ interface Props {
   onPress?: () => void;
   // Shown in place of the games line (tonight's Mint job)
   jobPanel?: React.ReactNode;
+  bankroll?: BankrollOption;
+}
+
+export interface BankrollOption {
+  on: boolean;
+  stake: number;
+  // Every game's heat for this job
+  heat: JobModifier[];
+  onToggle: () => void;
 }
 
 const MAX_RISK = 5;
@@ -27,7 +38,7 @@ function gamesLine(location: HeistLocation): string {
   return [act1[0], act2[0], act3[0]].map(v => VARIANT_NAMES[v]).join(' · ');
 }
 
-export function LocationCard({ location, status, canAfford, tip, upcomingTip, onPress, jobPanel }: Props) {
+export function LocationCard({ location, status, canAfford, tip, upcomingTip, onPress, jobPanel, bankroll }: Props) {
   const accent = theme.locationAccents[location.id];
   const selectable = status === 'open' && canAfford && !!onPress;
   const risk = '★'.repeat(location.riskStars) + '☆'.repeat(MAX_RISK - location.riskStars);
@@ -38,7 +49,9 @@ export function LocationCard({ location, status, canAfford, tip, upcomingTip, on
       : status === 'coming-soon'
         ? 'Scouted. The crew is still planning this one.'
         : !canAfford
-          ? `Need ${location.entryFee.toLocaleString()} gold for crew expenses`
+          ? bankroll?.on
+            ? `Need ${(location.entryFee + bankroll.stake).toLocaleString()} gold for crew expenses and the stake`
+            : `Need ${location.entryFee.toLocaleString()} gold for crew expenses`
           : null;
 
   return (
@@ -81,6 +94,27 @@ export function LocationCard({ location, status, canAfford, tip, upcomingTip, on
           </Text>
         </View>
       </View>
+
+      {status === 'open' && bankroll && (
+        <View style={[styles.bankroll, bankroll.on && styles.bankrollOn]}>
+          <TouchableOpacity style={styles.bankrollToggle} onPress={bankroll.onToggle} activeOpacity={0.75}>
+            <Text style={styles.bankrollBox}>{bankroll.on ? '☑' : '☐'}</Text>
+            <Text style={styles.bankrollLabel}>💰 Bankroll it · stake {bankroll.stake.toLocaleString()} gold</Text>
+          </TouchableOpacity>
+          {bankroll.on && (
+            <>
+              {bankroll.heat.map(m => (
+                <Text key={m.id} style={styles.bankrollHeat}>
+                  🔥 {m.name} ({VARIANT_NAMES[m.variant]}): {m.effect}
+                </Text>
+              ))}
+              <Text style={styles.bankrollTerms}>
+                Get out: haul ×{BANKROLL_PAYOUT_MULTIPLIER} and +{Math.round(BANKROLL_XP_BONUS * 100)}% Notoriety. Get caught: the stake is gone.
+              </Text>
+            </>
+          )}
+        </View>
+      )}
 
       {statusLine && <Text style={styles.statusLine}>{statusLine}</Text>}
     </TouchableOpacity>
@@ -182,6 +216,44 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: theme.fontSizes.base,
     fontWeight: theme.fontWeights.heavy,
+  },
+  bankroll: {
+    marginTop: theme.spacing.ten,
+    borderRadius: theme.radii.md,
+    borderWidth: theme.borderWidths.thin,
+    borderColor: theme.colors.borderSubtle,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.md,
+    gap: theme.spacing.xs,
+  },
+  bankrollOn: {
+    borderColor: theme.colors.orange,
+    backgroundColor: theme.colors.bgDarkOverlay,
+  },
+  bankrollToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  bankrollBox: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.lg,
+  },
+  bankrollLabel: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSizes.md,
+    fontWeight: theme.fontWeights.heavy,
+  },
+  bankrollHeat: {
+    color: theme.colors.text85,
+    fontSize: theme.fontSizes.s,
+    lineHeight: 17,
+  },
+  bankrollTerms: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.s,
+    fontWeight: theme.fontWeights.bold,
+    marginTop: theme.spacing.xs,
   },
   statusLine: {
     color: theme.colors.gold,

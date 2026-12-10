@@ -16,6 +16,8 @@ export interface RunConfig extends ActVariants {
   locationId: LocationId;
   // Job modifiers rolled for this run; absent when there are none
   modifiers?: JobModifierId[];
+  // Gold staked on a Bankrolled job; absent on a normal one
+  bankroll?: number;
 }
 
 // Tonight's Mint job: the three games and the modifier, seen before the fee is paid

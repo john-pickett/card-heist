@@ -1,3 +1,4 @@
+import { BANKROLL_XP_BONUS } from '../../constants/bankrollBalance';
 import { CHASE_CLEAN_POLICE_TRICKS, DISGUISE_PASS_SCORE, DISGUISE_SHARP_OVER } from '../../constants/casinoBalance';
 import {
   ChaseRecord,
@@ -183,7 +184,17 @@ function heist(overrides: Partial<NotorietyInput> = {}): NotorietyInput {
 
 describe('computeHeistNotoriety', () => {
   test('a plain Bank escape earns the base only', () => {
-    expect(computeHeistNotoriety(heist())).toEqual({ base: 100, fastBreakIn: 0, perfectHits: 0, cleanEscape: 0, total: 100 });
+    expect(computeHeistNotoriety(heist())).toEqual({ base: 100, fastBreakIn: 0, perfectHits: 0, cleanEscape: 0, bankroll: 0, total: 100 });
+  });
+
+  test('a won Bankrolled job adds half the total on top', () => {
+    const r = computeHeistNotoriety(heist({ bankroll: 500 }));
+    expect(r.bankroll).toBe(Math.round(r.base * BANKROLL_XP_BONUS));
+    expect(r.total).toBe(r.base + r.bankroll);
+  });
+
+  test('a lost Bankrolled job earns no bonus', () => {
+    expect(computeHeistNotoriety(heist({ won: false, bankroll: 500 })).bankroll).toBe(0);
   });
 
   test('getting caught keeps 40% of the base', () => {

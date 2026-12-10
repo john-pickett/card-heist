@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { LOCATIONS, locationStatus } from '../data/locations';
 import { useHistoryStore } from '../store/historyStore';
@@ -9,14 +9,17 @@ import { useNotorietyStore } from '../store/notorietyStore';
 import { useTipStore } from '../store/tipStore';
 import { useHideoutStore } from '../store/hideoutStore';
 import { casingReportsOpen } from '../utils/hideoutRules';
-import { LocationId } from '../types/location';
+import { HeistLocation, LocationId } from '../types/location';
+import { getJobModifier } from '../data/jobModifiers';
+import { bankrollModifiers, bankrollStake } from '../utils/bankroll';
+import { recentPayouts } from '../utils/tips';
 import { mintRerollPrice } from '../utils/mintJob';
 import { levelForXp } from '../utils/notoriety';
 import { LocationCard } from './LocationCard';
 import { MintJobPanel } from './MintJobPanel';
 
 interface Props {
-  onSelect?: (id: LocationId) => void;
+  onSelect?: (id: LocationId, bankrolled: boolean) => void;
 }
 
 export function JobBoardList({ onSelect }: Props) {
@@ -35,6 +38,17 @@ export function JobBoardList({ onSelect }: Props) {
   const scoutAct = useMintStore(s => s.scoutAct);
   const inventory = useInventoryStore(s => s.items);
   const owned = (id: string) => inventory.find(e => e.itemId === id)?.quantity ?? 0;
+  const records = useHistoryStore(s => s.records);
+  const stake = bankrollStake(recentPayouts(records));
+  const [bankrolled, setBankrolled] = useState<LocationId | null>(null);
+
+  // A Mint job's heat follows the games it rolled; elsewhere a location always plays the same three
+  function heatFor(location: HeistLocation) {
+    const games = location.id === 'mint'
+      ? (mintJob ? { ...mintJob, modifiers: [mintJob.modifier] } : null)
+      : { act1: location.variantPool.act1[0], act2: location.variantPool.act2[0], act3: location.variantPool.act3[0] };
+    return games ? bankrollModifiers(games).map(getJobModifier) : [];
+  }
 
   // Tonight's job is rolled the first time the Mint's card is shown, then kept until it's played
   useEffect(() => {
@@ -43,29 +57,38 @@ export function JobBoardList({ onSelect }: Props) {
 
   return (
     <View>
-      {LOCATIONS.map(location => (
-        <LocationCard
-          key={location.id}
-          location={location}
-          status={locationStatus(location.id, level)}
-          canAfford={availableGold >= location.entryFee}
-          tip={tip?.locationId === location.id ? tip : null}
-          upcomingTip={casing && upcoming?.locationId === location.id ? upcoming : null}
-          onPress={onSelect && (() => onSelect(location.id))}
-          jobPanel={location.id === 'mint' && mintOpen && mintJob ? (
-            <MintJobPanel
-              job={mintJob}
-              rerollPrice={rerollPrice}
-              canAffordReroll={availableGold >= rerollPrice}
-              onRework={() => rerollJob()}
-              fixerCount={owned(FIXERS_CALL_ID)}
-              scoutCount={owned(SCOUT_THE_JOB_ID)}
-              onFixer={() => callFixer()}
-              onScout={act => scoutAct(act)}
-            />
-          ) : undefined}
-        />
-      ))}
+      {LOCATIONS.map(location => {
+        const on = bankrolled === location.id;
+        return (
+          <LocationCard
+            key={location.id}
+            location={location}
+            status={locationStatus(location.id, level)}
+            canAfford={availableGold >= location.entryFee + (on ? stake : 0)}
+            bankroll={onSelect && {
+              on,
+              stake,
+              heat: on ? heatFor(location) : [],
+              onToggle: () => setBankrolled(on ? null : location.id),
+            }}
+            tip={tip?.locationId === location.id ? tip : null}
+            upcomingTip={casing && upcoming?.locationId === location.id ? upcoming : null}
+            onPress={onSelect && (() => onSelect(location.id, on))}
+            jobPanel={location.id === 'mint' && mintOpen && mintJob ? (
+              <MintJobPanel
+                job={mintJob}
+                rerollPrice={rerollPrice}
+                canAffordReroll={availableGold >= rerollPrice}
+                onRework={() => rerollJob()}
+                fixerCount={owned(FIXERS_CALL_ID)}
+                scoutCount={owned(SCOUT_THE_JOB_ID)}
+                onFixer={() => callFixer()}
+                onScout={act => scoutAct(act)}
+              />
+            ) : undefined}
+          />
+        );
+      })}
     </View>
   );
 }

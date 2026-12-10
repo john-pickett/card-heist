@@ -7,6 +7,8 @@ export interface NotorietyBreakdown {
   fastBreakIn: number;
   perfectHits: number;
   cleanEscape: number;
+  // A won Bankrolled job's extra share
+  bankroll: number;
   total: number;
 }
 

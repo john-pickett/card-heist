@@ -127,6 +127,7 @@ import { SecondChanceState } from './src/types/secondChance';
 import { WorkshopDrop } from './src/types/hideout';
 import { useTipStore } from './src/store/tipStore';
 import { recentPayouts, tipPayout } from './src/utils/tips';
+import { bankrollRun, bankrollStake } from './src/utils/bankroll';
 import theme from './src/theme';
 
 type Tab = 'home' | 'market' | 'hideout' | 'settings';
@@ -531,21 +532,24 @@ export default function App() {
     }
   };
 
-  const beginHeistAt = (locationId: LocationId) => {
+  const beginHeistAt = (locationId: LocationId, bankrolled = false) => {
     const location = getLocation(locationId);
     if (locationStatus(locationId, levelForXp(useNotorietyStore.getState().xp)) !== 'open') return;
     const history = useHistoryStore.getState();
-    if (history.lifetimeGold - history.spentGold < location.entryFee) return;
-    if (location.entryFee > 0) history.spendGold(location.entryFee);
+    const stake = bankrolled ? bankrollStake(recentPayouts(history.records)) : 0;
+    if (history.lifetimeGold - history.spentGold < location.entryFee + stake) return;
+    if (location.entryFee + stake > 0) history.spendGold(location.entryFee + stake);
     setEntryFeePaid(location.entryFee);
+    let config: RunConfig;
     if (locationId === 'mint') {
       const { job, rerollGold } = useMintStore.getState().takeJob();
       setRerollGoldPaid(rerollGold);
-      setRun(buildRunConfig(locationId, Math.random, job));
+      config = buildRunConfig(locationId, Math.random, job);
     } else {
       setRerollGoldPaid(0);
-      setRun(buildRunConfig(locationId));
+      config = buildRunConfig(locationId);
     }
+    setRun(bankrolled ? bankrollRun(config, stake) : config);
     const hasUnseenIntro =
       !!LOCATION_STORIES[locationId] && !useNotorietyStore.getState().locationIntrosSeen.includes(locationId);
     if (hasUnseenIntro) {
@@ -1156,12 +1160,13 @@ export default function App() {
     if (!campaignStartTime || !act1Record || !act2Record) return;
     const escapeWon = act3GameWon();
     const won = heistEscaped(escapeWon, secondChance);
+    const run = runConfigRef.current;
     const { payoutGold, jinxApplied } = computeHeistPayout({
       totalScore: heistHaul,
       won,
       jinxActive: useCrewStore.getState().activeHeistCrew.includes('jinx'),
+      bankrolled: !!run.bankroll,
     });
-    const run = runConfigRef.current;
     const tipGold = tipPayout(useTipStore.getState().tip, run.locationId, won);
     const record: HeistRecord = {
       id: Date.now().toString(),
@@ -1178,6 +1183,7 @@ export default function App() {
       ...(tipGold > 0 ? { tipBonus: tipGold } : {}),
       ...(run.modifiers?.length ? { modifiers: run.modifiers } : {}),
       ...(rerollGoldPaid > 0 ? { rerollGold: rerollGoldPaid } : {}),
+      ...(run.bankroll ? { bankroll: run.bankroll } : {}),
       ...(!won && gearActive('lucky-coin', useCrewStore.getState().activeHeistCrew) ? { luckyCoinApplied: true } : {}),
       durationMs: Date.now() - campaignStartTime,
     };
@@ -1233,7 +1239,8 @@ export default function App() {
       return;
     }
     // Walking away before the break-in costs nothing
-    if (entryFeePaid > 0) useHistoryStore.getState().refundGold(entryFeePaid);
+    const refund = entryFeePaid + (runConfigRef.current.bankroll ?? 0);
+    if (refund > 0) useHistoryStore.getState().refundGold(refund);
     useSneakInStore.getState().initGame();
     useReckoningStore.getState().initGame();
     useEscapeStore.getState().initGame();
@@ -1438,7 +1445,7 @@ export default function App() {
         const jinxApplied = devSummaryData?.jinxApplied ?? (!heistWon && activeHeistCrew.includes('jinx'));
         const heistTip = !devLaunchAct && activeTip?.locationId === runConfigRef.current.locationId ? activeTip : null;
         const tipGold = tipPayout(heistTip, runConfigRef.current.locationId, heistWon);
-        const totalGoldWon = computeHeistPayout({ totalScore: heistHaul, won: heistWon, jinxActive: jinxApplied }).payoutGold + tipGold;
+        const totalGoldWon = computeHeistPayout({ totalScore: heistHaul, won: heistWon, jinxActive: jinxApplied, bankrolled: !!runConfigRef.current.bankroll }).payoutGold + tipGold;
         const luckyCoinApplied = !heistWon && gearActive('lucky-coin', activeHeistCrew);
         const notorietyBreakdown = act1Record && act2Record
           ? computeHeistNotoriety({
@@ -1448,6 +1455,7 @@ export default function App() {
             act2: act2Record,
             act3: buildAct3Record(!!act3Won, jinxApplied),
             luckyCoinApplied,
+            bankroll: runConfigRef.current.bankroll,
           })
           : null;
         return (
@@ -1459,6 +1467,7 @@ export default function App() {
             modifiers={runConfigRef.current.modifiers}
             entryFee={entryFeePaid}
             rerollGold={rerollGoldPaid}
+            bankroll={runConfigRef.current.bankroll}
             tip={heistTip}
             workshopDrop={workshopDrop}
             won={heistWon}
