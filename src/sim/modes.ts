@@ -1,3 +1,4 @@
+import { AccountSnapshot, goldIsIdle } from './idleGold';
 import { bankrollStake } from '../utils/bankroll';
 import { crewMembers } from '../data/crew';
 import { buildRunConfig, getLocation, isLocationPlayable, LOCATIONS, mintRunConfig, openLocations } from '../data/locations';
@@ -313,6 +314,7 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
 };
 
 const BANKROLL_WINDOW = 10;
+export const IDLE_TARGET_HEISTS = 100;
 
 export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew' | 'allRooms';
 export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'firstCrew', 'allCrew', 'allRooms'];
@@ -334,6 +336,10 @@ export interface CampaignResult {
   tips: { offered: number; taken: number; paid: number; gold: number };
   // Bankrolled jobs: count, wins, gold staked, and the extra cut paid on wins
   bankroll: { jobs: number; wins: number; staked: number; bonusGold: number };
+  // Per heist, after shopping: was banked gold more than IDLE_GOLD_FACTOR × the cheapest thing left to buy
+  idle: boolean[];
+  // The same, counting only crew, room tiers and gear as things left to buy
+  idleCore: boolean[];
 }
 
 // Notoriety levels that unlock a location, e.g. { level: 4, label: 'L4 jewelry' }
@@ -436,6 +442,20 @@ function buyCosmetics(campaign: CampaignResult, reserve: number): void {
       : useHideoutStore.getState().buyCardBack(offer.id as CardBackId);
     if (bought) campaign.spend.cosmetics += offer.cost;
   }
+}
+
+function accountSnapshot(): AccountSnapshot {
+  const hideout = useHideoutStore.getState();
+  return {
+    level: levelForXp(useNotorietyStore.getState().xp),
+    bankedGold: availableGold(),
+    hiredCrew: useCrewStore.getState().unlockedIds,
+    roomTiers: hideout.roomTiers,
+    ownedGear: hideout.ownedGear,
+    trophies: hideout.trophies,
+    cardBacks: hideout.cardBacks,
+    records: useHistoryStore.getState().records,
+  };
 }
 
 // The stake to put up tonight, or 0: only on a hot streak, and only when fee and stake fit the fee budget
@@ -561,10 +581,15 @@ export function runCampaign(params: {
     secondChance: { losses: 0, covered: 0, retries: 0, retryEscapes: 0, buyouts: 0, obolsSpent: 0 },
     tips: { offered: 0, taken: 0, paid: 0, gold: 0 },
     bankroll: { jobs: 0, wins: 0, staked: 0, bonusGold: 0 },
+    idle: [],
+    idleCore: [],
   };
 
   for (let h = 0; h < heists; h++) {
     shop(policy, campaign, h + 1);
+    const account = accountSnapshot();
+    campaign.idle.push(goldIsIdle(account));
+    campaign.idleCore.push(goldIsIdle(account, false));
     const heistLocation = locationId ?? pickLocation(policy);
     const fee = getLocation(heistLocation).entryFee;
     // Own RNG stream so Mint jobs never shift the heist seeds
@@ -646,7 +671,9 @@ export interface ProgressionSummary {
   campaigns: number;
   heistsPerCampaign: number;
   milestones: Record<Milestone, { reachedRate: number; heist: Dist | null }>;
-  payoutByPhase: { heists: string; payout: Dist; winRate: number }[];
+  payoutByPhase: { heists: string; payout: Dist; winRate: number; idleRate: number; idleCoreRate: number }[];
+  // Share of heists with idle gold: all of them, and the first IDLE_TARGET_HEISTS (the design target is under 30% there for average players)
+  idleGold: { share: number; shareToTarget: number; coreShare: number; coreShareToTarget: number };
   lifetimeGoldAt: Record<string, Dist>;
   xpPerHeist: Dist;
   secondChance: {
@@ -682,7 +709,9 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
   const payoutByPhase = phaseRanges(heists).map(([start, end]) => {
     const payouts = campaigns.flatMap(c => c.payouts.slice(start, end));
     const wins = campaigns.flatMap(c => c.wins.slice(start, end));
-    return { heists: `${start + 1}-${end}`, payout: dist(payouts), winRate: rate(wins) };
+    const idle = campaigns.flatMap(c => c.idle.slice(start, end));
+    const idleCore = campaigns.flatMap(c => c.idleCore.slice(start, end));
+    return { heists: `${start + 1}-${end}`, payout: dist(payouts), winRate: rate(wins), idleRate: rate(idle), idleCoreRate: rate(idleCore) };
   });
 
   const lifetimeGoldAt: Record<string, Dist> = {};
@@ -741,6 +770,12 @@ export function summarizeProgression(skill: string, heists: number, campaigns: C
     heistsPerCampaign: heists,
     milestones,
     payoutByPhase,
+    idleGold: {
+      share: rate(campaigns.flatMap(c => c.idle)),
+      shareToTarget: rate(campaigns.flatMap(c => c.idle.slice(0, IDLE_TARGET_HEISTS))),
+      coreShare: rate(campaigns.flatMap(c => c.idleCore)),
+      coreShareToTarget: rate(campaigns.flatMap(c => c.idleCore.slice(0, IDLE_TARGET_HEISTS))),
+    },
     lifetimeGoldAt,
     xpPerHeist: dist(campaigns.flatMap(c => c.xp)),
     secondChance: (() => {

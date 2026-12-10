@@ -308,6 +308,7 @@ export default function MyScreen({ onComplete }: Props) {
 - `--location <id>` runs heists at a location; unbuilt locations are refused
 - `scripts/sim/modifiers.ts` measures each job modifier: paired same-seed heists at the game's home location, with and without it (`runHeist`'s `modifiers` override)
 - Progression campaigns climb to the best open location whose fee is at most 25% of banked gold (`pickLocation`); `--location` pins one instead
+- **Idle gold** (`src/sim/idleGold.ts`): after shopping each heist, gold is idle when banked gold is over 3× the cheapest permanent purchase on offer (crew met but not hired, open room tiers, buyable gear, cosmetics; perks never count). With nothing on offer it is idle only once no Notoriety gate is left (`LAST_PURCHASE_LEVEL`). Progression reports it per phase and for the first 100 heists, both for all sinks and for the core sinks (crew, rooms, gear). Purchases the bot's policy never makes (crew outside `crewPriority`) still count as on offer
 - Obol spending follows an `ObolPolicy`: none in `fresh`, retry + buy out hauls of 2,000+ in `progression`; `roi` reports gold per Obol for each option
 - A new act variant needs a bot driving its store, a profile entry in `profiles.ts`, and a case in `playActNVariant` in `src/sim/heist.ts`
 - `--location` pins fresh and roi runs (default `bank`); progression campaigns pick locations themselves unless it is given

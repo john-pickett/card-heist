@@ -1,4 +1,5 @@
-import { MILESTONES, ProgressionSummary, RoiReport } from './modes';
+import { IDLE_GOLD_FACTOR } from './idleGold';
+import { IDLE_TARGET_HEISTS, MILESTONES, ProgressionSummary, RoiReport } from './modes';
 import { FreshSummary } from './stats';
 
 const pct = (v: number) => `${(v * 100).toFixed(1)}%`;
@@ -208,6 +209,21 @@ export function formatProgression(summaries: ProgressionSummary[]): string {
         ['tips taken', ...summaries.map(s => pct(s.tips.takenRate))],
         ['taken tips paid (escaped)', ...summaries.map(s => pct(s.tips.paidRate))],
         ['tip gold per campaign', ...summaries.map(s => num(s.tips.goldPerCampaign, 0))],
+      ],
+    ),
+  );
+
+  out.push(
+    `\nIdle gold: banked gold over ${IDLE_GOLD_FACTOR}× the cheapest thing left to buy, after shopping (all sinks · core: crew, rooms, gear)`,
+    table(
+      ['heists', ...summaries.map(s => s.skill)],
+      [
+        ...first.payoutByPhase.map((p, i) => [
+          p.heists,
+          ...summaries.map(s => `${pct(s.payoutByPhase[i].idleRate)} · ${pct(s.payoutByPhase[i].idleCoreRate)}`),
+        ]),
+        [`first ${IDLE_TARGET_HEISTS}`, ...summaries.map(s => `${pct(s.idleGold.shareToTarget)} · ${pct(s.idleGold.coreShareToTarget)}`)],
+        ['all', ...summaries.map(s => `${pct(s.idleGold.share)} · ${pct(s.idleGold.coreShare)}`)],
       ],
     ),
   );
