@@ -6,9 +6,11 @@ import theme from '../theme';
 interface Props {
   onResetTutorials: () => Promise<void>;
   onOpenDevelopment: () => void;
+  // Set when the Ledger opens from Settings rather than the Hideout
+  onOpenLedger?: () => void;
 }
 
-export function SettingsScreen({ onResetTutorials, onOpenDevelopment }: Props) {
+export function SettingsScreen({ onResetTutorials, onOpenDevelopment, onOpenLedger }: Props) {
   const [tutorialMessage, setTutorialMessage] = useState<string | null>(null);
   const soundEnabled = useSettingsStore(s => s.soundEnabled);
   const setSoundEnabled = useSettingsStore(s => s.setSoundEnabled);
@@ -53,6 +55,12 @@ export function SettingsScreen({ onResetTutorials, onOpenDevelopment }: Props) {
 
         {tutorialMessage && <Text style={styles.message}>{tutorialMessage}</Text>}
       </View>
+
+      {onOpenLedger && (
+        <TouchableOpacity style={[styles.navButton, styles.panelSpaced]} onPress={onOpenLedger} activeOpacity={0.85}>
+          <Text style={styles.navButtonText}>The Ledger</Text>
+        </TouchableOpacity>
+      )}
 
       {__DEV__ && (
         <TouchableOpacity

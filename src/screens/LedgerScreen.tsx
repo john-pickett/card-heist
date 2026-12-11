@@ -21,6 +21,7 @@ import { HistoryScreen } from './HistoryScreen';
 import { LastPageScreen } from './LastPageScreen';
 import { LocationIntroScreen } from './LocationIntroScreen';
 import theme from '../theme';
+import { hideoutPrice } from '../utils/crewRules';
 
 interface Props {
   onBack: () => void;
@@ -38,11 +39,22 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function ChapterReplay({ chapter, onClose }: { chapter: ChapterRef; onClose: () => void }) {
+  const returningPlayer = useNotorietyStore(s => s.returningPlayer);
   switch (chapter.kind) {
     case 'calling-card':
-      return <CallingCardScreen onContinue={onClose} continueLabel="Close" />;
+      return <CallingCardScreen returning={returningPlayer} onContinue={onClose} continueLabel="Close" />;
     case 'hideout':
-      return <HideoutIntroScreen locked={false} requiredLevel={0} xpToGo={0} onContinue={onClose} continueLabel="Close" />;
+      return (
+        <HideoutIntroScreen
+          locked={false}
+          requiredLevel={0}
+          xpToGo={0}
+          onContinue={onClose}
+          continueLabel="Close"
+          price={hideoutPrice()}
+          replay
+        />
+      );
     case 'black-market':
       return <BlackMarketIntroScreen onContinue={onClose} continueLabel="Close" />;
     case 'location':

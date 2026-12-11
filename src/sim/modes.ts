@@ -28,7 +28,8 @@ import { SkillProfile } from './profiles';
 import { deriveSeed, mulberry32 } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
-import { crewMet, crewWorksIn, hideoutOpen } from '../utils/crewRules';
+import { crewMet, crewWorksIn, hideoutOpen, hideoutOwned, hideoutPrice } from '../utils/crewRules';
+import { featureReleased } from '../constants/release';
 import { blackMarketOpen, itemForSale, marketTierOpen, perkPrice } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
 import { ActVariants, MintJob, RunConfig } from '../types/location';
@@ -316,8 +317,8 @@ export const DEFAULT_SHOP_POLICY: ShopPolicy = {
 const BANKROLL_WINDOW = 10;
 export const IDLE_TARGET_HEISTS = 100;
 
-export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'firstCrew' | 'allCrew' | 'allRooms';
-export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'firstCrew', 'allCrew', 'allRooms'];
+export type Milestone = 'marketEntry' | 'tier1' | 'tier2' | 'hideout' | 'firstCrew' | 'allCrew' | 'allRooms';
+export const MILESTONES: Milestone[] = ['marketEntry', 'tier1', 'tier2', 'hideout', 'firstCrew', 'allCrew', 'allRooms'];
 
 export interface CampaignResult {
   payouts: number[];
@@ -368,7 +369,19 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     if (marketTierOpen(id, level)) hit(id);
   }
 
-  if (hideoutOpen(level)) {
+  const settings = useSettingsStore.getState();
+  if (!settings.hideoutIntroSeen && hideoutOpen(level) && availableGold() >= hideoutPrice()) {
+    const price = hideoutPrice();
+    if (price > 0) {
+      spend(price);
+      campaign.spend.hideout += price;
+    }
+    settings.setHideoutIntroSeen(true);
+  }
+  const owned = hideoutOwned(level, useSettingsStore.getState().hideoutIntroSeen);
+  if (owned) hit('hideout');
+
+  if (owned) {
     for (const id of policy.crewPriority) {
       const crew = useCrewStore.getState();
       if (crew.unlockedIds.includes(id)) continue;
@@ -384,7 +397,7 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     }
   }
 
-  if (hideoutOpen(level)) {
+  if (owned) {
     // Keep enough to still afford the best open location under maxFeeShare, so rooms never stall the climb
     const reserve = getLocation(bestOpenLocation(level)).entryFee / policy.maxFeeShare;
     for (const id of policy.roomPriority) {
@@ -446,9 +459,11 @@ function buyCosmetics(campaign: CampaignResult, reserve: number): void {
 
 function accountSnapshot(): AccountSnapshot {
   const hideout = useHideoutStore.getState();
+  const level = levelForXp(useNotorietyStore.getState().xp);
   return {
-    level: levelForXp(useNotorietyStore.getState().xp),
+    level,
     bankedGold: availableGold(),
+    hideoutOwned: hideoutOwned(level, useSettingsStore.getState().hideoutIntroSeen),
     hiredCrew: useCrewStore.getState().unlockedIds,
     roomTiers: hideout.roomTiers,
     ownedGear: hideout.ownedGear,
@@ -460,7 +475,7 @@ function accountSnapshot(): AccountSnapshot {
 
 // The stake to put up tonight, or 0: only on a hot streak, and only when fee and stake fit the fee budget
 function chooseBankroll(policy: ShopPolicy, campaign: CampaignResult, fee: number): number {
-  if (policy.bankrollWinRate === null || campaign.wins.length < BANKROLL_WINDOW) return 0;
+  if (!featureReleased('bankroll') || policy.bankrollWinRate === null || campaign.wins.length < BANKROLL_WINDOW) return 0;
   const recent = campaign.wins.slice(-BANKROLL_WINDOW);
   if (recent.filter(Boolean).length / BANKROLL_WINDOW < policy.bankrollWinRate) return 0;
   const stake = bankrollStake(recentPayouts(useHistoryStore.getState().records));
@@ -570,7 +585,7 @@ export function runCampaign(params: {
     wins: [],
     lifetimeGold: [],
     bankedGold: [],
-    milestones: { marketEntry: null, tier1: null, tier2: null, firstCrew: null, allCrew: null, allRooms: null },
+    milestones: { marketEntry: null, tier1: null, tier2: null, hideout: null, firstCrew: null, allCrew: null, allRooms: null },
     spend: { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0, hideout: 0, cosmetics: 0 },
     mint: { jobs: 0, rerolls: 0, fixerCalls: 0, scouts: 0 },
     itemsBought: {},

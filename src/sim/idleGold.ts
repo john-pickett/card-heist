@@ -4,7 +4,7 @@ import { HIDEOUT_ROOMS } from '../data/hideoutRooms';
 import { HeistRecord } from '../types/history';
 import { CardBackId } from '../types/hideout';
 import { LocationId } from '../types/location';
-import { crewMeetLevel, crewMet, HIDEOUT_LEVEL, hideoutOpen } from '../utils/crewRules';
+import { crewMeetLevel, crewMet, HIDEOUT_LEVEL, hideoutOpen, hideoutPrice } from '../utils/crewRules';
 import { canBuyGear, nextRoomTier, RoomTiers, roomOpen } from '../utils/hideoutRules';
 import { cosmeticsForSale } from '../utils/trophyRules';
 
@@ -14,6 +14,7 @@ export const IDLE_GOLD_FACTOR = 3;
 export interface AccountSnapshot {
   level: number;
   bankedGold: number;
+  hideoutOwned: boolean;
   hiredCrew: readonly string[];
   roomTiers: RoomTiers;
   ownedGear: Parameters<typeof canBuyGear>[0]['ownedGear'];
@@ -26,6 +27,7 @@ export interface AccountSnapshot {
 // Without cosmetics this is the core sinks only: crew, room tiers and gear
 export function purchasePricesOnOffer(a: Omit<AccountSnapshot, 'bankedGold'>, includeCosmetics = true): number[] {
   if (!hideoutOpen(a.level)) return [];
+  if (!a.hideoutOwned) return [hideoutPrice()];
   const crew = crewMembers.filter(m => crewMet(m, a.level) && !a.hiredCrew.includes(m.id)).map(m => m.cost);
   const rooms = HIDEOUT_ROOMS.filter(r => roomOpen(r.id, a.level)).flatMap(r => {
     const tier = nextRoomTier(a.roomTiers, r.id);

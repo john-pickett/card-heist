@@ -81,7 +81,9 @@ import { useSettingsStore } from './src/store/settingsStore';
 import { MARKET_ACT_ORDER, MARKET_ITEMS } from './src/data/marketItems';
 import { CrewIntroScreen } from './src/screens/CrewIntroScreen';
 import { CREW_STORIES } from './src/constants/crewStories';
-import { HIDEOUT_LEVEL, hideoutOpen, nextCrewIntro } from './src/utils/crewRules';
+import { HIDEOUT_LEVEL, hideoutOpen, hideoutPrice, nextCrewIntro } from './src/utils/crewRules';
+import { featureReleased } from './src/constants/release';
+import { LedgerScreen } from './src/screens/LedgerScreen';
 import { blackMarketOpen } from './src/utils/marketRules';
 import { MarketAct, MarketItemDefinition } from './src/types/market';
 import { CrewSelectionModal } from './src/components/CrewSelectionModal';
@@ -286,7 +288,7 @@ function buildRandomBuffsUsed(): UsedBuff[] {
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('home');
-  const [settingsScreen, setSettingsScreen] = useState<'main' | 'development'>('main');
+  const [settingsScreen, setSettingsScreen] = useState<'main' | 'development' | 'ledger'>('main');
   const [gameFlow, setGameFlow] = useState<GameFlow>('home');
   // A ref, not state: the act starters run in the same tick the config is chosen
   const runConfigRef = useRef<RunConfig>(BANK_RUN);
@@ -338,6 +340,7 @@ export default function App() {
   const markLastPageSeen = useNotorietyStore(s => s.markLastPageSeen);
   const notorietyXp = useNotorietyStore(s => s.xp);
   const callingCardSeen = useNotorietyStore(s => s.callingCardSeen);
+  const returningPlayer = useNotorietyStore(s => s.returningPlayer);
   const obolBalance = useObolStore(s => s.balance);
   const activeTip = useTipStore(s => s.tip);
   const claimCallingCard = useNotorietyStore(s => s.claimCallingCard);
@@ -347,7 +350,7 @@ export default function App() {
     const stores = [useHistoryStore, useNotorietyStore, useObolStore];
     const onHydrated = () => {
       if (!stores.every(store => store.persist.hasHydrated())) return;
-      // Existing players start with the Notoriety their past heists earned
+      // Existing players start at RETURNING_PLAYER_LEVEL, however many heists they've pulled
       useNotorietyStore.getState().backfillFromHistory(useHistoryStore.getState().records);
       setProgressStoresHydrated(true);
     };
@@ -1492,8 +1495,9 @@ export default function App() {
           />
         );
       default:
-        if (progressStoresHydrated && hasEscapedBefore && !callingCardSeen) {
-          return <CallingCardScreen onContinue={claimCallingCard} />;
+        // Returning players get their own Calling Card on first load; new players get it after their first escape
+        if (progressStoresHydrated && (returningPlayer || hasEscapedBefore) && !callingCardSeen) {
+          return <CallingCardScreen returning={returningPlayer} onContinue={claimCallingCard} />;
         }
         if (progressStoresHydrated && hasEscapedMint && !lastPageSeen) {
           return <LastPageScreen onContinue={markLastPageSeen} />;
@@ -1523,10 +1527,12 @@ export default function App() {
           />
         );
       }
+      if (settingsScreen === 'ledger') return <LedgerScreen onBack={() => setSettingsScreen('main')} />;
       return (
         <SettingsScreen
           onResetTutorials={handleResetTutorials}
           onOpenDevelopment={() => setSettingsScreen('development')}
+          onOpenLedger={featureReleased('ledgerInHideout') ? undefined : () => setSettingsScreen('ledger')}
         />
       );
     }
@@ -1555,7 +1561,14 @@ export default function App() {
             locked={!hideoutOpen(level, hideoutIntroSeen)}
             requiredLevel={HIDEOUT_LEVEL}
             xpToGo={Math.max(0, xpForLevel(HIDEOUT_LEVEL) - notorietyXp)}
-            onContinue={() => setHideoutIntroSeen(true)}
+            price={hideoutPrice()}
+            availableGold={availableGold}
+            onContinue={() => {
+              const price = hideoutPrice();
+              if (availableGold < price) return;
+              if (price > 0) spendGold(price);
+              setHideoutIntroSeen(true);
+            }}
           />
         );
       }

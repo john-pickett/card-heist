@@ -3,6 +3,7 @@ import { getHideoutRoom } from '../data/hideoutRooms';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { CrewShift, GearId, HideoutRoomId, HideoutRoomTier, WorkshopDrop } from '../types/hideout';
 import { blackMarketOpen, itemForSale } from './marketRules';
+import { featureReleased } from '../constants/release';
 
 export const BENCH_PACK_SIZE = 5;
 export const BENCH_PACK_PAID = 4;
@@ -21,11 +22,14 @@ export const ARMORY_CAGE = 1;
 
 export type RoomTiers = Partial<Record<HideoutRoomId, number>>;
 
+// With Hideout Rooms held back from the release, no room counts as built, so none of their effects apply
 export function roomTier(tiers: RoomTiers, id: HideoutRoomId): number {
+  if (!featureReleased('hideoutRooms')) return 0;
   return tiers[id] ?? 0;
 }
 
 export function roomOpen(id: HideoutRoomId, notorietyLevel: number): boolean {
+  if (!featureReleased('hideoutRooms')) return false;
   return notorietyLevel >= getHideoutRoom(id).notorietyLevel;
 }
 
@@ -119,6 +123,7 @@ export function armoryOpen(tiers: RoomTiers): boolean {
 
 // Gear works only when it's owned and its crew member is on tonight's job
 export function gearOnJob(ownedGear: GearId[], crewIds: readonly string[], id: GearId): boolean {
+  if (!featureReleased('hideoutRooms')) return false;
   return ownedGear.includes(id) && crewIds.includes(getGear(id).crewId);
 }
 

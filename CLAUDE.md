@@ -101,11 +101,17 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Market items list the games they work in (`variants`); the market shows an item once one of its games is playable, and the perk picker offers only perks for the act's current game (`src/utils/marketRules.ts`)
 - Specialist crew carry a `locationId` and the one game their ability works in (`variant`): met once the location is scouted, offered for heists there, and at the Mint only when tonight's job rolls their game (`crewWorksIn(member, run)` in `src/utils/crewRules.ts`; App's crew picker and the sim's `pickCrew` use it). Crew without art use `CrewPortrait`'s initial placeholder
 - Act screens for a location use `theme.locationFelt` / `theme.locationPanel` (the Bank's are `bgPrimary` / `bgPanel`) and pass their stylesheet through `useTableStyles(baseStyles, home)`, which swaps in the Mint's felt and panel at the Mint (`TableLocationContext`, set by App only on act screens; `src/utils/tableColors.ts`). New act screens and table components must do the same
-- `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built, else `open`.
+- `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built and the location is released (see Release Gate), else `open`. Held-back locations' specialists are never met (`crewMet`), and the ladder, level-up and Trophy Room say coming soon
 - Start Heist goes through the Job Board once any location past the Bank is scouted (level 4+); before that it starts the Bank directly
 - The entry fee ("crew expenses") is paid when the heist starts and refunded only if the player cancels in Act 1
 - Payouts use `locationHaul(runScore(act1, act2, run), locationId)` (score × the location's multiplier) before the win/loss rate — in App and the sim. At the Mint, `runScore` scales each game's score by its factor in `src/constants/mintBalance.ts` so every game pays at Museum level
 - First visit to a location shows its story (`src/constants/locationStories.ts`); seen intros live in `notorietyStore.locationIntrosSeen`
+
+### Release Gate
+- `src/constants/release.ts` says what ships: `RELEASED_LOCATIONS` (Bank, Jewelry) and `RELEASE_FEATURES` (all off this release). Read them through `isLocationReleased` / `featureReleased`, never the constants
+- Held back: Hideout Rooms (`roomTier` / `roomOpen` / `gearOnJob` act as if nothing is built, so the Workshop, Planning Room, Bunk Room and gear do nothing), the Trophy Room (nothing for sale, `CardBack` draws House Red), Bankrolled jobs (no Job Board toggle), the Practice Table, location perk prices (`perkPrice` = base cost)
+- The Hideout costs `HIDEOUT_PRICE` (20,000) once L2 is reached (`hideoutPrice`, `hideoutOwned`); the Notary's intro shows the offer and paying sets `hideoutIntroSeen`. The Ledger opens from Settings instead of the Hideout
+- Hideout tiles and the Settings Ledger button follow their feature. Jest runs the full game (`src/__mocks__/fullGameRelease.ts`); release tests call `restoreRelease()`. The sim plays the release unless `--unreleased` (or a held-back `--location`) calls `releaseFullGame()`
 
 ### Job Modifiers ("heat")
 
@@ -135,7 +141,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Every recorded heist awards Notoriety XP via `computeHeistNotoriety(record)` in `src/utils/notoriety.ts` (shared with the sim). Style bonuses switch on act variant
 - Levels follow `100 × (L−1)^1.75`; each level pays 1 Obol, and levels that unlock a location (`notorietyLevel` in `locations.ts`) pay 2
 - `awardXp` pays Obols only for levels above `rewardedLevel`, so a level is never paid twice
-- Existing saves are backfilled once from history after the history, notoriety and Obol stores hydrate (App.tsx)
+- Existing saves are backfilled once after the history, notoriety and Obol stores hydrate (App.tsx): any save with heists goes to `RETURNING_PLAYER_LEVEL` (L2), never higher, and is flagged `returningPlayer`. Returning players see their own Calling Card (`CallingCardScreen returning`) on Home at once; new players get the usual one after their first escape
 - Obols are never bought with gold. Grant through `grantObols(amount, source)` and spend through `spendObols` (returns false if short)
 
 ### Tonight-Only Tips
@@ -234,7 +240,7 @@ Multi-step buff actions use a phase system:
 - Spend on perks (single-use, consumed from inventory) and crew (permanent unlocks)
 - The Black Market opens at Notoriety L3 (Tier 1 with it) and Tier 2 at L5 (`BLACK_MARKET_LEVEL`, `MARKET_TIER_LEVELS` in `marketItems.ts`). Saves that paid the old entry fee or unlocked a tier with gold keep it (`src/utils/marketRules.ts`)
 - Regular crew are met at a Notoriety level (`notorietyLevel` in `crew.ts`), then hired with gold; `crewMet` in `src/utils/crewRules.ts`
-- The Hideout is free and opens at Notoriety L2 (`hideoutOpen` in `crewRules.ts`); the Notary's key intro shows once (`settingsStore.hideoutIntroSeen`, which old saves get from `hideoutPurchased`)
+- The Hideout opens at Notoriety L2 (`hideoutOpen` in `crewRules.ts`): free in the full game, 20,000 gold in this release (see Release Gate). The Notary's key intro shows once (`settingsStore.hideoutIntroSeen`, which old saves get from `hideoutPurchased`)
 - Each regular crew member has a story (`src/constants/crewStories.ts`). App shows one waiting story per Hideout visit (`nextCrewIntro`); seen stories live in `crewStore.introsSeen`. Crew already hired skip theirs
 - `__DEV__` mode: all prices set to 1 gold
 
@@ -305,7 +311,7 @@ export default function MyScreen({ onComplete }: Props) {
 - Skill levels live in `src/sim/profiles.ts`; Act 1 timings are estimates — calibrate before trusting Act 1 gold
 - Gold math is shared with the app via `src/utils/heistPayout.ts` — change payouts there, never inline in `App.tsx`
 - Each act is reseeded independently per heist so ROI comparisons stay paired
-- `--location <id>` runs heists at a location; unbuilt locations are refused
+- `--location <id>` runs heists at a location; unbuilt locations are refused. Campaigns climb only released locations unless `--unreleased` is set or a held-back location is pinned
 - `scripts/sim/modifiers.ts` measures each job modifier: paired same-seed heists at the game's home location, with and without it (`runHeist`'s `modifiers` override)
 - Progression campaigns climb to the best open location whose fee is at most 25% of banked gold (`pickLocation`); `--location` pins one instead
 - **Idle gold** (`src/sim/idleGold.ts`): after shopping each heist, gold is idle when banked gold is over 3× the cheapest permanent purchase on offer (crew met but not hired, open room tiers, buyable gear, cosmetics; perks never count). With nothing on offer it is idle only once no Notoriety gate is left (`LAST_PURCHASE_LEVEL`). Progression reports it per phase and for the first 100 heists, both for all sinks and for the core sinks (crew, rooms, gear). Purchases the bot's policy never makes (crew outside `crewPriority`) still count as on offer

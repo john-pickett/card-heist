@@ -2,6 +2,7 @@ import { getLocation, LOCATIONS, openLocations } from '../data/locations';
 import { BLACK_MARKET_LEVEL, MARKET_TIER_LEVELS } from '../data/marketItems';
 import { GameVariantId, MarketItemDefinition, MarketTierId } from '../types/market';
 import { ActVariants, LocationId } from '../types/location';
+import { featureReleased } from '../constants/release';
 
 export function playableVariants(notorietyLevel: number): Set<GameVariantId> {
   const out = new Set<GameVariantId>();
@@ -59,7 +60,8 @@ export function itemHomeLocation(item: Pick<MarketItemDefinition, 'variants'>): 
   return homes.length === 1 ? homes[0] : null;
 }
 
-// Base × the multiplier of the cheapest location the item works at, rounded to 25. Job items keep their price
+// Base × the multiplier of the cheapest location the item works at, rounded to 25. Job items keep their price,
+// and every perk keeps its base price while location pricing is held back from the release
 export const PERK_PRICE_ROUNDING = 25;
 
 export function itemPriceMultiplier(item: Pick<MarketItemDefinition, 'variants'>): number {
@@ -69,7 +71,7 @@ export function itemPriceMultiplier(item: Pick<MarketItemDefinition, 'variants'>
 
 export function perkPrice(item: Pick<MarketItemDefinition, 'cost' | 'variants' | 'locationIds'>): number | null {
   if (item.cost === null) return null;
-  if (item.locationIds) return item.cost;
+  if (item.locationIds || !featureReleased('locationPerkPrices')) return item.cost;
   const scaled = item.cost * itemPriceMultiplier(item);
   return Math.max(PERK_PRICE_ROUNDING, Math.round(scaled / PERK_PRICE_ROUNDING) * PERK_PRICE_ROUNDING);
 }

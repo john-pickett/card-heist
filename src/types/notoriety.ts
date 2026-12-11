@@ -30,6 +30,8 @@ export interface LadderMilestone {
   kind: 'rank' | 'location' | 'hideout' | 'market' | 'crew';
   revealed: boolean;
   label: string | null;
+  // A location reached on the ladder but held back from this release
+  comingSoon?: boolean;
 }
 
 export interface LadderRung {

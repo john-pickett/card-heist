@@ -1,5 +1,6 @@
 import { CARD_BACKS, TROPHY_PIECES } from '../data/cosmetics';
 import { LOCATION_IDS } from '../data/locations';
+import { featureReleased } from '../constants/release';
 import { HeistRecord } from '../types/history';
 import { CardBackId, LocationTrophy } from '../types/hideout';
 import { LocationId } from '../types/location';
@@ -13,6 +14,7 @@ export function locationTrophies(records: readonly HeistRecord[]): LocationTroph
 }
 
 export function canBuyTrophy(locationId: LocationId, owned: readonly LocationId[], records: readonly HeistRecord[]): boolean {
+  if (!featureReleased('trophyRoom')) return false;
   return !owned.includes(locationId) && records.some(r => r.won && r.locationId === locationId);
 }
 
@@ -32,6 +34,7 @@ export function cosmeticsForSale(params: {
   cardBacks: readonly CardBackId[];
   records: readonly HeistRecord[];
 }): CosmeticOffer[] {
+  if (!featureReleased('trophyRoom')) return [];
   const trophies: CosmeticOffer[] = TROPHY_PIECES
     .filter(p => canBuyTrophy(p.locationId, params.trophies, params.records))
     .map(p => ({ kind: 'trophy', id: p.locationId, cost: p.cost }));

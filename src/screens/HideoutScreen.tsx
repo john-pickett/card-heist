@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import theme from '../theme';
+import { featureReleased, ReleaseFeatures } from '../constants/release';
 import { HideoutCrewScreen } from './HideoutCrewScreen';
 import { HideoutRoomsScreen } from './HideoutRoomsScreen';
 import { LedgerScreen } from './LedgerScreen';
@@ -10,12 +11,13 @@ import { PracticeGame } from '../utils/practice';
 
 export type HideoutView = 'home' | 'crew' | 'rooms' | 'trophies' | 'ledger' | 'practice';
 
-const BUTTONS: { id: HideoutView; label: string; subtitle: string }[] = [
+// Each room shows only when its feature is in the release
+const BUTTONS: { id: HideoutView; label: string; subtitle: string; feature?: keyof ReleaseFeatures }[] = [
   { id: 'crew', label: 'Crew', subtitle: 'Hire and manage your crew' },
-  { id: 'rooms', label: 'Rooms', subtitle: 'Build out the Workshop, the Planning Room, the Bunk Room and the Armory' },
-  { id: 'trophies', label: 'The Trophy Room', subtitle: 'Your best scores on the shelf, and a deck worth dealing' },
-  { id: 'practice', label: 'The Practice Table', subtitle: 'Play any game you know, with nothing on the line' },
-  { id: 'ledger', label: 'The Ledger', subtitle: 'Your record, your name, your story so far' },
+  { id: 'rooms', label: 'Rooms', subtitle: 'Build out the Workshop, the Planning Room, the Bunk Room and the Armory', feature: 'hideoutRooms' },
+  { id: 'trophies', label: 'The Trophy Room', subtitle: 'Your best scores on the shelf, and a deck worth dealing', feature: 'trophyRoom' },
+  { id: 'practice', label: 'The Practice Table', subtitle: 'Play any game you know, with nothing on the line', feature: 'practiceTable' },
+  { id: 'ledger', label: 'The Ledger', subtitle: 'Your record, your name, your story so far', feature: 'ledgerInHideout' },
 ];
 
 interface Props {
@@ -50,7 +52,7 @@ export function HideoutScreen({ initialView = 'home', onStartPractice }: Props) 
       </View>
 
       <View style={styles.buttonList}>
-        {BUTTONS.map((btn) => (
+        {BUTTONS.filter(btn => !btn.feature || featureReleased(btn.feature)).map((btn) => (
           <TouchableOpacity
             key={btn.id}
             style={styles.navButton}

@@ -5,6 +5,7 @@ import { CardBack } from '../components/CardBack';
 import { HideoutSubBar } from '../components/HideoutSubBar';
 import { CARD_BACKS, getTrophyPiece } from '../data/cosmetics';
 import { getLocation } from '../data/locations';
+import { isLocationReleased } from '../constants/release';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHideoutStore } from '../store/hideoutStore';
 import { useHistoryStore } from '../store/historyStore';
@@ -50,7 +51,9 @@ export function TrophyRoomScreen({ onBack }: Props) {
       return (
         <View key={locationId} style={[styles.card, styles.cardLocked]}>
           <Text style={styles.cardTitle}>🔒 {location.name}</Text>
-          <Text style={styles.muted}>Pull off a job here to earn its place on the shelf.</Text>
+          <Text style={styles.muted}>
+            {isLocationReleased(locationId) ? 'Pull off a job here to earn its place on the shelf.' : 'Coming soon.'}
+          </Text>
         </View>
       );
     }

@@ -15,6 +15,7 @@ import {
   scoutMintJob,
   openLocations,
 } from '../locations';
+import { isLocationReleased, RELEASED_LOCATIONS, releaseFullGame, restoreRelease } from '../../constants/release';
 
 import { getJobModifier } from '../jobModifiers';
 
@@ -166,5 +167,34 @@ describe('locations', () => {
   test('every built variant is a real variant id', () => {
     const all = new Set<string>([...ACT1_VARIANTS, ...ACT2_VARIANTS, ...ACT3_VARIANTS]);
     for (const v of BUILT_VARIANTS) expect(all.has(v)).toBe(true);
+  });
+});
+
+describe('release gate', () => {
+  beforeEach(restoreRelease);
+
+  test('this release opens the Bank and the Jewelers only', () => {
+    expect(RELEASED_LOCATIONS).toEqual(['bank', 'jewelry']);
+    expect(openLocations(30)).toEqual(['bank', 'jewelry']);
+  });
+
+  test('held-back locations stay locked below their level, then show as coming soon', () => {
+    expect(locationStatus('casino', 7)).toBe('locked');
+    expect(locationStatus('casino', 8)).toBe('coming-soon');
+    expect(locationStatus('museum', 13)).toBe('coming-soon');
+    expect(locationStatus('mint', 20)).toBe('coming-soon');
+    expect(locationStatus('jewelry', 4)).toBe('open');
+  });
+
+  test('held-back locations are still built and playable for the sim', () => {
+    expect(isLocationReleased('casino')).toBe(false);
+    expect(isLocationPlayable('casino')).toBe(true);
+  });
+
+  test('the full game opens every location, and restoring goes back to the release', () => {
+    releaseFullGame();
+    expect(locationStatus('mint', 20)).toBe('open');
+    restoreRelease();
+    expect(locationStatus('mint', 20)).toBe('coming-soon');
   });
 });

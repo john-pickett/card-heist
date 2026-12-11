@@ -4,6 +4,7 @@ import { getCardBack } from '../data/cosmetics';
 import { useHideoutStore } from '../store/hideoutStore';
 import { CardBackId } from '../types/hideout';
 import theme from '../theme';
+import { featureReleased } from '../constants/release';
 
 const GLYPHS = 25;
 const COLUMNS = 5;
@@ -17,7 +18,7 @@ interface Props {
 // Fills its parent, so the parent sets the card's size
 export function CardBack({ width, design }: Props) {
   const chosen = useHideoutStore(s => s.cardBack);
-  const back = getCardBack(design ?? chosen);
+  const back = getCardBack(design ?? (featureReleased('trophyRoom') ? chosen : 'classic'));
   const colors = theme.cardBacks[back.id];
   const glyphSize = Math.max(theme.fontSizes.xxxs, Math.round(width / 6.5));
   const inset = Math.max(theme.spacing.two, Math.round(width * 0.07));

@@ -8,12 +8,12 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 import { HeistRecord } from '../../types/history';
-import { CALLING_CARD_OBOLS, computeHeistNotoriety, xpForLevel } from '../../utils/notoriety';
+import { CALLING_CARD_OBOLS, computeHeistNotoriety, levelForXp, OBOLS_PER_LEVEL, RETURNING_PLAYER_LEVEL, xpForLevel } from '../../utils/notoriety';
 import { useNotorietyStore } from '../notorietyStore';
 import { useObolStore } from '../obolStore';
 
 function resetStore(overrides = {}) {
-  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: false, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [], ...overrides });
+  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: false, returningPlayer: false, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [], ...overrides });
   useObolStore.setState({ balance: 0, earnedTotal: 0, purchasedTotal: 0, spentTotal: 0 });
 }
 
@@ -63,21 +63,31 @@ describe('notorietyStore', () => {
     expect(useNotorietyStore.getState().xp).toBe(200);
   });
 
-  test('backfill sums XP from past heists once', () => {
-    const records = [record(true, 2), record(false), record(true)];
-    const expected = records.reduce((s, r) => s + computeHeistNotoriety(r).total, 0);
+  test('backfill puts a player with past heists at level 2, however many they pulled', () => {
+    const records = Array.from({ length: 200 }, (_, i) => record(true, i % 3));
+    expect(records.reduce((s, r) => s + computeHeistNotoriety(r).total, 0)).toBeGreaterThan(xpForLevel(10));
     useNotorietyStore.getState().backfillFromHistory(records);
     useNotorietyStore.getState().backfillFromHistory(records);
-    expect(useNotorietyStore.getState().xp).toBe(expected);
-    expect(useNotorietyStore.getState().backfilled).toBe(true);
-    expect(expected).toBe(270);
-    expect(useNotorietyStore.getState().rewardedLevel).toBe(2);
-    expect(useObolStore.getState().balance).toBe(1);
+    expect(useNotorietyStore.getState()).toMatchObject({
+      xp: xpForLevel(RETURNING_PLAYER_LEVEL),
+      rewardedLevel: RETURNING_PLAYER_LEVEL,
+      backfilled: true,
+      returningPlayer: true,
+    });
+    expect(levelForXp(useNotorietyStore.getState().xp)).toBe(2);
+    expect(useObolStore.getState().balance).toBe(OBOLS_PER_LEVEL);
   });
 
-  test('backfill with no history just marks it done', () => {
+  test('backfill lifts a single past heist to level 2', () => {
+    useNotorietyStore.getState().backfillFromHistory([record(false)]);
+    expect(levelForXp(useNotorietyStore.getState().xp)).toBe(2);
+    expect(useNotorietyStore.getState().returningPlayer).toBe(true);
+  });
+
+  test('backfill with no history leaves a new player at level 1', () => {
     useNotorietyStore.getState().backfillFromHistory([]);
-    expect(useNotorietyStore.getState()).toMatchObject({ xp: 0, backfilled: true });
+    expect(useNotorietyStore.getState()).toMatchObject({ xp: 0, rewardedLevel: 1, backfilled: true, returningPlayer: false });
+    expect(useObolStore.getState().balance).toBe(0);
   });
 
   test('calling card grants its Obol once', () => {

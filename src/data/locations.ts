@@ -10,6 +10,7 @@ import {
   RunConfig,
 } from '../types/location';
 import { getJobModifier, rollJobModifier } from './jobModifiers';
+import { isLocationReleased } from '../constants/release';
 
 export const ACT1_VARIANTS: Act1VariantId[] = ['sneak-in', 'showroom', 'disguise', 'tripwires'];
 export const ACT2_VARIANTS: Act2VariantId[] = ['crack-the-vaults', 'jewel-cases', 'tumblers', 'combination'];
@@ -112,9 +113,10 @@ export function isLocationPlayable(id: LocationId): boolean {
   return [...variantPool.act1, ...variantPool.act2, ...variantPool.act3].every(v => BUILT_VARIANTS.has(v));
 }
 
+// Held-back locations (src/constants/release.ts) show as coming soon once reached
 export function locationStatus(id: LocationId, notorietyLevel: number): LocationStatus {
   if (notorietyLevel < getLocation(id).notorietyLevel) return 'locked';
-  return isLocationPlayable(id) ? 'open' : 'coming-soon';
+  return isLocationPlayable(id) && isLocationReleased(id) ? 'open' : 'coming-soon';
 }
 
 export function openLocations(notorietyLevel: number): LocationId[] {

@@ -32,7 +32,7 @@ function Milestone({ milestone }: { milestone: LadderMilestone }) {
     <View style={styles.milestone}>
       <Text style={styles.milestoneIcon}>{copy.icon}</Text>
       <View style={styles.milestoneBody}>
-        <Text style={styles.milestoneKicker}>{copy.kicker}</Text>
+        <Text style={styles.milestoneKicker}>{milestone.comingSoon ? `${copy.kicker} · COMING SOON` : copy.kicker}</Text>
         <Text style={styles.milestoneLabel}>{milestone.label}</Text>
       </View>
     </View>

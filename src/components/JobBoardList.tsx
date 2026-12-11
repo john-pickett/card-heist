@@ -17,6 +17,7 @@ import { mintRerollPrice } from '../utils/mintJob';
 import { levelForXp } from '../utils/notoriety';
 import { LocationCard } from './LocationCard';
 import { MintJobPanel } from './MintJobPanel';
+import { featureReleased } from '../constants/release';
 
 interface Props {
   onSelect?: (id: LocationId, bankrolled: boolean) => void;
@@ -65,12 +66,12 @@ export function JobBoardList({ onSelect }: Props) {
             location={location}
             status={locationStatus(location.id, level)}
             canAfford={availableGold >= location.entryFee + (on ? stake : 0)}
-            bankroll={onSelect && {
+            bankroll={onSelect && featureReleased('bankroll') ? {
               on,
               stake,
               heat: on ? heatFor(location) : [],
               onToggle: () => setBankrolled(on ? null : location.id),
-            }}
+            } : undefined}
             tip={tip?.locationId === location.id ? tip : null}
             upcomingTip={casing && upcoming?.locationId === location.id ? upcoming : null}
             onPress={onSelect && (() => onSelect(location.id, on))}

@@ -1,47 +1,28 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ObolCount } from '../components/ObolCount';
-import { CALLING_CARD_OBOLS } from '../utils/notoriety';
+import { CALLING_CARD_OBOLS, OBOLS_PER_LEVEL, RETURNING_PLAYER_LEVEL } from '../utils/notoriety';
 import theme from '../theme';
 
 interface Props {
   onContinue: () => void;
   continueLabel?: string;
+  // A player with heists from before the ladder: N. has been watching all along
+  returning?: boolean;
 }
 
-export function CallingCardScreen({ onContinue, continueLabel = 'Pocket the Coin' }: Props) {
+export function CallingCardScreen({ onContinue, continueLabel = 'Pocket the Coin', returning = false }: Props) {
   return (
     <View style={styles.screen}>
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={styles.title}>THE CALLING CARD</Text>
         <Text style={styles.subtitle}>Chapter One</Text>
 
-        <View style={styles.storyCard}>
-          <Text style={styles.storyLead}>Someone was in the getaway car.</Text>
-          <Text style={styles.storyText}>
-            Nothing is missing. The cash is where you left it. But on the dashboard, centered like
-            it was set down with a ruler, sits a coin: black iron, heavier than it looks, a
-            ferryman's oar stamped in gold leaf on one face.
-          </Text>
-          <Text style={styles.storyText}>
-            Under it, a card in clean black ink: "You've been noticed. Keep this. It buys you
-            passage back from places people don't come back from. — N."
-          </Text>
-          <Text style={styles.storyText}>
-            Every job you pull now goes in somebody's ledger. Make the entries worth reading.
-          </Text>
-        </View>
-
-        <View style={styles.hintCard}>
-          <ObolCount count={CALLING_CARD_OBOLS} size="lg" />
-          <View style={styles.hintBody}>
-            <Text style={styles.hintTitle}>Obols</Text>
-            <Text style={styles.hintText}>
-              Rare coins of the trade. Earn them by raising your Notoriety: every heist adds to it,
-              and every new level pays out.
-            </Text>
-          </View>
-        </View>
+        {returning ? <ReturningStory /> : <FirstEscapeStory />}
       </ScrollView>
 
       <View style={styles.footer}>
@@ -50,6 +31,79 @@ export function CallingCardScreen({ onContinue, continueLabel = 'Pocket the Coin
         </TouchableOpacity>
       </View>
     </View>
+  );
+}
+
+function ReturningStory() {
+  return (
+    <>
+      <View style={styles.storyCard}>
+        <Text style={styles.storyLead}>Someone has been keeping count.</Text>
+        <Text style={styles.storyText}>
+          The cash is where you left it. But on the dashboard of the getaway car sits a coin: black iron, heavier than
+          it looks, a ferryman's oar stamped in gold leaf on one face. Under it, a page torn from a ledger, every job
+          you've pulled written out in clean black ink.
+        </Text>
+        <Text style={styles.storyText}>
+          At the bottom: "You've been at this a while. So have I. From here on, every job goes in my book, and the book
+          decides who gets a seat at the table. Keep the coin. — N."
+        </Text>
+      </View>
+
+      <View style={[styles.hintCard, styles.hintSpaced]}>
+        <Text style={styles.levelBadge}>L{RETURNING_PLAYER_LEVEL}</Text>
+        <View style={styles.hintBody}>
+          <Text style={styles.hintTitle}>Notoriety</Text>
+          <Text style={styles.hintText}>
+            Your name in N.'s ledger. Every heist raises it, and new levels open the Hideout, the Black Market, new crew
+            and new targets. The jobs you've already pulled put you at Level {RETURNING_PLAYER_LEVEL}.
+          </Text>
+        </View>
+      </View>
+
+      <View style={styles.hintCard}>
+        <ObolCount count={CALLING_CARD_OBOLS + OBOLS_PER_LEVEL} size="lg" />
+        <View style={styles.hintBody}>
+          <Text style={styles.hintTitle}>Obols</Text>
+          <Text style={styles.hintText}>
+            Rare coins of the trade: one for the calling card, one for Level {RETURNING_PLAYER_LEVEL}. Every new level
+            pays out more.
+          </Text>
+        </View>
+      </View>
+    </>
+  );
+}
+
+function FirstEscapeStory() {
+  return (
+    <>
+      <View style={styles.storyCard}>
+        <Text style={styles.storyLead}>Someone was in the getaway car.</Text>
+        <Text style={styles.storyText}>
+          Nothing is missing. The cash is where you left it. But on the dashboard, centered like it was set down with a
+          ruler, sits a coin: black iron, heavier than it looks, a ferryman's oar stamped in gold leaf on one face.
+        </Text>
+        <Text style={styles.storyText}>
+          Under it, a card in clean black ink: "You've been noticed. Keep this. It buys you passage back from places
+          people don't come back from. — N."
+        </Text>
+        <Text style={styles.storyText}>
+          Every job you pull now goes in somebody's ledger. Make the entries worth reading.
+        </Text>
+      </View>
+
+      <View style={styles.hintCard}>
+        <ObolCount count={CALLING_CARD_OBOLS} size="lg" />
+        <View style={styles.hintBody}>
+          <Text style={styles.hintTitle}>Obols</Text>
+          <Text style={styles.hintText}>
+            Rare coins of the trade. Earn them by raising your Notoriety: every heist adds to it, and every new level
+            pays out.
+          </Text>
+        </View>
+      </View>
+    </>
   );
 }
 
@@ -115,6 +169,14 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.borderSubtle,
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.md,
+  },
+  hintSpaced: {
+    marginBottom: theme.spacing.md,
+  },
+  levelBadge: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.subtitle,
+    fontWeight: theme.fontWeights.black,
   },
   hintBody: {
     flex: 1,

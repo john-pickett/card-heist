@@ -1,7 +1,8 @@
 import { crewMembers } from '../../data/crew';
 import { buildRunConfig, getLocation, LOCATIONS, mintRunConfig } from '../../data/locations';
+import { releaseFullGame, restoreRelease } from '../../constants/release';
 import { CREW_STORIES } from '../../constants/crewStories';
-import { crewByMeetLevel, crewMeetLevel, crewMet, crewWorksIn, hideoutOpen, nextCrewIntro } from '../crewRules';
+import { crewByMeetLevel, crewMeetLevel, crewMet, crewOnRoster, crewWorksIn, hideoutOpen, nextCrewIntro } from '../crewRules';
 
 const magpie = crewMembers.find(m => m.id === 'magpie')!;
 const tico = crewMembers.find(m => m.id === 'tico')!;
@@ -101,5 +102,36 @@ describe('nextCrewIntro', () => {
 
   test('specialists never queue a crew story', () => {
     expect(nextCrewIntro(4, [], [], () => true)).toBeNull();
+  });
+});
+
+describe('crewMet with held-back locations', () => {
+  const velvet = crewMembers.find(m => m.id === 'velvet')!;
+
+  beforeEach(restoreRelease);
+
+  test('specialists from a held-back location are never met', () => {
+    expect(crewMet(velvet, 30)).toBe(false);
+    expect(crewMet(magpie, 4)).toBe(true);
+    expect(crewMet(bishop, 6)).toBe(true);
+  });
+
+  test('they are met at their location\'s level once it is released', () => {
+    releaseFullGame();
+    expect(crewMet(velvet, 7)).toBe(false);
+    expect(crewMet(velvet, 8)).toBe(true);
+  });
+});
+
+describe('crewOnRoster', () => {
+  const fingers = crewMembers.find(m => m.id === 'fingers')!;
+
+  test('crew hired before the ladder keep their seat below their meet level', () => {
+    expect(crewOnRoster(fingers, 2, ['fingers'])).toBe(true);
+  });
+
+  test('crew not hired wait for their level', () => {
+    expect(crewOnRoster(fingers, 2, [])).toBe(false);
+    expect(crewOnRoster(fingers, crewMeetLevel(fingers), [])).toBe(true);
   });
 });

@@ -4,9 +4,11 @@ import { CREW_GEAR } from '../../data/crewGear';
 import { HIDEOUT_ROOMS } from '../../data/hideoutRooms';
 import { CardBackId } from '../../types/hideout';
 import { AccountSnapshot, goldIsIdle, LAST_PURCHASE_LEVEL, purchasePricesOnOffer } from '../idleGold';
+import { restoreRelease } from '../../constants/release';
+import { HIDEOUT_PRICE } from '../../utils/crewRules';
 
 function account(overrides: Partial<AccountSnapshot> = {}): AccountSnapshot {
-  return { level: 2, bankedGold: 0, hiredCrew: [], roomTiers: {}, ownedGear: [], trophies: [], cardBacks: [], records: [], ...overrides };
+  return { level: 2, bankedGold: 0, hideoutOwned: true, hiredCrew: [], roomTiers: {}, ownedGear: [], trophies: [], cardBacks: [], records: [], ...overrides };
 }
 
 const everything = account({
@@ -45,5 +47,19 @@ describe('idle gold', () => {
     expect(purchasePricesOnOffer(everything)).toEqual([]);
     expect(goldIsIdle({ ...everything, bankedGold: 1 })).toBe(true);
     expect(goldIsIdle({ ...everything, level: LAST_PURCHASE_LEVEL - 1, bankedGold: 1 })).toBe(false);
+  });
+});
+
+describe('idle gold in this release', () => {
+  beforeEach(restoreRelease);
+
+  test('the Hideout is the only purchase on offer until it is bought', () => {
+    expect(purchasePricesOnOffer(account({ level: 6, hideoutOwned: false }))).toEqual([HIDEOUT_PRICE]);
+  });
+
+  test('rooms, gear and cosmetics are never on offer', () => {
+    const prices = purchasePricesOnOffer(account({ level: 20 }));
+    const crewPrices = crewMembers.filter(m => !m.locationId || m.locationId === 'jewelry').map(m => m.cost);
+    expect(prices.sort()).toEqual(crewPrices.sort());
   });
 });

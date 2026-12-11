@@ -16,6 +16,7 @@ import { formatFresh, formatProgression, formatRoi } from '../../src/sim/report'
 import { deriveSeed } from '../../src/sim/rng';
 import { summarizeFresh } from '../../src/sim/stats';
 import { isLocationPlayable, LOCATION_IDS } from '../../src/data/locations';
+import { isLocationReleased, releaseFullGame } from '../../src/constants/release';
 import { CrewMemberId } from '../../src/types/crew';
 import { LocationId } from '../../src/types/location';
 
@@ -33,6 +34,7 @@ const HELP = `Card Heist playthrough bot
   --spend <0-1>      share of banked gold spent on consumables each visit (default 0.25)
   --crew <a,b>       crew for fresh mode, e.g. bishop,tico
   --items <a,b:2>    starting inventory for fresh mode, e.g. fuzzy-math,smoke-bomb:2
+  --unreleased       play the whole game on main: held-back locations and features too
   --seed <n>         base seed (default 1)
   --out <file>       JSON output path (default sim-results/<mode>-<timestamp>.json)
   --raw              include every heist in the JSON (fresh mode)
@@ -84,6 +86,9 @@ function main(): void {
   if (!isLocationPlayable(locationId)) throw new Error(`--location ${locationId} has no built games yet`);
   // Campaigns climb locations on their own unless one is pinned
   const pinnedLocation = typeof args.location === 'string' ? locationId : undefined;
+  // Campaigns play this release unless --unreleased is set or a held-back location is pinned
+  const includeUnreleased = !!args.unreleased || !isLocationReleased(locationId);
+  if (includeUnreleased) releaseFullGame();
   const seed = intArg(args, 'seed', 1);
   const spendFraction = typeof args.spend === 'string' ? Number(args.spend) : DEFAULT_SHOP_POLICY.consumableBudgetFraction;
 
@@ -97,6 +102,7 @@ function main(): void {
       seed,
       skills,
       locationId,
+      includeUnreleased,
     },
   };
 

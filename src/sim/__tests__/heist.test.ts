@@ -11,6 +11,7 @@ import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../../utils/secondChance';
 import { useNotorietyStore } from '../../store/notorietyStore';
 import { useObolStore } from '../../store/obolStore';
 import { useTipStore } from '../../store/tipStore';
+
 let clock: SimClock;
 
 beforeEach(() => {

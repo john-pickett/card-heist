@@ -3,6 +3,7 @@ import { SHOWROOM_FAST_MS } from '../constants/jewelryBalance';
 import { BANKROLL_XP_BONUS } from '../constants/bankrollBalance';
 import { crewMembers } from '../data/crew';
 import { LOCATIONS } from '../data/locations';
+import { isLocationReleased } from '../constants/release';
 import { BLACK_MARKET_LEVEL, MARKET_TIER_IDS, MARKET_TIER_LEVELS } from '../data/marketItems';
 import { HIDEOUT_LEVEL } from './crewRules';
 import { HeistRecord } from '../types/history';
@@ -28,6 +29,8 @@ export const CLEAN_ESCAPE_XP = 25;
 export const OBOLS_PER_LEVEL = 1;
 export const OBOLS_PER_UNLOCK_LEVEL = 2;
 export const CALLING_CARD_OBOLS = 1;
+// Players with heists from before the ladder start here, however long they've played
+export const RETURNING_PLAYER_LEVEL = 2;
 
 const LEVEL_CURVE_SCALE = 100;
 const LEVEL_CURVE_EXPONENT = 1.75;
@@ -193,7 +196,8 @@ export function notorietyLadder(currentLevel: number): LadderRung[] {
     if (rank) milestones.push({ kind: 'rank', revealed: reached, label: reached ? rank.title : null });
     for (const id of locationsUnlockedAt(level)) {
       const name = LOCATIONS.find(l => l.id === id)!.name;
-      milestones.push({ kind: 'location', revealed: reached, label: reached ? name : null });
+      const comingSoon = !isLocationReleased(id);
+      milestones.push({ kind: 'location', revealed: reached, label: reached ? name : null, ...(comingSoon && { comingSoon }) });
     }
     for (const m of otherUnlocksAt(level)) {
       milestones.push({ kind: m.kind, revealed: reached, label: reached ? m.label : null });

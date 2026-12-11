@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import theme from '../theme';
+import { hideoutSubtitle } from '../utils/chapters';
 
 interface Props {
   locked: boolean;
@@ -8,9 +9,27 @@ interface Props {
   xpToGo: number;
   onContinue: () => void;
   continueLabel?: string;
+  // The key's price; 0 when the Notary hands it over free
+  price?: number;
+  availableGold?: number;
+  // A Ledger replay: the story only, never the offer
+  replay?: boolean;
 }
 
-export function HideoutIntroScreen({ locked, requiredLevel, xpToGo, onContinue, continueLabel = 'Take the Key' }: Props) {
+export function HideoutIntroScreen({
+  locked,
+  requiredLevel,
+  xpToGo,
+  onContinue,
+  continueLabel = 'Take the Key',
+  price = 0,
+  availableGold = 0,
+  replay = false,
+}: Props) {
+  const paid = price > 0;
+  const offer = paid && !replay;
+  const canAfford = availableGold >= price;
+
   if (locked) {
     return (
       <View style={styles.screen}>
@@ -33,27 +52,67 @@ export function HideoutIntroScreen({ locked, requiredLevel, xpToGo, onContinue, 
     <View style={styles.screen}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>THE HIDEOUT</Text>
-        <Text style={styles.subtitle}>A key from N.</Text>
+        <Text style={styles.subtitle}>{hideoutSubtitle(paid)}</Text>
 
-        <View style={styles.storyCard}>
-          <Text style={styles.storyLead}>The second envelope is heavier than the first.</Text>
-          <Text style={styles.storyText}>
-            Inside: a brass key and an address on a dead-end block. A disused print shop, no deed
-            under any name you'd recognize, its back rooms long since turned into something quieter.
-          </Text>
-          <Text style={styles.storyText}>
-            A place to count the take, sleep off the bad nights, and meet people who'd rather not be
-            met anywhere else. The card with the key has one line on it.
-          </Text>
-          <Text style={styles.storyText}>
-            "Every crew needs a back room. Somebody will be along to see you. — N."
-          </Text>
-        </View>
+        {paid ? (
+          <View style={styles.storyCard}>
+            <Text style={styles.storyLead}>The second envelope is lighter than the first.</Text>
+            <Text style={styles.storyText}>
+              Inside: an address on a dead-end block and a photograph of a brass key. A disused print
+              shop, no deed under any name you'd recognize, its back rooms long since turned into
+              something quieter.
+            </Text>
+            <Text style={styles.storyText}>
+              A place to count the take, sleep off the bad nights, and meet people who'd rather not be
+              met anywhere else. On the back of the photograph, one line.
+            </Text>
+            <Text style={styles.storyText}>
+              "Every crew needs a back room. {price.toLocaleString()} gold and the key is yours. Nobody
+              else gets one. — N."
+            </Text>
+          </View>
+        ) : (
+          <View style={styles.storyCard}>
+            <Text style={styles.storyLead}>The second envelope is heavier than the first.</Text>
+            <Text style={styles.storyText}>
+              Inside: a brass key and an address on a dead-end block. A disused print shop, no deed
+              under any name you'd recognize, its back rooms long since turned into something quieter.
+            </Text>
+            <Text style={styles.storyText}>
+              A place to count the take, sleep off the bad nights, and meet people who'd rather not be
+              met anywhere else. The card with the key has one line on it.
+            </Text>
+            <Text style={styles.storyText}>
+              "Every crew needs a back room. Somebody will be along to see you. — N."
+            </Text>
+          </View>
+        )}
+
+        {offer && (
+          <View style={styles.hintCard}>
+            <Text style={styles.hintTitle}>Safe house</Text>
+            <Text style={styles.hintText}>
+              Costs {price.toLocaleString()} gold. You have {availableGold.toLocaleString()} gold.
+            </Text>
+            {!canAfford && (
+              <Text style={styles.hintWarning}>
+                You need {(price - availableGold).toLocaleString()} more gold for the key.
+              </Text>
+            )}
+          </View>
+        )}
       </ScrollView>
 
       <View style={styles.footer}>
-        <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.8}>
-          <Text style={styles.continueBtnText}>{continueLabel}</Text>
+        <TouchableOpacity
+          style={[styles.continueBtn, offer && !canAfford && styles.continueBtnDisabled]}
+          onPress={onContinue}
+          disabled={offer && !canAfford}
+          activeOpacity={0.8}
+        >
+          <Text style={[styles.continueBtnText, offer && !canAfford && styles.continueBtnTextDisabled]}>
+            {!offer ? continueLabel : canAfford ? `Pay ${price.toLocaleString()} Gold` : `Need ${price.toLocaleString()} Gold`}
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -121,6 +180,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.md,
   },
+  hintTitle: {
+    color: theme.colors.greenPastel,
+    fontSize: theme.fontSizes.m,
+    fontWeight: theme.fontWeights.heavy,
+    marginBottom: theme.spacing.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  hintWarning: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: theme.fontWeights.bold,
+    marginTop: theme.spacing.sm,
+  },
   hintText: {
     color: theme.colors.text78,
     fontSize: theme.fontSizes.md,
@@ -148,6 +221,13 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: theme.borderWidths.thin,
     borderColor: theme.colors.borderMedium,
+  },
+  continueBtnDisabled: {
+    backgroundColor: theme.colors.bgOverlaySoft,
+    borderColor: theme.colors.borderSubtle,
+  },
+  continueBtnTextDisabled: {
+    color: theme.colors.textMuted,
   },
   continueBtnText: {
     color: theme.colors.textPrimary,

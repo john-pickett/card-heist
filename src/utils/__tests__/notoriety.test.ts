@@ -35,6 +35,7 @@ import {
   rewardsForLevels,
   xpForLevel,
 } from '../notoriety';
+import { restoreRelease } from '../../constants/release';
 
 const BANK_ACT1: SneakInRecord = {
   variant: 'sneak-in',
@@ -468,5 +469,19 @@ describe('Museum Notoriety', () => {
 
   test('a clean escape needs the police kept far enough back', () => {
     expect(computeHeistNotoriety(museum({ act3: { ...SEWER, closestGap: SEWER_CLEAN_GAP - 1 } })).cleanEscape).toBe(0);
+  });
+});
+
+describe('notorietyLadder with held-back locations', () => {
+  beforeEach(restoreRelease);
+
+  test('marks a reached location that is held back as coming soon', () => {
+    const ladder = notorietyLadder(9);
+    expect(ladder[7].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'The Golden Meridian', comingSoon: true });
+    expect(ladder[3].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'Ashgrove Fine Jewelers' });
+  });
+
+  test('level rewards still pay for held-back location levels', () => {
+    expect(rewardsForLevels(7, 8)).toEqual({ fromLevel: 7, toLevel: 8, obols: 2, unlockedLocationIds: ['casino'] });
   });
 });

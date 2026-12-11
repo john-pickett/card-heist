@@ -6,7 +6,7 @@ import { LAST_PAGE } from '../constants/lastPage';
 import { LOCATION_STORIES } from '../constants/locationStories';
 import { CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
-import { crewMeetLevel, HIDEOUT_LEVEL } from './crewRules';
+import { crewMeetLevel, HIDEOUT_LEVEL, hideoutPrice } from './crewRules';
 
 export type ChapterRef =
   | { kind: 'calling-card' }
@@ -39,7 +39,7 @@ export function seenChapters(seen: StoriesSeen): ChapterEntry[] {
     out.push({ key: 'calling-card', title: 'The Calling Card', subtitle: 'Chapter One', ref: { kind: 'calling-card' }, level: 1, order: 0 });
   }
   if (seen.hideoutIntroSeen) {
-    out.push({ key: 'hideout', title: 'The Hideout', subtitle: 'A key from N.', ref: { kind: 'hideout' }, level: HIDEOUT_LEVEL, order: 0 });
+    out.push({ key: 'hideout', title: 'The Hideout', subtitle: hideoutSubtitle(hideoutPrice() > 0), ref: { kind: 'hideout' }, level: HIDEOUT_LEVEL, order: 0 });
   }
   if (seen.blackMarketIntroSeen) {
     out.push({ key: 'black-market', title: 'The Black Market', subtitle: 'Invitation received', ref: { kind: 'black-market' }, level: BLACK_MARKET_LEVEL, order: 0 });
@@ -63,4 +63,9 @@ export function seenChapters(seen: StoriesSeen): ChapterEntry[] {
   return out
     .sort((a, b) => a.level - b.level || a.order - b.order)
     .map(({ level, order, ...entry }) => entry);
+}
+
+// The Notary hands the key over free in the full game; this release sells it
+export function hideoutSubtitle(paid: boolean): string {
+  return paid ? 'An offer from N.' : 'A key from N.';
 }

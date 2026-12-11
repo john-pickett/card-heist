@@ -15,8 +15,9 @@ import { CrewMember, CrewMemberId } from '../types/crew';
 import { HideoutSubBar } from '../components/HideoutSubBar';
 import { CrewPortrait } from '../components/CrewPortrait';
 import { getLocation } from '../data/locations';
+import { isLocationReleased } from '../constants/release';
 import { useNotorietyStore } from '../store/notorietyStore';
-import { crewByMeetLevel, crewMeetLevel, crewMet } from '../utils/crewRules';
+import { crewByMeetLevel, crewMeetLevel, crewOnRoster } from '../utils/crewRules';
 import { levelForXp } from '../utils/notoriety';
 import theme from '../theme';
 
@@ -72,12 +73,14 @@ export function HideoutCrewScreen({ onBack }: Props) {
         showsVerticalScrollIndicator={false}
       >
         {crewByMeetLevel().map((member) => {
-          if (!crewMet(member, notorietyLevel)) {
+          if (!crewOnRoster(member, notorietyLevel, unlockedIds)) {
             return (
               <View key={member.id} style={[styles.card, styles.emptyChair]}>
                 <Text style={styles.emptyChairTitle}>Empty chair</Text>
                 <Text style={styles.emptyChairText}>
-                  {member.locationId
+                  {member.locationId && !isLocationReleased(member.locationId)
+                    ? `Someone at ${getLocation(member.locationId).name} · Coming soon`
+                    : member.locationId
                     ? `Someone at ${getLocation(member.locationId).name} · Notoriety L${crewMeetLevel(member)}`
                     : `Not met yet · Notoriety L${crewMeetLevel(member)}`}
                 </Text>

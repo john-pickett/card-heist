@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getLocation } from '../data/locations';
+import { featureReleased, isLocationReleased } from '../constants/release';
 import { LevelUpReward } from '../types/notoriety';
 import { otherUnlocksBetween, rankTitle } from '../utils/notoriety';
 import { LadderMilestone } from '../types/notoriety';
@@ -40,14 +41,16 @@ export function LevelUpModal({ reward, onClose }: Props) {
 
           {reward.unlockedLocationIds.map(id => (
             <View key={id} style={styles.unlock}>
-              <Text style={styles.unlockKicker}>TARGET SCOUTED</Text>
+              <Text style={styles.unlockKicker}>{isLocationReleased(id) ? 'TARGET SCOUTED' : 'TARGET SCOUTED · COMING SOON'}</Text>
               <Text style={styles.unlockName}>{getLocation(id).name}</Text>
             </View>
           ))}
 
           {otherUnlocks.map(unlock => (
             <View key={unlock.label ?? unlock.kind} style={styles.unlock}>
-              <Text style={styles.unlockKicker}>{UNLOCK_KICKERS[unlock.kind]}</Text>
+              <Text style={styles.unlockKicker}>
+                {unlock.kind === 'hideout' && !featureReleased('freeHideout') ? 'AN OFFER FROM N.' : UNLOCK_KICKERS[unlock.kind]}
+              </Text>
               <Text style={styles.unlockName}>{unlock.label}</Text>
             </View>
           ))}
