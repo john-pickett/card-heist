@@ -86,10 +86,10 @@ function FirstEscapeStory() {
         </Text>
         <Text style={styles.storyText}>
           Under it, a card in clean black ink: "You've been noticed. Keep this. It buys you passage back from places
-          people don't come back from. — N."
+          people don't usually come back from. — N."
         </Text>
         <Text style={styles.storyText}>
-          Every job you pull now goes in somebody's ledger. Make the entries worth reading.
+          Every job you pull now goes in the Notary's ledger. Make the entries worth reading.
         </Text>
       </View>
 
