@@ -108,9 +108,9 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - First visit to a location shows its story (`src/constants/locationStories.ts`); seen intros live in `notorietyStore.locationIntrosSeen`
 
 ### Release Gate
-- `src/constants/release.ts` says what ships: `RELEASED_LOCATIONS` (Bank, Jewelry) and `RELEASE_FEATURES` (all off this release). Read them through `isLocationReleased` / `featureReleased`, never the constants
-- Held back: Hideout Rooms (`roomTier` / `roomOpen` / `gearOnJob` act as if nothing is built, so the Workshop, Planning Room, Bunk Room and gear do nothing), the Trophy Room (nothing for sale, `CardBack` draws House Red), Bankrolled jobs (no Job Board toggle), the Practice Table, location perk prices (`perkPrice` = base cost)
-- The Hideout costs `HIDEOUT_PRICE` (20,000) once L2 is reached (`hideoutPrice`, `hideoutOwned`); the Notary's intro shows the offer and paying sets `hideoutIntroSeen`. The Ledger opens from Settings instead of the Hideout
+- `src/constants/release.ts` says what ships: `RELEASED_LOCATIONS` (Bank, Jewelry) and `RELEASE_FEATURES` (only the Practice Table and the Ledger in the Hideout are on this release). Read them through `isLocationReleased` / `featureReleased`, never the constants
+- Held back: Hideout Rooms (`roomTier` / `roomOpen` / `gearOnJob` act as if nothing is built, so the Workshop, Planning Room, Bunk Room and gear do nothing), the Trophy Room (nothing for sale, `CardBack` draws House Red), Bankrolled jobs (no Job Board toggle), location perk prices (`perkPrice` = base cost)
+- The Hideout costs `HIDEOUT_PRICE` (20,000) once L2 is reached (`hideoutPrice`, `hideoutOwned`); the Notary's intro shows the offer and paying sets `hideoutIntroSeen`. Inside: the crew roster, the Practice Table and the Ledger (Settings has no Ledger button)
 - Hideout tiles and the Settings Ledger button follow their feature. Jest runs the full game (`src/__mocks__/fullGameRelease.ts`); release tests call `restoreRelease()`. The sim plays the release unless `--unreleased` (or a held-back `--location`) calls `releaseFullGame()`
 
 ### Job Modifiers ("heat")

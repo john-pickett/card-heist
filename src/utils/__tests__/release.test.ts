@@ -15,8 +15,9 @@ const jewelItem = MARKET_ITEMS.find(i => i.variants.length === 1 && i.variants[0
 describe('this release', () => {
   beforeEach(restoreRelease);
 
-  test('holds back every gold sink and the Practice Table', () => {
-    expect(Object.values(RELEASE_FEATURES).every(on => !on)).toBe(true);
+  test('holds back every gold sink; only the Practice Table and the Ledger in the Hideout ship', () => {
+    const on = Object.entries(RELEASE_FEATURES).filter(([, released]) => released).map(([id]) => id);
+    expect(on.sort()).toEqual(['ledgerInHideout', 'practiceTable']);
   });
 
   describe('the Hideout', () => {
@@ -84,10 +85,10 @@ describe('this release', () => {
     });
   });
 
-  test('Bankrolled jobs, the Practice Table and the Ledger in the Hideout are off', () => {
+  test('Bankrolled jobs are off; the Practice Table and the Ledger are in the Hideout', () => {
     expect(featureReleased('bankroll')).toBe(false);
-    expect(featureReleased('practiceTable')).toBe(false);
-    expect(featureReleased('ledgerInHideout')).toBe(false);
+    expect(featureReleased('practiceTable')).toBe(true);
+    expect(featureReleased('ledgerInHideout')).toBe(true);
   });
 });
 

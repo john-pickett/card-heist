@@ -21,10 +21,10 @@ export const RELEASE_FEATURES: ReleaseFeatures = {
   hideoutRooms: false,
   trophyRoom: false,
   bankroll: false,
-  practiceTable: false,
+  practiceTable: true,
   locationPerkPrices: false,
   freeHideout: false,
-  ledgerInHideout: false,
+  ledgerInHideout: true,
 };
 
 const FULL_GAME_FEATURES: ReleaseFeatures = {
