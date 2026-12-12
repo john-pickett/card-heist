@@ -98,7 +98,7 @@ export function GearUpScreen({ location, run, blueprint, offer, tonight, onConti
                   owned={owned(item.id)}
                   helps={gameFor(item, run)}
                   canBuy={!bought && price !== null && availableGold >= price}
-                  buyLabel={bought ? 'PACKED' : 'BRING'}
+                  buyLabel={bought ? 'PACKED' : 'BUY'}
                   onBuy={() => handleBuy(item)}
                   pack={hasBench && price !== null && !bought ? {
                     price: benchPackPrice(price),
