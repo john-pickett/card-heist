@@ -268,7 +268,7 @@ export function GameOverScreen({
             )}
             {entryFee > 0 && (
               <View style={styles.statRow}>
-                <Text style={styles.statLabel}>Crew expenses (paid up front)</Text>
+                <Text style={styles.statLabel}>Notary's fee (paid up front)</Text>
                 <Text style={styles.statValue}>−{entryFee} gold</Text>
               </View>
             )}

@@ -7,6 +7,7 @@ import { HeistTip } from '../types/tip';
 import { JobModifier } from '../types/jobModifier';
 import { BANKROLL_PAYOUT_MULTIPLIER, BANKROLL_XP_BONUS } from '../constants/bankrollBalance';
 import { rankTitle } from '../utils/notoriety';
+import { isLocationReleased } from '../constants/release';
 import theme from '../theme';
 
 interface Props {
@@ -41,17 +42,19 @@ function gamesLine(location: HeistLocation): string {
 export function LocationCard({ location, status, canAfford, tip, upcomingTip, onPress, jobPanel, bankroll }: Props) {
   const accent = theme.locationAccents[location.id];
   const selectable = status === 'open' && canAfford && !!onPress;
+  const heldBack = !isLocationReleased(location.id);
   const risk = '★'.repeat(location.riskStars) + '☆'.repeat(MAX_RISK - location.riskStars);
 
-  const statusLine =
-    status === 'locked'
+  const statusLine = heldBack
+    ? 'Coming soon'
+    : status === 'locked'
       ? `Unlocks at Notoriety ${location.notorietyLevel} · ${rankTitle(location.notorietyLevel)}`
       : status === 'coming-soon'
         ? 'Scouted. The crew is still planning this one.'
         : !canAfford
           ? bankroll?.on
-            ? `Need ${(location.entryFee + bankroll.stake).toLocaleString()} gold for crew expenses and the stake`
-            : `Need ${location.entryFee.toLocaleString()} gold for crew expenses`
+            ? `Need ${(location.entryFee + bankroll.stake).toLocaleString()} gold for the Notary's fee and the stake`
+            : `Need ${location.entryFee.toLocaleString()} gold for the Notary's fee`
           : null;
 
   return (
@@ -63,24 +66,24 @@ export function LocationCard({ location, status, canAfford, tip, upcomingTip, on
     >
       <View style={styles.header}>
         <Text style={[styles.name, status === 'locked' && styles.textLocked]}>
-          {status === 'locked' ? '🔒 ' : ''}{location.name}
+          {status === 'locked' && !heldBack ? '🔒 ' : ''}{location.name}
         </Text>
-        <Text style={[styles.risk, { color: accent }]}>{risk}</Text>
+        {!heldBack && <Text style={[styles.risk, { color: accent }]}>{risk}</Text>}
       </View>
-      {tip && (
+      {tip && !heldBack && (
         <View style={styles.tip}>
           <Text style={styles.tipHeadline}>💼 {TIP_HEADLINE} · +{tip.bonus.toLocaleString()} GOLD</Text>
           <Text style={styles.tipBody}>{tipStory(location.id, tip.bonus)}</Text>
           <Text style={styles.tipTerms}>Paid on top of the haul if you get out. Gone after your next heist.</Text>
         </View>
       )}
-      {upcomingTip && (
+      {upcomingTip && !heldBack && (
         <Text style={styles.upcoming}>
           📒 Casing report: a tip here next time, +{upcomingTip.bonus.toLocaleString()} gold if you get out. Live after your next heist.
         </Text>
       )}
-      {status !== 'locked' && <Text style={styles.tagline}>{location.tagline}</Text>}
-      {status !== 'locked' && (jobPanel ?? <Text style={styles.games}>{gamesLine(location)}</Text>)}
+      {status !== 'locked' && !heldBack && <Text style={styles.tagline}>{location.tagline}</Text>}
+      {status !== 'locked' && !heldBack && (jobPanel ?? <Text style={styles.games}>{gamesLine(location)}</Text>)}
 
       <View style={styles.statsRow}>
         <View style={styles.stat}>
@@ -88,7 +91,7 @@ export function LocationCard({ location, status, canAfford, tip, upcomingTip, on
           <Text style={styles.statValue}>×{location.payoutMultiplier}</Text>
         </View>
         <View style={styles.stat}>
-          <Text style={styles.statLabel}>Crew expenses</Text>
+          <Text style={styles.statLabel}>Notary's fee</Text>
           <Text style={styles.statValue}>
             {location.entryFee === 0 ? 'Free' : `${location.entryFee.toLocaleString()} gold`}
           </Text>
