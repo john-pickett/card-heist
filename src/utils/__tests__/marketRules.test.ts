@@ -1,68 +1,45 @@
-import { MARKET_ITEMS } from '../../data/marketItems';
+import { MARKET_ITEMS, NOTARY_OFFER_SLOTS } from '../../data/marketItems';
+import { MarketItemDefinition } from '../../types/market';
 import {
   blackMarketOpen,
   heistShopItems,
   itemForSale,
   itemHomeLocation,
   itemInMarket,
-  itemMatchesLocations,
   itemWorksIn,
-  marketFilterLocations,
   marketTierOpen,
   itemPriceMultiplier,
+  notaryOffer,
   perkPrice,
 } from '../marketRules';
-import { FIXERS_CALL_ID, SCOUT_THE_JOB_ID } from '../../data/marketItems';
+import { mulberry32 } from '../../sim/rng';
 
 const item = (id: string) => MARKET_ITEMS.find(i => i.id === id)!;
 
 describe('marketRules', () => {
-  test('every item works in at least one game, or on a job', () => {
-    for (const i of MARKET_ITEMS) {
-      if (i.act === 'The Job') expect(i.locationIds?.length).toBeGreaterThan(0);
-      else expect(i.variants.length).toBeGreaterThan(0);
-    }
+  test('every item works in at least one game', () => {
+    for (const i of MARKET_ITEMS) expect(i.variants.length).toBeGreaterThan(0);
   });
 
-  test('job items are in the market once their location is open, and never in Gear Up', () => {
-    for (const id of ['fixers-call', 'scout-the-job']) {
-      expect(itemInMarket(item(id), 20)).toBe(true);
-      expect(itemForSale(item(id), 20)).toBe(true);
-      expect(itemInMarket(item(id), 19)).toBe(false);
-      expect(heistShopItems(MARKET_ITEMS, { act1: 'sneak-in', act2: 'tumblers', act3: 'escape' }, 20).map(i => i.id))
-        .not.toContain(id);
-    }
+  test('the Notary offers two perks a heist', () => {
+    expect(NOTARY_OFFER_SLOTS).toBe(2);
   });
 
   test('Bank items are always in the market', () => {
-    expect(itemInMarket(item('inside-tip'), 1)).toBe(true);
-    expect(itemInMarket(item('false-alarm'), 1)).toBe(true);
+    expect(itemInMarket(item('quick-fingers'), 1)).toBe(true);
+    expect(itemInMarket(item('fuzzy-math'), 1)).toBe(true);
   });
 
-  test('act-wide perks work in every game of their act', () => {
-    expect(itemWorksIn(item('false-alarm'), 'showroom')).toBe(true);
-    expect(itemWorksIn(item('smoke-bomb'), 'rooftop-run')).toBe(true);
-    expect(itemWorksIn(item('inside-tip'), 'showroom')).toBe(false);
+  test('a shared perk works in every game it lists', () => {
+    expect(itemWorksIn(item('bonus-cut'), 'showroom')).toBe(true);
+    expect(itemWorksIn(item('bonus-cut'), 'sneak-in')).toBe(true);
+    expect(itemWorksIn(item('quick-fingers'), 'showroom')).toBe(false);
   });
 
   test('home location: none for shared items, else the one location it works at', () => {
-    expect(itemHomeLocation(item('inside-tip'))).toBe('bank');
-    expect(itemHomeLocation(item('false-alarm'))).toBeNull();
+    expect(itemHomeLocation(item('quick-fingers'))).toBe('bank');
+    expect(itemHomeLocation(item('bonus-cut'))).toBeNull();
     expect(itemHomeLocation(item('penlight'))).toBe('jewelry');
-  });
-
-  test('location filter: empty shows everything, else items that work at any chosen location', () => {
-    expect(itemMatchesLocations(item('penlight'), [])).toBe(true);
-    expect(itemMatchesLocations(item('penlight'), ['bank'])).toBe(false);
-    expect(itemMatchesLocations(item('penlight'), ['bank', 'jewelry'])).toBe(true);
-    expect(itemMatchesLocations(item('inside-tip'), ['jewelry'])).toBe(false);
-    expect(itemMatchesLocations(item('false-alarm'), ['bank'])).toBe(true);
-  });
-
-  test('filter chips list open locations but never the Mint', () => {
-    expect(marketFilterLocations(1)).toEqual(['bank']);
-    expect(marketFilterLocations(99)).not.toContain('mint');
-    expect(marketFilterLocations(99)).toContain('jewelry');
   });
 
   test('the Black Market opens at level 3, or for saves that paid the old entry fee', () => {
@@ -84,9 +61,9 @@ describe('marketRules', () => {
   });
 
   test('an item is for sale only when its game is playable and its tier is open', () => {
-    expect(itemForSale(item('time-freeze'), 2)).toBe(false);
-    expect(itemForSale(item('time-freeze'), 3)).toBe(true);
-    expect(itemForSale(item('inside-tip'), 1)).toBe(true);
+    expect(itemForSale(item('fuzzy-math'), 1)).toBe(true);
+    expect(itemForSale(item('all-in'), 4)).toBe(false);
+    expect(itemForSale(item('all-in'), 5)).toBe(true);
     expect(itemForSale(item('penlight'), 3)).toBe(false);
     expect(itemForSale(item('penlight'), 4)).toBe(true);
   });
@@ -101,32 +78,63 @@ describe('marketRules', () => {
     });
 
     test('a legacy entry opens it early', () => {
-      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 2, true))).toContain('inside-tip');
+      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 2, true))).toContain('fuzzy-math');
     });
 
     test('only items that work in one of the run\'s games', () => {
       const bank = ids(heistShopItems(MARKET_ITEMS, bankRun, 10));
-      expect(bank).toEqual(expect.arrayContaining(['inside-tip', 'false-alarm', 'burn-evidence', 'false-trail']));
-      expect(bank).not.toContain('penlight');
-      expect(bank).not.toContain('loupe');
+      expect([...bank].sort()).toEqual(['all-in', 'bonus-cut', 'ex-machina', 'false-trail', 'fuzzy-math', 'quick-fingers']);
 
       const jewelry = ids(heistShopItems(MARKET_ITEMS, jewelryRun, 10));
-      expect(jewelry).toEqual(expect.arrayContaining(['penlight', 'loupe', 'false-alarm', 'false-trail']));
-      expect(jewelry).not.toContain('inside-tip');
-      expect(jewelry).not.toContain('burn-evidence');
+      expect([...jewelry].sort()).toEqual(['bonus-cut', 'fire-escape', 'paste-swap', 'penlight', 'second-draw', 'wild-card']);
     });
 
     test('premium tiers stay hidden until their level', () => {
       const atL3 = ids(heistShopItems(MARKET_ITEMS, bankRun, 3));
-      expect(atL3).toContain('time-freeze');
-      expect(atL3).not.toContain('offshore-account');
-      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 5))).toContain('offshore-account');
-      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 3, false, ['tier2']))).toContain('offshore-account');
+      expect(atL3).toContain('fuzzy-math');
+      expect(atL3).not.toContain('all-in');
+      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 5))).toContain('all-in');
+      expect(ids(heistShopItems(MARKET_ITEMS, bankRun, 3, false, ['tier2']))).toContain('all-in');
     });
 
     test('items without a price are left out', () => {
-      const unpriced = { ...item('inside-tip'), id: 'unpriced', cost: null };
+      const unpriced = { ...item('fuzzy-math'), id: 'unpriced', cost: null };
       expect(heistShopItems([unpriced], bankRun, 10)).toEqual([]);
+    });
+  });
+
+  describe('notaryOffer', () => {
+    const bankPerks = heistShopItems(MARKET_ITEMS, { act1: 'sneak-in', act2: 'crack-the-vaults', act3: 'escape' }, 10);
+    const ids = (items: MarketItemDefinition[]) => items.map(i => i.id);
+
+    test('offers perks from two different acts while more than one act has one', () => {
+      for (let seed = 1; seed <= 50; seed++) {
+        const offer = notaryOffer(bankPerks, [], 2, mulberry32(seed));
+        expect(offer).toHaveLength(2);
+        expect(offer[0].act).not.toBe(offer[1].act);
+      }
+    });
+
+    test('never offers a perk already packed', () => {
+      const packed = ['fuzzy-math', 'false-trail', 'bonus-cut'];
+      for (let seed = 1; seed <= 30; seed++) {
+        for (const id of ids(notaryOffer(bankPerks, packed, 2, mulberry32(seed)))) expect(packed).not.toContain(id);
+      }
+    });
+
+    test('fills the slots from one act when only that act has perks left', () => {
+      const actTwo = bankPerks.filter(i => i.act === 'Act Two');
+      expect(ids(notaryOffer(actTwo, [], 2, mulberry32(1))).sort()).toEqual(['all-in', 'fuzzy-math']);
+    });
+
+    test('offers fewer than the slots when the pool runs short, and nothing from an empty pool', () => {
+      expect(notaryOffer([item('fuzzy-math')], [], 2)).toHaveLength(1);
+      expect(notaryOffer([], [], 2)).toEqual([]);
+      expect(notaryOffer([item('fuzzy-math')], ['fuzzy-math'], 2)).toEqual([]);
+    });
+
+    test('the same seed makes the same offer', () => {
+      expect(ids(notaryOffer(bankPerks, [], 2, mulberry32(7)))).toEqual(ids(notaryOffer(bankPerks, [], 2, mulberry32(7))));
     });
   });
 
@@ -159,11 +167,6 @@ describe('marketRules', () => {
 
     test('unpriced items stay unpriced', () => {
       expect(perkPrice({ ...at('combination', 0), cost: null })).toBeNull();
-    });
-
-    test('job items keep their price', () => {
-      expect(perkPrice(item(FIXERS_CALL_ID))).toBe(item(FIXERS_CALL_ID).cost);
-      expect(perkPrice(item(SCOUT_THE_JOB_ID))).toBe(item(SCOUT_THE_JOB_ID).cost);
     });
 
     test('every price is a multiple of 25 and never below the base', () => {

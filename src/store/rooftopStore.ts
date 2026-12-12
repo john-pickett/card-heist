@@ -66,20 +66,20 @@ const INITIAL_STATE: RooftopState = {
   cardsDrawn: 0,
   eightsPlayed: 0,
   turnsPlayed: 0,
-  policeSkipTurns: 0,
   lastPoliceAction: null,
   spiderActive: false,
   grappleReady: false,
   markedDeckActive: false,
   markedChoice: null,
   fingersActive: false,
-  parkourActive: false,
+  fireEscapeActive: false,
+  fireEscapeReady: false,
+  wildCardActive: false,
 };
 
 export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) => {
   const top = () => get().discard[get().discard.length - 1].card;
 
-  // Shared by single plays and Parkour pairs
   const finishDraw = (card: RooftopCard | null, deck: RooftopCard[], discard: RooftopCard[]) => {
     const state = get();
     const raised = state.alertLevel + 1;
@@ -119,13 +119,40 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
     });
   };
 
+  // Fire Escape: the first time there's no play, draw quietly until one turns up; the turn stays yours
+  const fireEscape = () => {
+    const state = get();
+    let { deck, discard } = state;
+    const drawn: RooftopCard[] = [];
+    for (let i = 0; i < ROOFTOP_FIRE_ESCAPE_MAX_DRAW; i++) {
+      const result = drawFrom(deck, discard);
+      deck = result.deck;
+      discard = result.discard;
+      if (!result.card) break;
+      drawn.push(result.card);
+      if (canPlayOn(result.card.card, top(), state.activeSuit)) break;
+    }
+    set({
+      deck,
+      discard,
+      playerHand: [...state.playerHand, ...drawn],
+      cardsDrawn: state.cardsDrawn + drawn.length,
+      fireEscapeReady: false,
+    });
+  };
+
   return {
     ...INITIAL_STATE,
 
     initGame: (selectedPerkIds = []) => {
       const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
-      const parkourActive = selectedPerkIds.includes('parkour') && owns('parkour');
-      if (parkourActive) useInventoryStore.getState().removeItem('parkour');
+      const usePerk = (id: string) => {
+        const active = selectedPerkIds.includes(id) && owns(id);
+        if (active) useInventoryStore.getState().removeItem(id);
+        return active;
+      };
+      const fireEscapeActive = usePerk('fire-escape');
+      const wildCardActive = usePerk('wild-card');
       const crew = useCrewStore.getState().activeHeistCrew;
       let deck = shuffleDeck(createDeck()).map(toInstance);
       const handSize = ROOFTOP_HAND_SIZE - (modifierActive('spotter') ? SPOTTER_HAND_CUT : 0);
@@ -136,18 +163,21 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       const startIdx = deck.findIndex(c => c.card.rank !== '8');
       const starter = deck[startIdx];
       deck = [...deck.slice(0, startIdx), ...deck.slice(startIdx + 1)];
+      const wildEight = toInstance({ rank: '8', suit: starter.card.suit, id: `8-${starter.card.suit}-wild` });
       set({
         ...INITIAL_STATE,
         deck,
         discard: [starter],
         activeSuit: starter.card.suit,
-        playerHand,
+        playerHand: wildCardActive ? [...playerHand, wildEight] : playerHand,
         policeHand,
         spiderActive: crew.includes('spider'),
         grappleReady: crew.includes('spider') && gearActive('grappling-line', crew),
         fingersActive: crew.includes('fingers'),
         markedDeckActive: crew.includes('fingers') && gearActive('marked-deck', crew),
-        parkourActive,
+        fireEscapeActive,
+        fireEscapeReady: fireEscapeActive,
+        wildCardActive,
       });
     },
 
@@ -163,19 +193,13 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       finishPlayerPlay([card], chosenSuit, (state.spiderActive && rankMatchOnly) || grapple ? 2 : 1);
     },
 
-    playPair: (firstId, secondId, chosenSuit) => {
-      const state = get();
-      if (state.phase !== 'player_turn' || !state.parkourActive || firstId === secondId) return;
-      const first = state.playerHand.find(c => c.instanceId === firstId);
-      const second = state.playerHand.find(c => c.instanceId === secondId);
-      if (!first || !second || first.card.rank !== second.card.rank) return;
-      if (!canPlayOn(first.card, top(), state.activeSuit)) return;
-      finishPlayerPlay([first, second], chosenSuit, 2);
-    },
-
     drawCard: () => {
       const state = get();
       if (state.phase !== 'player_turn') return;
+      if (state.fireEscapeReady && !state.playerHand.some(c => canPlayOn(c.card, top(), state.activeSuit))) {
+        fireEscape();
+        return;
+      }
       const pick = state.fingersActive ? (c: RooftopCard) => canPlayOn(c.card, top(), state.activeSuit) : undefined;
       const { card, deck, discard } = drawFrom(state.deck, state.discard, pick);
       if (card && state.markedDeckActive) {
@@ -203,10 +227,6 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
     runPoliceTurn: () => {
       const state = get();
       if (state.phase !== 'police_turn') return;
-      if (state.policeSkipTurns > 0) {
-        set({ policeSkipTurns: state.policeSkipTurns - 1, lastPoliceAction: 'The police lost your trail.', phase: 'player_turn' });
-        return;
-      }
       const playable = state.policeHand.filter(c => canPlayOn(c.card, top(), state.activeSuit));
       if (playable.length === 0) {
         const { card, deck, discard } = drawFrom(state.deck, state.discard);
@@ -238,61 +258,6 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
         const refill = drawFrom(get().deck, get().discard);
         if (refill.card) set({ deck: refill.deck, discard: refill.discard, policeHand: [refill.card] });
       }
-    },
-
-    activateFalseTrail: () => {
-      if (get().phase !== 'player_turn') return false;
-      set({ policePosition: Math.min(ROOFTOP_POLICE_START, get().policePosition + 1) });
-      return true;
-    },
-
-    activateSmokeBomb: () => {
-      if (get().phase !== 'player_turn') return false;
-      set({ policeSkipTurns: get().policeSkipTurns + 1 });
-      return true;
-    },
-
-    activateExMachina: () => {
-      const { phase, playerPosition } = get();
-      if (phase !== 'player_turn') return false;
-      const next = Math.max(ROOFTOP_EXIT_POSITION, playerPosition - 1);
-      set({ playerPosition: next, ...(next <= ROOFTOP_EXIT_POSITION ? { phase: 'won' as const } : {}) });
-      return true;
-    },
-
-    activateWildCard: () => {
-      if (get().phase !== 'player_turn') return false;
-      const eight = toInstance({ rank: '8', suit: get().activeSuit, id: `8-${get().activeSuit}-wild` });
-      set({ playerHand: [...get().playerHand, eight] });
-      return true;
-    },
-
-    // Quietly draw until a card can be played; the turn stays yours
-    activateFireEscape: () => {
-      const state = get();
-      if (state.phase !== 'player_turn') return false;
-      let { deck, discard } = state;
-      const drawn: RooftopCard[] = [];
-      for (let i = 0; i < ROOFTOP_FIRE_ESCAPE_MAX_DRAW; i++) {
-        const result = drawFrom(deck, discard);
-        deck = result.deck;
-        discard = result.discard;
-        if (!result.card) break;
-        drawn.push(result.card);
-        if (canPlayOn(result.card.card, top(), state.activeSuit)) break;
-      }
-      set({ deck, discard, playerHand: [...state.playerHand, ...drawn], cardsDrawn: state.cardsDrawn + drawn.length });
-      return true;
-    },
-
-    activateBananaPeel: () => {
-      const state = get();
-      if (state.phase !== 'player_turn') return false;
-      set({
-        policePosition: Math.min(ROOFTOP_POLICE_START, state.policePosition + 1),
-        policeSkipTurns: state.policeSkipTurns + 1,
-      });
-      return true;
     },
   };
 });

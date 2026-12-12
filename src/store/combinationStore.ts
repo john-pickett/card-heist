@@ -31,10 +31,15 @@ function buildVaults(): CombinationVault[] {
       code,
       guesses: [],
       crossedOff: [],
-      uvRanks: null,
       cracked: false,
     };
   });
+}
+
+// Smudge Powder: ranks that aren't in the code, crossed off the dial
+function smudged(vault: CombinationVault): CombinationVault {
+  const inCode = new Set(vault.code.map(c => c.card.rank));
+  return { ...vault, crossedOff: shuffleDeck(vault.dial.filter(r => !inCode.has(r))).slice(0, COMBINATION_SMUDGE_RANKS) };
 }
 
 export const clueRules = (state: Pick<CombinationState, 'deadlockActive' | 'codeBookActive'>): ClueRules => ({
@@ -50,13 +55,13 @@ const INITIAL_STATE: CombinationState = {
   codeBookActive: false,
   deadlockActive: false,
   professorActive: false,
-  practiceRunArmed: false,
+  smudgePowderActive: false,
 };
 
-// Out of guesses, unless a free one is still waiting (Practice Run, or a Professor's first guess on an untouched vault)
-const isOver = (vaults: CombinationVault[], poolLeft: number, practiceRunArmed: boolean, professorActive: boolean) =>
+// Out of guesses, unless the Professor's free first guess is still waiting on an untouched vault
+const isOver = (vaults: CombinationVault[], poolLeft: number, professorActive: boolean) =>
   vaults.every(v => v.cracked) ||
-  (poolLeft === 0 && !practiceRunArmed && !(professorActive && vaults.some(v => !v.cracked && v.guesses.length === 0)));
+  (poolLeft === 0 && !(professorActive && vaults.some(v => !v.cracked && v.guesses.length === 0)));
 
 const openVault = (state: CombinationState, vaultId: number): CombinationVault | null => {
   const vault = state.vaults.find(v => v.id === vaultId);
@@ -68,15 +73,22 @@ export const useCombinationStore = create<CombinationState & CombinationActions>
 
   initGame: (activeCrewIds = [], selectedPerkIds = []) => {
     const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
-    const codeBookActive = selectedPerkIds.includes('code-book') && owns('code-book');
-    if (codeBookActive) useInventoryStore.getState().removeItem('code-book');
+    const usePerk = (id: string) => {
+      const active = selectedPerkIds.includes(id) && owns(id);
+      if (active) useInventoryStore.getState().removeItem(id);
+      return active;
+    };
+    const codeBookActive = usePerk('code-book');
+    const smudgePowderActive = usePerk('smudge-powder');
+    const vaults = buildVaults();
     const poolSize = COMBINATION_GUESS_POOL - (modifierActive('short-budget') ? SHORT_BUDGET_POOL_CUT : 0);
     set({
       ...INITIAL_STATE,
-      vaults: buildVaults(),
+      vaults: smudgePowderActive ? vaults.map(smudged) : vaults,
       poolLeft: poolSize,
       poolSize,
       codeBookActive,
+      smudgePowderActive,
       deadlockActive: activeCrewIds.includes('deadlock'),
       professorActive: activeCrewIds.includes('professor'),
     });
@@ -87,7 +99,7 @@ export const useCombinationStore = create<CombinationState & CombinationActions>
     const vault = openVault(state, vaultId);
     if (!vault || ranks.length !== vault.code.length || ranks.some(r => !vault.dial.includes(r))) return false;
     // The Professor's first guess on each vault is on the house
-    const free = state.practiceRunArmed || (state.professorActive && vault.guesses.length === 0);
+    const free = state.professorActive && vault.guesses.length === 0;
     if (!free && state.poolLeft === 0) return false;
     const clues = clueGuess(ranks, vault.code.map(c => c.card.rank), clueRules(state));
     const cracked = clues.every(c => c.mark === 'exact');
@@ -96,40 +108,12 @@ export const useCombinationStore = create<CombinationState & CombinationActions>
     set({
       vaults,
       poolLeft,
-      practiceRunArmed: false,
-      phase: isOver(vaults, poolLeft, false, state.professorActive) ? 'done' : 'guessing',
+      phase: isOver(vaults, poolLeft, state.professorActive) ? 'done' : 'guessing',
     });
     return true;
   },
 
   walkAway: () => {
     if (get().phase === 'guessing') set({ phase: 'done' });
-  },
-
-  activateSmudgePowder: vaultId => {
-    const state = get();
-    const vault = openVault(state, vaultId);
-    if (!vault || vault.crossedOff.length > 0) return false;
-    const inCode = new Set(vault.code.map(c => c.card.rank));
-    const crossedOff = shuffleDeck(vault.dial.filter(r => !inCode.has(r))).slice(0, COMBINATION_SMUDGE_RANKS);
-    if (crossedOff.length === 0) return false;
-    set({ vaults: state.vaults.map(v => (v.id === vaultId ? { ...v, crossedOff } : v)) });
-    return true;
-  },
-
-  activateUvLamp: vaultId => {
-    const state = get();
-    const vault = openVault(state, vaultId);
-    if (!vault || vault.uvRanks) return false;
-    const ranks = [...new Set(vault.code.map(c => c.card.rank))];
-    set({ vaults: state.vaults.map(v => (v.id === vaultId ? { ...v, uvRanks: ranks } : v)) });
-    return true;
-  },
-
-  activatePracticeRun: () => {
-    const { phase, practiceRunArmed } = get();
-    if (phase !== 'guessing' || practiceRunArmed) return false;
-    set({ practiceRunArmed: true });
-    return true;
   },
 }));

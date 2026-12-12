@@ -3,7 +3,7 @@ import { BuffChip } from '../components/BuffChipBar';
 import { BuffInfo } from '../components/BuffInfoModal';
 import { useHideoutStore } from '../store/hideoutStore';
 import { insideContactOpen } from '../utils/hideoutRules';
-import { PracticeContext } from './useHeistInventory';
+import { PracticeContext } from './practiceContext';
 
 const ICON = '📞';
 const INITIALS = 'IC';

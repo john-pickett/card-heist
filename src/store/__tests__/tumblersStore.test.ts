@@ -21,15 +21,15 @@ function resetStore(overrides = {}) {
     safes: [safe(0, [100, 200]), safe(1, [50, 150, 400])],
     seen: [current],
     lastFlip: null,
-    burned: null,
     calls: 0,
     rightCalls: 0,
     tiesPush: false,
     featherTouchActive: false,
-    deepPocketsActive: false,
+    sparePickActive: false,
+    sparePickReady: false,
     deadlockActive: false,
     whisperLeft: false,
-    hint: null,
+    secondEarActive: false,
     ...overrides,
   });
 }
@@ -121,11 +121,11 @@ describe('tumblersStore', () => {
     const qty = (id: string) => useInventoryStore.getState().items.find(e => e.itemId === id)?.quantity ?? 0;
 
     test('initGame spends selected perks and reads the crew', () => {
-      useInventoryStore.setState({ items: [{ itemId: 'feather-touch', quantity: 1 }, { itemId: 'deep-pockets', quantity: 1 }] });
-      s().initGame(['whisper'], ['feather-touch', 'deep-pockets']);
-      expect(s().featherTouchActive && s().deepPocketsActive && s().tiesPush && s().whisperLeft).toBe(true);
+      useInventoryStore.setState({ items: [{ itemId: 'feather-touch', quantity: 1 }, { itemId: 'spare-pick', quantity: 1 }] });
+      s().initGame(['whisper'], ['feather-touch', 'spare-pick']);
+      expect(s().featherTouchActive && s().sparePickActive && s().sparePickReady && s().tiesPush && s().whisperLeft).toBe(true);
       expect(qty('feather-touch')).toBe(0);
-      expect(qty('deep-pockets')).toBe(0);
+      expect(qty('spare-pick')).toBe(0);
     });
 
     test('with Deadlock on the crew, Feather Touch is not spent', () => {
@@ -157,51 +157,27 @@ describe('tumblersStore', () => {
       expect(s().safes[1].status).toBe('jammed');
     });
 
-    test('Deep Pockets moves a deep enough bank one step up the ladder', () => {
-      resetStore({ deepPocketsActive: true, safes: [safe(0, [1, 2, 3, 4, 5], { clicks: 3 }), safe(1, [1, 2, 3, 4, 5], { clicks: 2 })] });
-      s().bankSafe(0);
-      s().bankSafe(1);
-      expect(s().safes.map(x => [x.clicks, x.status])).toEqual([[4, 'banked'], [2, 'banked']]);
-    });
-
-    test('Deep Pockets never goes past the top of the ladder', () => {
-      resetStore({ deepPocketsActive: true, safes: [safe(0, [1, 2, 3, 4], { clicks: 3 })] });
-      s().bankSafe(0);
-      expect(s().safes[0].clicks).toBe(4);
-    });
-
-    test('the Stethoscope says whether the next card is high or low until it is called', () => {
-      expect(s().activateStethoscope()).toBe(true);
-      expect(s().hint).toBe('high');
-      expect(s().activateStethoscope()).toBe(false);
+    test('Spare Pick catches the first jam: the safe reopens from its first tumbler, its bag gone', () => {
+      resetStore({ sparePickActive: true, sparePickReady: true, safes: [safe(0, [100, 200]), safe(1, [50, 150, 400], { clicks: 1 })] });
+      s().callSafe(1, 'lower');
+      expect(s().lastFlip).toMatchObject({ result: 'wrong', picked: true, saved: false });
+      expect(s().safes[1]).toMatchObject({ clicks: 0, status: 'open' });
+      expect(s().sparePickReady).toBe(false);
       s().callSafe(1, 'higher');
-      expect(s().hint).toBeNull();
-      expect(s().activateStethoscope()).toBe(true);
-      expect(s().hint).toBe('low');
+      expect(s().safes[1].status).toBe('jammed');
     });
 
-    test('a Spare Pick reopens a jammed safe from its first tumbler', () => {
-      resetStore({ safes: [safe(0, [100, 200], { clicks: 1, status: 'jammed' }), safe(1, [50])] });
-      expect(s().unjamSafe(1)).toBe(false);
-      expect(s().unjamSafe(0)).toBe(true);
-      expect(s().safes[0]).toMatchObject({ clicks: 0, status: 'open' });
+    test('Whisper takes the blame before the Spare Pick is needed', () => {
+      resetStore({ whisperLeft: true, sparePickActive: true, sparePickReady: true });
+      s().callSafe(1, 'lower');
+      expect(s().lastFlip).toMatchObject({ saved: true, picked: false });
+      expect(s().sparePickReady).toBe(true);
     });
 
-    test('Burn the Evidence turns up the next card without touching a safe', () => {
-      expect(s().burnCard()).toBe(true);
-      expect(s().current?.card.rank).toBe('9');
-      expect(s().burned?.card.rank).toBe('9');
-      expect(s().calls).toBe(0);
-      expect(s().safes.every(x => x.clicks === 0 && x.status === 'open')).toBe(true);
-      s().callSafe(0, 'lower');
-      expect(s().burned).toBeNull();
-      expect(s().safes[0].clicks).toBe(1);
-    });
-
-    test('burning the last card ends the act', () => {
-      resetStore({ deck: cards('9') });
-      expect(s().burnCard()).toBe(true);
-      expect(s().phase).toBe('done');
+    test('a pushed tie leaves the Spare Pick ready', () => {
+      resetStore({ tiesPush: true, sparePickActive: true, sparePickReady: true, deck: cards('7 9') });
+      s().callSafe(1, 'higher');
+      expect(s().sparePickReady).toBe(true);
     });
   });
 });

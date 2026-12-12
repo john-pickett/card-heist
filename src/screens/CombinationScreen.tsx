@@ -2,26 +2,22 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal } from '../components/BuffInfoModal';
 import { useCardSound } from '../hooks/useCardSound';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCombinationStore } from '../store/combinationStore';
 import { useCrewStore } from '../store/crewStore';
 import { Rank } from '../types/card';
 import { CombinationVault, SlotClue, SlotMark } from '../types/combination';
 import { CrewMemberId } from '../types/crew';
-import { buffInfoFor } from '../utils/buffInfo';
+import { buffInfoFor, perkChip } from '../utils/buffInfo';
 import { combinationLoot, countedGuesses, nextCrackWorth, vaultLoot } from '../utils/combinationRules';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
 
 const END_DELAY_MS = 1_200;
 
-const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
-  { id: 'smudge-powder', icon: '🖐️', initials: 'SP' },
-  { id: 'uv-lamp', icon: '💡', initials: 'UV' },
-  { id: 'practice-run', icon: '🗒️', initials: 'PR' },
-];
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'professor', icon: '🎓', initials: 'PF' },
   { id: 'deadlock', icon: '🔒', initials: 'DL' },
@@ -64,11 +60,12 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
   const poolSize = useCombinationStore(s => s.poolSize);
   const codeBookActive = useCombinationStore(s => s.codeBookActive);
   const professorActive = useCombinationStore(s => s.professorActive);
-  const practiceRunArmed = useCombinationStore(s => s.practiceRunArmed);
+  const smudgePowderActive = useCombinationStore(s => s.smudgePowderActive);
+  const dealPerkIds = [smudgePowderActive && 'smudge-powder', codeBookActive && 'code-book'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds);
   const submitGuess = useCombinationStore(s => s.submitGuess);
   const walkAway = useCombinationStore(s => s.walkAway);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const [selectedId, setSelectedId] = useState(0);
   const [entry, setEntry] = useState<(Rank | null)[]>([]);
@@ -77,8 +74,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
 
   const done = phase === 'done';
   const vault = vaults.find(v => v.id === selectedId) ?? vaults[0];
-  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
-  const freeNext = (v: CombinationVault) => practiceRunArmed || (professorActive && v.guesses.length === 0);
+  const freeNext = (v: CombinationVault) => professorActive && v.guesses.length === 0;
   const loot = combinationLoot(vaults);
 
   useEffect(() => {
@@ -117,26 +113,9 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
     setConfirmWalk(false);
   };
 
-  const useTool = (id: string) => {
-    const store = useCombinationStore.getState();
-    const used =
-      id === 'smudge-powder' ? store.activateSmudgePowder(vault.id)
-        : id === 'uv-lamp' ? store.activateUvLamp(vault.id)
-          : store.activatePracticeRun();
-    if (used) removeItem(id);
-  };
-
   const chips: BuffChip[] = [];
-  for (const tool of TOOL_CHIPS) {
-    if (qty(tool.id) === 0) continue;
-    const disabled =
-      done
-      || (tool.id === 'smudge-powder' && (vault.cracked || vault.crossedOff.length > 0))
-      || (tool.id === 'uv-lamp' && (vault.cracked || vault.uvRanks !== null))
-      || (tool.id === 'practice-run' && practiceRunArmed);
-    chips.push({ ...tool, isActive: tool.id === 'practice-run' && practiceRunArmed, isPassive: false, isDisabled: disabled, onPress: () => useTool(tool.id) });
-  }
-  if (codeBookActive) chips.push({ id: 'code-book', icon: '📖', initials: 'CB', isActive: true, isPassive: true, isDisabled: false });
+  if (smudgePowderActive) chips.push(perkChip('smudge-powder'));
+  if (codeBookActive) chips.push(perkChip('code-book'));
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -145,7 +124,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
   const status = done
     ? `🗝️ You leave the vaults with ${loot.toLocaleString()} gold.`
     : vault.cracked ? `🔓 The ${vault.name} is open.`
-      : freeNext(vault) ? (practiceRunArmed ? '🗒️ Practice Run: your next guess is free.' : "🎓 The Professor's first guess here is on the house.")
+      : freeNext(vault) ? "🎓 The Professor's first guess here is on the house."
         : poolLeft === 0 ? 'Out of guesses.'
           : !lastGuess ? 'Dial in a guess. Green is right, gold is in the code somewhere else, grey is not in the code.'
             : 'Every guess comes out of the same pool. Spend them where the gold is.';
@@ -163,7 +142,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {chips.length > 0 && <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />}
+        {chips.length > 0 && <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />}
 
         <View style={styles.tabs}>
           {vaults.map(v => (
@@ -183,7 +162,6 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
         <View style={styles.panel}>
           <Text style={styles.panelTitle}>{vault.name.toUpperCase()}</Text>
           <Text style={styles.panelSub}>{vaultLine(vault, freeNext(vault))}</Text>
-          {vault.uvRanks && <Text style={styles.uvText}>💡 In the code: {vault.uvRanks.join(', ')}</Text>}
 
           {vault.guesses.map((g, i) => (
             <View key={i} style={styles.guessRow}>
@@ -206,13 +184,12 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
               <View style={styles.dial}>
                 {vault.dial.map(rank => {
                   const crossed = vault.crossedOff.includes(rank);
-                  const lit = vault.uvRanks?.includes(rank) ?? false;
                   return (
                     <TouchableOpacity
                       key={rank}
                       activeOpacity={0.7}
                       onPress={() => pressRank(rank)}
-                      style={[styles.dialKey, crossed && styles.dialKeyCrossed, lit && styles.dialKeyLit]}
+                      style={[styles.dialKey, crossed && styles.dialKeyCrossed]}
                     >
                       <Text style={[styles.dialText, crossed && styles.dialTextCrossed]}>{rank}</Text>
                     </TouchableOpacity>
@@ -263,6 +240,7 @@ export function CombinationScreen({ onGameEnd, showTutorial, onDismissTutorial }
           </View>
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -356,11 +334,6 @@ const baseStyles = StyleSheet.create({
     fontSize: theme.fontSizes.sm,
     textAlign: 'center',
   },
-  uvText: {
-    color: theme.locationAccents.museum,
-    fontSize: theme.fontSizes.md,
-    fontWeight: theme.fontWeights.bold,
-  },
   guessRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -414,10 +387,6 @@ const baseStyles = StyleSheet.create({
   },
   dialKeyCrossed: {
     opacity: 0.35,
-  },
-  dialKeyLit: {
-    borderColor: theme.locationAccents.museum,
-    borderWidth: theme.borderWidths.thick,
   },
   dialText: {
     color: theme.colors.cardText,

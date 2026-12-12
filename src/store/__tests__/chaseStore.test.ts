@@ -1,13 +1,12 @@
 import {
   CHASE_HAND_SIZE,
-  CHASE_SCANNER_CARDS,
   CHASE_POLICE_HAND_SIZE,
   CHASE_TRICKS_TO_CATCH,
   CHASE_TRICKS_TO_ESCAPE,
 } from '../../constants/casinoBalance';
 import { Rank, Suit } from '../../types/card';
 import { ChaseCard, ChaseTrick } from '../../types/chase';
-import { currentTrump, fakePlatesOptions, nextTrump, useChaseStore } from '../chaseStore';
+import { currentTrump, nextTrump, useChaseStore } from '../chaseStore';
 import { useInventoryStore } from '../inventoryStore';
 
 const SUIT: Record<string, Suit> = { s: 'spades', h: 'hearts', d: 'diamonds', c: 'clubs' };
@@ -35,12 +34,9 @@ function resetStore(overrides = {}) {
     trumpWins: 0,
     playerVoids: [],
     nitroActive: false,
+    headStartActive: false,
     fingersActive: false,
     wheelsActive: false,
-    scannedIds: [],
-    smokeBombArmed: false,
-    lastTrickSmoked: false,
-    replayBannedId: null,
     ...overrides,
   });
 }
@@ -213,83 +209,20 @@ describe('chaseStore', () => {
       expect(s().playerTricks).toBe(2);
     });
 
-    test('Smoke Bomb wipes out the next trick the police win, once', () => {
-      expect(s().activateSmokeBomb()).toBe(true);
-      expect(s().activateSmokeBomb()).toBe(false);
-      playOut('5h');
+    test('Head Start opens the Chase with one trick already won and is used up', () => {
+      useInventoryStore.setState({ items: [{ itemId: 'head-start', quantity: 1 }] });
+      s().initGame([], ['head-start']);
+      expect(s()).toMatchObject({ headStartActive: true, playerTricks: 1, policeTricks: 0, trickNumber: 1 });
+      expect(useInventoryStore.getState().items.find(e => e.itemId === 'head-start')).toBeUndefined();
+      s().initGame([], ['head-start']);
+      expect(s()).toMatchObject({ headStartActive: false, playerTricks: 0 });
+    });
+
+    test('a Head Start trick counts toward the escape', () => {
+      resetStore({ headStartActive: true, playerTricks: CHASE_TRICKS_TO_ESCAPE - 1, trick: { ...openTrick('police'), policeCard: c('3h') } });
+      s().playCard(idOf('Ah'));
       s().collectTrick();
-      expect(s().policeTricks).toBe(0);
-      expect(s().lastTrickSmoked).toBe(true);
-      expect(s().smokeBombArmed).toBe(false);
-      expect(s().phase).toBe('police_turn');
-    });
-
-    test('False Trail takes back a police trick', () => {
-      expect(s().activateFalseTrail()).toBe(false);
-      resetStore({ policeTricks: 2 });
-      expect(s().activateFalseTrail()).toBe(true);
-      expect(s().policeTricks).toBe(1);
-    });
-
-    test('Ex Machina is a free trick and can finish the chase', () => {
-      resetStore({ playerTricks: CHASE_TRICKS_TO_ESCAPE - 1 });
-      expect(s().activateExMachina()).toBe(true);
       expect(s().phase).toBe('won');
-      expect(s().activateExMachina()).toBe(false);
-    });
-
-    test('the Police Scanner reveals cards still unseen in the police hand', () => {
-      expect(s().activateScanner()).toBe(true);
-      expect(s().scannedIds).toHaveLength(CHASE_SCANNER_CARDS);
-      expect(s().activateScanner()).toBe(true);
-      expect(s().scannedIds).toHaveLength(4);
-      expect(s().activateScanner()).toBe(false);
-    });
-
-    test('Shortcut picks the next route from the suits still to come', () => {
-      expect(nextTrump(s())).toBe('hearts');
-      expect(s().activateShortcut('spades')).toBe(false);
-      expect(s().activateShortcut('clubs')).toBe(true);
-      expect(s().route).toEqual(['spades', 'clubs', 'diamonds', 'hearts']);
-      resetStore({ trickNumber: 10 });
-      expect(nextTrump(s())).toBeNull();
-      expect(s().activateShortcut('clubs')).toBe(false);
-    });
-
-    test('Fake Plates replays a trick the police led, with a different card', () => {
-      resetStore({ trick: { ...openTrick('police'), policeCard: c('7d') } });
-      s().playCard(idOf('9c'));
-      expect(s().trick.winner).toBe('police');
-      expect(s().activateFakePlates()).toBe(true);
-      expect(s().phase).toBe('player_turn');
-      expect(label(s().trick.policeCard)).toBe('7d');
-      expect(s().playerHand).toHaveLength(4);
-      s().playCard(idOf('9c'));
-      expect(s().phase).toBe('player_turn');
-      s().playCard(idOf('2s'));
-      expect(s().trick.winner).toBe('player');
-      expect(s().replayBannedId).toBeNull();
-    });
-
-    test('Fake Plates replays a trick you led, and the police answer again', () => {
-      playOut('5h');
-      expect(s().trick.winner).toBe('police');
-      expect(s().activateFakePlates()).toBe(true);
-      expect(s().trick).toEqual(openTrick('player'));
-      expect(s().policeHand).toHaveLength(4);
-      expect(s().playerHand).toHaveLength(4);
-    });
-
-    test('Fake Plates needs a lost trick and another legal card', () => {
-      resetStore({ trick: { ...openTrick('police'), policeCard: c('Kd') }, playerHand: cards('2s 9c') });
-      s().playCard(idOf('2s'));
-      expect(fakePlatesOptions(s())).toEqual([]);
-      expect(s().activateFakePlates()).toBe(false);
-
-      resetStore({ trick: { ...openTrick('police'), policeCard: c('Kh') }, playerHand: cards('2h 9c') });
-      s().playCard(idOf('2h'));
-      expect(s().trick.winner).toBe('police');
-      expect(s().activateFakePlates()).toBe(false);
     });
   });
 });

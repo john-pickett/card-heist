@@ -1,7 +1,6 @@
-import { useEscapeStore } from '../../store/escapeStore';
 import { Card, Rank } from '../../types/card';
 import { canSolve, findCombos } from '../act1Bot';
-import { findMelds, meldType, projectCaught, usefulness } from '../act3Bot';
+import { findMelds, meldType, usefulness } from '../act3Bot';
 
 function card(rank: Rank, suit: Card['suit'] = 'spades'): Card {
   return { rank, suit, id: `${rank}-${suit}` };
@@ -43,16 +42,5 @@ describe('act3Bot helpers', () => {
     const hand = [card('5'), card('5', 'hearts'), card('6'), card('K')];
     expect(usefulness(hand[0], hand)).toBe(3.5);
     expect(usefulness(hand[3], hand)).toBe(0);
-  });
-
-  test('projectCaught accounts for auto-move and alert moves', () => {
-    useEscapeStore.setState({ playerPosition: 5, policePosition: 7, policeAlertLevel: 0, turnsPlayed: 1, smokeBombActive: false });
-    expect(projectCaught(0, false)).toBe(false);
-    useEscapeStore.setState({ playerPosition: 5, policePosition: 6, policeAlertLevel: 0, turnsPlayed: 1 });
-    expect(projectCaught(0, false)).toBe(true);
-    expect(projectCaught(0, true)).toBe(false);
-    useEscapeStore.setState({ playerPosition: 5, policePosition: 7, policeAlertLevel: 2, turnsPlayed: 2 });
-    expect(projectCaught(0, false)).toBe(true);
-    expect(projectCaught(1, false)).toBe(false);
   });
 });

@@ -54,14 +54,17 @@ export interface EscapeState {
   turnLog: TurnLogEntry[];
   lastPlayerAction: string | null;
   pendingPoliceAlertAction: string | null;
-  smokeBombActive: boolean;
+  // Steps from the police's start to the exit; False Trail adds one
+  pathLength: number;
+  exMachinaActive: boolean;
+  falseTrailActive: boolean;
   fingersActive: boolean;
   // Fingers' Marked Deck: each refill draws one extra card and one goes back
   markedDeckActive: boolean;
 }
 
 export interface EscapeActions {
-  initGame: () => void;
+  initGame: (selectedPerkIds?: string[]) => void;
   toggleSelect: (instanceId: string) => void;
   layMeld: () => void;
   discard: () => void;
@@ -70,7 +73,4 @@ export interface EscapeActions {
   returnMarkedCard: (instanceId: string) => void;
   clearError: () => void;
   clearInfo: () => void;
-  activateFalseTrail: () => void;
-  activateSmokeBomb: () => void;
-  activateExMachina: () => void;
 }

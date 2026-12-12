@@ -2,16 +2,16 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfo, BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
 import { DEADLOCK_PAYS_AS, JEWEL_CASE_COUNT } from '../constants/jewelryBalance';
 import { getGear } from '../data/crewGear';
-import { gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { gearChipInitials, gearInfo, perkChip, perkInfo } from '../utils/buffInfo';
 import { crewMembers } from '../data/crew';
-import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
 import { useCrewStore } from '../store/crewStore';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useJewelCasesStore } from '../store/jewelCasesStore';
 import { CrewMemberId } from '../types/crew';
 import { PokerHand } from '../types/jewelCases';
@@ -39,16 +39,16 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
   const cases = useJewelCasesStore(s => s.cases);
   const caseIndex = useJewelCasesStore(s => s.caseIndex);
   const appraiserActive = useJewelCasesStore(s => s.appraiserActive);
-  const peekCards = useJewelCasesStore(s => s.peekCards);
   const pasteSwapActive = useJewelCasesStore(s => s.pasteSwapActive);
   const secondDrawActive = useJewelCasesStore(s => s.secondDrawActive);
+  const dealPerkIds = [secondDrawActive && 'second-draw', pasteSwapActive && 'paste-swap'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds);
   const toggleHold = useJewelCasesStore(s => s.toggleHold);
   const draw = useJewelCasesStore(s => s.draw);
   const nextCase = useJewelCasesStore(s => s.nextCase);
   const trayReady = useJewelCasesStore(s => s.trayReady);
   const activateVelvetTray = useJewelCasesStore(s => s.activateVelvetTray);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
@@ -60,36 +60,23 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
   const shownIndex = done ? cases.length - 1 : caseIndex;
   const current = cases[shownIndex];
   const lastResolved = [...cases].reverse().find(c => c.result !== null) ?? null;
-  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
   const cardWidth = Math.min(64, Math.floor((width - theme.spacing.md * 2 - theme.spacing.sm * 4) / 5));
 
+  const perkIds = [secondDrawActive && 'second-draw', pasteSwapActive && 'paste-swap'].filter((id): id is string => !!id);
   const chips: BuffChip[] = [];
-  if (qty('loupe') > 0) {
-    chips.push({
-      id: 'loupe', icon: '🔍', initials: 'LP', isActive: peekCards !== null, isPassive: false, isDisabled: locked || peekCards !== null,
-      onPress: () => { if (useJewelCasesStore.getState().activateLoupe()) removeItem('loupe'); },
-    });
-  }
   if (trayReady) {
     chips.push({
       id: 'velvet-tray', icon: getGear('velvet-tray').icon, initials: gearChipInitials('velvet-tray'), isActive: false, isPassive: false,
       isDisabled: !revealed, onPress: activateVelvetTray,
     });
   }
-  if (secondDrawActive) chips.push({ id: 'second-draw', icon: '🔁', initials: 'SD', isActive: true, isPassive: true, isDisabled: false });
-  if (pasteSwapActive) chips.push({ id: 'paste-swap', icon: '💎', initials: 'PS', isActive: true, isPassive: true, isDisabled: false });
+  chips.push(...perkIds.map(id => perkChip(id)));
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
 
   const buffList: BuffInfo[] = [
-    ...MARKET_ITEMS.filter(item => chips.some(c => c.id === item.id)).map(item => ({
-      icon: item.icon,
-      initials: chips.find(c => c.id === item.id)!.initials,
-      name: item.title,
-      effect: item.effect,
-      label: item.type === 'perk' ? ('perk' as const) : undefined,
-    })),
+    ...perkIds.map(perkInfo),
     ...(trayReady ? [gearInfo('velvet-tray')] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
       const member = crewMembers.find(m => m.id === c.id)!;
@@ -111,7 +98,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
 
       {chips.length > 0 && (
         <View style={styles.chipBar}>
-          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />
+          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />
         </View>
       )}
 
@@ -155,17 +142,6 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
               ? `Last case: ${resultLine(lastResolved.result, lastResolved.gold, lastResolved.nearMissPaid)}`
               : 'Tap the cards to hold, then draw.'}
         </Text>
-
-        {peekCards && !done && (
-          <View style={styles.peekBlock}>
-            <Text style={styles.peekLabel}>Next off the deck, in order</Text>
-            <View style={styles.peekRow}>
-              {peekCards.map(c => (
-                <PlayingCard key={c.instanceId} card={c.card} width={36} />
-              ))}
-            </View>
-          </View>
-        )}
 
         <TouchableOpacity
           style={[styles.drawBtn, done && styles.drawBtnDisabled]}
@@ -216,6 +192,7 @@ export function JewelCasesScreen({ onGameEnd, showTutorial, onDismissTutorial }:
           </View>
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -317,20 +294,6 @@ const baseStyles = StyleSheet.create({
     color: theme.colors.textBody,
     fontSize: theme.fontSizes.md,
     textAlign: 'center',
-  },
-  peekBlock: {
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  peekRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: theme.spacing.xs,
-  },
-  peekLabel: {
-    color: theme.locationAccents.jewelry,
-    fontSize: theme.fontSizes.sm,
-    fontWeight: theme.fontWeights.bold,
   },
   drawBtn: {
     alignSelf: 'center',

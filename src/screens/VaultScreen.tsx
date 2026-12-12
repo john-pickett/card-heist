@@ -15,18 +15,17 @@ import { AceModal } from '../components/vault/AceModal';
 import { ReckoningHelpModal } from '../components/vault/VaultHelpModal';
 import { VaultColumn } from '../components/vault/VaultColumn';
 import { useReckoningStore } from '../store/vaultStore';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { useCardSound } from '../hooks/useCardSound';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChipBar, BuffChip } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal, BuffInfo } from '../components/BuffInfoModal';
 import { getGear } from '../data/crewGear';
-import { gearChipInitials, gearInfo } from '../utils/buffInfo';
-import { MARKET_ITEMS } from '../data/marketItems';
+import { gearChipInitials, gearInfo, perkChip, perkInfo } from '../utils/buffInfo';
 import { crewMembers } from '../data/crew';
-import { VaultCard } from '../types/vault';
 import theme from '../theme';
 import { CardBack } from '../components/CardBack';
 import { useTableStyles } from '../hooks/useTableStyles';
@@ -112,10 +111,10 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
   const currentCard = useReckoningStore((s) => s.currentCard);
   const vaults = useReckoningStore((s) => s.vaults);
   const exactHits = useReckoningStore((s) => s.exactHits);
-  const preBuffPhase = useReckoningStore((s) => s.preBuffPhase);
   const fuzzyMathActive = useReckoningStore((s) => s.fuzzyMathActive);
-  const offshoreAccountActive = useReckoningStore((s) => s.offshoreAccountActive);
   const allInActive = useReckoningStore((s) => s.allInActive);
+  const dealPerkIds = [fuzzyMathActive && 'fuzzy-math', allInActive && 'all-in'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds);
   const deadlockActive = useReckoningStore((s) => s.deadlockActive);
   const wrenchReady = useReckoningStore((s) => s.wrenchReady);
   const busts = useReckoningStore((s) => s.busts);
@@ -124,28 +123,9 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
   const flipCard = useReckoningStore((s) => s.flipCard);
   const assignCard = useReckoningStore((s) => s.assignCard);
   const standVault = useReckoningStore((s) => s.standVault);
-  const activateInsideSwitch = useReckoningStore((s) => s.activateInsideSwitch);
-  const cancelInsideSwitch = useReckoningStore((s) => s.cancelInsideSwitch);
-  const completeSwitchMove = useReckoningStore((s) => s.completeSwitchMove);
-  const activateBurnEvidence = useReckoningStore((s) => s.activateBurnEvidence);
-  const cancelBurnEvidence = useReckoningStore((s) => s.cancelBurnEvidence);
-  const burnVaultCard = useReckoningStore((s) => s.burnVaultCard);
-  const burnCurrentCard = useReckoningStore((s) => s.burnCurrentCard);
-  const activateDoubleAgent = useReckoningStore((s) => s.activateDoubleAgent);
-  const cancelDoubleAgent = useReckoningStore((s) => s.cancelDoubleAgent);
-  const completeDoubleAgent = useReckoningStore((s) => s.completeDoubleAgent);
 
   // Crew
   const activeHeistCrew = useCrewStore((s) => s.activeHeistCrew);
-
-  // Inventory
-  const { items: inventoryItems, removeItem } = useHeistInventory();
-  const insideSwitchQty = inventoryItems.find((e) => e.itemId === 'inside-switch')?.quantity ?? 0;
-  const burnEvidenceQty = inventoryItems.find((e) => e.itemId === 'burn-evidence')?.quantity ?? 0;
-  const doubleAgentQty = inventoryItems.find((e) => e.itemId === 'double-agent')?.quantity ?? 0;
-  const hasInsideSwitch = insideSwitchQty > 0;
-  const hasBurnEvidence = burnEvidenceQty > 0;
-  const hasDoubleAgent = doubleAgentQty > 0;
 
   // Running score from vaults already in play
   const runningScore = useMemo(() => {
@@ -156,14 +136,13 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
     }, 0);
   }, [vaults]);
 
-  // Auto-draw: when returning to dealing after assigning/ace/buff phases
+  // Auto-draw: when returning to dealing after assigning or an ace
   const prevPhaseRef = useRef('idle');
   useEffect(() => {
     const prev = prevPhaseRef.current;
     prevPhaseRef.current = phase;
-    const fromBuffPhase = prev === 'switch' || prev === 'burn' || prev === 'double-agent';
     if (
-      (prev === 'assigning' || prev === 'ace' || fromBuffPhase) &&
+      (prev === 'assigning' || prev === 'ace') &&
       phase === 'dealing' &&
       deck.length > 0
     ) {
@@ -183,9 +162,6 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
         duration: 350,
         useNativeDriver: true,
       }).start();
-    } else if ((phase === 'switch' || phase === 'burn' || phase === 'double-agent') && currentCard !== null) {
-      // Card was in-hand when buff was activated — keep it visible
-      flipAnim.setValue(1);
     } else {
       flipAnim.setValue(0);
     }
@@ -225,13 +201,6 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
   const [isDragging, setIsDragging] = useState(false);
   const [dragOrigin, setDragOrigin] = useState({ x: 0, y: 0 });
 
-  // Switch drag state
-  const switchPan = useRef(new Animated.ValueXY()).current;
-  const [isSwitchDragging, setIsSwitchDragging] = useState(false);
-  const [switchDragOrigin, setSwitchDragOrigin] = useState({ x: 0, y: 0 });
-  const [switchDragCard, setSwitchDragCard] = useState<VaultCard | null>(null);
-  const switchFromVaultIdRef = useRef<0 | 1 | 2 | null>(null);
-  const switchDragInstanceIdRef = useRef<string | null>(null);
   const [holdPerfectFinish, setHoldPerfectFinish] = useState(false);
   const [holdBustEnd, setHoldBustEnd] = useState(false);
   const [coinParticles, setCoinParticles] = useState<CoinParticle[]>([]);
@@ -381,89 +350,12 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
     [hasCard], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  // ── Switch drag callbacks ──────────────────────────────────────────────────
-
-  const onSwitchCardDragStart = useCallback(
-    (vaultId: 0 | 1 | 2, instanceId: string, pageX: number, pageY: number, card: VaultCard) => {
-      switchFromVaultIdRef.current = vaultId;
-      switchDragInstanceIdRef.current = instanceId;
-      switchPan.setValue({ x: 0, y: 0 });
-      const { x: ox, y: oy } = screenOffsetRef.current;
-      setSwitchDragOrigin({ x: pageX - ox, y: pageY - oy });
-      setSwitchDragCard(card);
-      setIsSwitchDragging(true);
-    },
-    [], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  const onSwitchCardDragMove = useCallback(
-    (dx: number, dy: number) => {
-      switchPan.setValue({ x: dx, y: dy });
-    },
-    [], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-
-  const handleSwitchDragEnd = useCallback(
-    (finalX: number, finalY: number) => {
-      const fromVaultId = switchFromVaultIdRef.current;
-      const instanceId = switchDragInstanceIdRef.current;
-
-      setIsSwitchDragging(false);
-      switchPan.setValue({ x: 0, y: 0 });
-      setSwitchDragCard(null);
-      switchFromVaultIdRef.current = null;
-      switchDragInstanceIdRef.current = null;
-
-      if (fromVaultId === null || !instanceId) return;
-
-      for (const vault of vaults) {
-        if (vault.id === fromVaultId) continue;
-        if (vault.isBusted || vault.isStood) continue;
-        const rect = vaultRects[vault.id];
-        if (!rect) continue;
-        if (pointInRect(finalX, finalY, rect)) {
-          completeSwitchMove(fromVaultId, instanceId, vault.id as 0 | 1 | 2);
-          removeItem('inside-switch');
-          return;
-        }
-      }
-      // No valid target — player can try again (phase stays 'switch')
-    },
-    [vaults, vaultRects, completeSwitchMove, removeItem],
-  );
-
-  const handleSwitchDragEndRef = useRef(handleSwitchDragEnd);
-  useEffect(() => {
-    handleSwitchDragEndRef.current = handleSwitchDragEnd;
-  }, [handleSwitchDragEnd]);
-
-  const onSwitchCardDragEnd = useCallback((finalX: number, finalY: number) => {
-    handleSwitchDragEndRef.current(finalX, finalY);
-  }, []);
-
   // ── Derived state ─────────────────────────────────────────────────────────
 
-  const inBuffMode = phase === 'switch' || phase === 'burn' || phase === 'double-agent';
-
-  const switchIsRed = switchDragCard ? RED_SUITS.has(switchDragCard.card.suit) : false;
-  const switchSymbol = switchDragCard ? (SUIT_SYMBOL[switchDragCard.card.suit] ?? '') : '';
-
-  // Show current card during buff phases if it was active during activation
-  const showCurrentCard =
-    (phase === 'assigning' ||
-      ((phase === 'switch' || phase === 'burn' || phase === 'double-agent') && currentCard !== null)) &&
-    currentCard !== null;
-
-  const canBurnCurrentCard = phase === 'burn' && currentCard !== null;
+  const showCurrentCard = phase === 'assigning' && currentCard !== null;
   const showPerfectFinishOverlay = phase === 'done' && exactHits === vaults.length && holdPerfectFinish;
 
-  const assignHint = inBuffMode
-    ? phase === 'burn'
-      ? 'Tap 🔥 on a card to destroy it'
-      : phase === 'double-agent'
-      ? 'Tap 🔄 on an Ace to flip its value'
-      : 'Drag a card to a different vault'
-    : isDragging
+  const assignHint = isDragging
     ? 'Drop on a vault'
     : hasCard
     ? 'Tap a vault — or drag to assign'
@@ -494,21 +386,16 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
 
       {/* Buff chip bar */}
       {(() => {
-        const canActivate = phase === 'dealing' || phase === 'assigning';
         const chips: BuffChip[] = [];
-        if (insideSwitchQty > 0) chips.push({ id: 'inside-switch', icon: '🧰', initials: 'IS', isActive: phase === 'switch', isPassive: false, isDisabled: !canActivate && phase !== 'switch', onPress: phase === 'switch' ? cancelInsideSwitch : activateInsideSwitch });
-        if (burnEvidenceQty > 0) chips.push({ id: 'burn-evidence', icon: '🔥', initials: 'BE', isActive: phase === 'burn', isPassive: false, isDisabled: !canActivate && phase !== 'burn', onPress: phase === 'burn' ? cancelBurnEvidence : activateBurnEvidence });
-        if (doubleAgentQty > 0) chips.push({ id: 'double-agent', icon: '🎭', initials: 'DA', isActive: phase === 'double-agent', isPassive: false, isDisabled: !canActivate && phase !== 'double-agent', onPress: phase === 'double-agent' ? cancelDoubleAgent : activateDoubleAgent });
-        if (fuzzyMathActive) chips.push({ id: 'fuzzy-math', icon: '🧮', initials: 'FM', isActive: true, isPassive: true, isDisabled: false });
-        if (offshoreAccountActive) chips.push({ id: 'offshore-account', icon: '🏝️', initials: 'OA', isActive: true, isPassive: true, isDisabled: false });
-        if (allInActive) chips.push({ id: 'all-in', icon: '🎰', initials: 'AI', isActive: true, isPassive: true, isDisabled: false });
+        if (fuzzyMathActive) chips.push(perkChip('fuzzy-math'));
+        if (allInActive) chips.push(perkChip('all-in'));
         if (deadlockActive) chips.push({ id: 'deadlock', icon: '🔐', initials: 'DD', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (wrenchReady) chips.push({ id: 'tension-wrench', icon: getGear('tension-wrench').icon, initials: gearChipInitials('tension-wrench'), isActive: true, isPassive: true, isDisabled: false });
         if (activeHeistCrew.includes('bishop')) chips.push({ id: 'bishop', icon: '♟️', initials: 'BP', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (chips.length === 0) return null;
         return (
           <View style={styles.buffChipBarWrapper}>
-            <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />
+            <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />
           </View>
         );
       })()}
@@ -517,7 +404,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
       <View style={styles.vaultsRow} onLayout={measureVaultRects}>
         {vaults.map((vault) => {
           const vaultTerminal = vault.isBusted || vault.isStood;
-          const isAssignable = hasCard && !vaultTerminal && !inBuffMode;
+          const isAssignable = hasCard && !vaultTerminal;
           return (
             <VaultColumn
               key={vault.id}
@@ -526,29 +413,14 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
               }}
               vault={vault}
               isAssignable={isAssignable}
-              isDragTarget={isDragging && !vaultTerminal && !inBuffMode}
+              isDragTarget={isDragging && !vaultTerminal}
               onAssign={() => {
                 assignCard(vault.id);
                 playTap();
               }}
               onStand={() => standVault(vault.id)}
               fuzzyMathActive={fuzzyMathActive}
-              offshoreAccountActive={offshoreAccountActive}
               deadlockActive={deadlockActive}
-              isSwitchMode={phase === 'switch'}
-              isBurnMode={phase === 'burn'}
-              isDoubleAgentMode={phase === 'double-agent'}
-              onBurnCard={(vid, instanceId) => {
-                burnVaultCard(vid, instanceId);
-                removeItem('burn-evidence');
-              }}
-              onDoubleAgentCard={(vid, instanceId) => {
-                completeDoubleAgent(vid, instanceId);
-                removeItem('double-agent');
-              }}
-              onSwitchCardDragStart={onSwitchCardDragStart}
-              onSwitchCardDragMove={onSwitchCardDragMove}
-              onSwitchCardDragEnd={onSwitchCardDragEnd}
             />
           );
         })}
@@ -559,7 +431,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
         <View style={styles.cardSlotArea}>
           <View
             style={styles.cardSlot}
-            pointerEvents={hasCard || canBurnCurrentCard ? 'box-none' : 'none'}
+            pointerEvents={hasCard ? 'box-none' : 'none'}
           >
             {/* Back face */}
             <Animated.View
@@ -595,19 +467,6 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
               )}
             </Animated.View>
 
-            {/* Burn overlay on current card */}
-            {canBurnCurrentCard && (
-              <TouchableOpacity
-                style={[styles.cardFaceAbsolute, styles.burnCardOverlay]}
-                onPress={() => {
-                  burnCurrentCard();
-                  removeItem('burn-evidence');
-                }}
-                activeOpacity={0.75}
-              >
-                <Text style={styles.burnCardBadge}>🔥</Text>
-              </TouchableOpacity>
-            )}
           </View>
 
           <Text style={styles.assignHint}>{assignHint}</Text>
@@ -623,9 +482,9 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={[styles.flipBtn, (!canFlip || inBuffMode) && styles.flipBtnDisabled]}
-            onPress={canFlip && !inBuffMode ? flipCard : undefined}
-            activeOpacity={canFlip && !inBuffMode ? 0.75 : 1}
+            style={[styles.flipBtn, !canFlip && styles.flipBtnDisabled]}
+            onPress={canFlip ? flipCard : undefined}
+            activeOpacity={canFlip ? 0.75 : 1}
           >
             <Text style={styles.flipBtnText}>
               {deck.length === 0 ? 'DECK EMPTY' : 'FLIP CARD'}
@@ -651,28 +510,6 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
         >
           <Text style={[styles.cardRank, isRed && styles.red]}>{currentCard.rank}</Text>
           <Text style={[styles.cardSuit, isRed && styles.red]}>{symbol}</Text>
-        </Animated.View>
-      )}
-
-      {/* Ghost card for switch drag */}
-      {isSwitchDragging && switchDragCard && (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.ghostCard,
-            {
-              left: switchDragOrigin.x,
-              top: switchDragOrigin.y,
-              width: 72,
-              height: 95,
-              transform: switchPan.getTranslateTransform(),
-            },
-          ]}
-        >
-          <Text style={[styles.cardRank, switchIsRed && styles.red]}>
-            {switchDragCard.card.rank}
-          </Text>
-          <Text style={[styles.cardSuit, switchIsRed && styles.red]}>{switchSymbol}</Text>
         </Animated.View>
       )}
 
@@ -750,13 +587,10 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
       <AceModal />
       <ReckoningHelpModal visible={helpVisible} onClose={() => setHelpVisible(false)} />
       {buffInfoVisible && (() => {
-        const ACT_TWO_IDS = ['inside-switch', 'burn-evidence', 'double-agent', 'fuzzy-math', 'offshore-account', 'all-in'];
-        const INITIALS: Record<string, string> = { 'inside-switch': 'IS', 'burn-evidence': 'BE', 'double-agent': 'DA', 'fuzzy-math': 'FM', 'offshore-account': 'OA', 'all-in': 'AI' };
-        const passiveActive = new Set(['fuzzy-math', 'offshore-account', 'all-in'].filter(id => (id === 'fuzzy-math' ? fuzzyMathActive : id === 'offshore-account' ? offshoreAccountActive : allInActive)));
-        const ownedActiveIds = new Set(inventoryItems.filter(e => e.quantity > 0).map(e => e.itemId));
-        const buffList: BuffInfo[] = MARKET_ITEMS
-          .filter(item => ACT_TWO_IDS.includes(item.id) && (ownedActiveIds.has(item.id) || passiveActive.has(item.id)))
-          .map(item => ({ icon: item.icon, initials: INITIALS[item.id], name: item.title, effect: item.effect, label: item.type === 'perk' ? 'perk' as const : undefined }));
+        const buffList: BuffInfo[] = [
+          ...(fuzzyMathActive ? [perkInfo('fuzzy-math')] : []),
+          ...(allInActive ? [perkInfo('all-in')] : []),
+        ];
         const CREW_CHIPS: { id: 'deadlock' | 'bishop'; icon: string; initials: string; show: boolean }[] = [
           { id: 'bishop',   icon: '♟️', initials: 'BP', show: activeHeistCrew.includes('bishop') },
           { id: 'deadlock', icon: '🔐', initials: 'DD', show: deadlockActive },
@@ -783,6 +617,7 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
           />
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -896,19 +731,6 @@ const baseStyles = StyleSheet.create({
     color: theme.colors.textSoft,
     fontSize: theme.fontSizes.s,
     fontStyle: 'italic',
-  },
-  burnCardOverlay: {
-    width: 72,
-    height: 95,
-    borderRadius: theme.radii.md,
-    backgroundColor: 'rgba(230, 126, 34, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 2,
-    borderColor: theme.colors.orange,
-  },
-  burnCardBadge: {
-    fontSize: 28,
   },
   flipBtn: {
     backgroundColor: theme.colors.greenPrimary,

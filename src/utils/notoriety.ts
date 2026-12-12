@@ -167,10 +167,10 @@ export function previewNotorietyGain(currentXp: number, gain: number): LevelUpRe
 export function otherUnlocksAt(level: number): Omit<LadderMilestone, 'revealed'>[] {
   const out: Omit<LadderMilestone, 'revealed'>[] = [];
   if (level === HIDEOUT_LEVEL) out.push({ kind: 'hideout', label: 'The Hideout' });
-  if (level === BLACK_MARKET_LEVEL) out.push({ kind: 'market', label: 'The Black Market' });
+  if (level === BLACK_MARKET_LEVEL) out.push({ kind: 'market', label: "The Notary's offers" });
   MARKET_TIER_IDS.forEach((id, i) => {
     if (MARKET_TIER_LEVELS[id] === level && level !== BLACK_MARKET_LEVEL) {
-      out.push({ kind: 'market', label: `Premium stock: Tier ${i + 1}` });
+      out.push({ kind: 'market', label: 'Better offers from the Notary' });
     }
   });
   for (const m of crewMembers) {

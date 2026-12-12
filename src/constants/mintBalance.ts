@@ -17,3 +17,8 @@ export const MINT_ACT2_SCORE_FACTOR: Record<Act2VariantId, number> = {
 
 // Price of each paid reroll of the same job; the last price repeats
 export const MINT_REROLL_PRICES = [500, 1_000, 2_000];
+
+// Once-a-night services on the Mint's job card. The Fixer reworks the job without raising the rework price;
+// Scouting swaps one act for a different game
+export const FIXERS_CALL_PRICE = 300;
+export const SCOUT_THE_JOB_PRICE = 600;

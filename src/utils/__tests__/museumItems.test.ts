@@ -5,38 +5,25 @@ import { GameVariantId } from '../../types/market';
 import { crewMeetLevel, crewWorksIn } from '../crewRules';
 import { itemHomeLocation, itemWorksIn } from '../marketRules';
 
-// Every item each Museum game's store or screen reads, and whether it's a heist-long perk
-const MUSEUM_ITEMS: Record<string, { game: GameVariantId; type: 'tool' | 'perk' }> = {
-  'wire-cutters': { game: 'tripwires', type: 'tool' },
-  'thermal-goggles': { game: 'tripwires', type: 'tool' },
-  'spare-key': { game: 'tripwires', type: 'tool' },
-  'false-alarm': { game: 'tripwires', type: 'tool' },
-  'time-freeze': { game: 'tripwires', type: 'tool' },
-  'bypass-loop': { game: 'tripwires', type: 'perk' },
-  'bonus-cut': { game: 'tripwires', type: 'perk' },
-  'smudge-powder': { game: 'combination', type: 'tool' },
-  'uv-lamp': { game: 'combination', type: 'tool' },
-  'practice-run': { game: 'combination', type: 'tool' },
-  'code-book': { game: 'combination', type: 'perk' },
-  flashlight: { game: 'sewer-tunnels', type: 'tool' },
-  'rat-bait': { game: 'sewer-tunnels', type: 'tool' },
-  crowbar: { game: 'sewer-tunnels', type: 'tool' },
-  'false-trail': { game: 'sewer-tunnels', type: 'tool' },
-  'smoke-bomb': { game: 'sewer-tunnels', type: 'tool' },
-  'ex-machina': { game: 'sewer-tunnels', type: 'tool' },
-  'storm-drain-map': { game: 'sewer-tunnels', type: 'perk' },
+// Every perk each Museum game's store reads
+const MUSEUM_ITEMS: Record<string, GameVariantId> = {
+  'bypass-loop': 'tripwires',
+  'bonus-cut': 'tripwires',
+  'smudge-powder': 'combination',
+  'code-book': 'combination',
+  'smoke-bomb': 'sewer-tunnels',
+  'rat-bait': 'sewer-tunnels',
 };
 
 describe('Museum items and crew', () => {
-  test.each(Object.entries(MUSEUM_ITEMS))('%s is sold for its game', (id, { game, type }) => {
+  test.each(Object.entries(MUSEUM_ITEMS))('%s is sold for its game', (id, game) => {
     const item = MARKET_ITEMS.find(i => i.id === id);
     expect(item).toBeDefined();
     expect(itemWorksIn(item!, game)).toBe(true);
-    expect(item!.type).toBe(type);
   });
 
   test('items made for the Museum belong to it', () => {
-    for (const id of ['wire-cutters', 'thermal-goggles', 'spare-key', 'bypass-loop', 'smudge-powder', 'uv-lamp', 'practice-run', 'code-book', 'flashlight', 'rat-bait', 'crowbar', 'storm-drain-map']) {
+    for (const id of ['bypass-loop', 'smudge-powder', 'code-book', 'smoke-bomb', 'rat-bait']) {
       expect(itemHomeLocation(MARKET_ITEMS.find(i => i.id === id)!)).toBe('museum');
     }
   });

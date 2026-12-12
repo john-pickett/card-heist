@@ -1,5 +1,5 @@
 import { HIDEOUT_ROOMS } from '../../data/hideoutRooms';
-import { FIXERS_CALL_ID, MARKET_ITEMS } from '../../data/marketItems';
+import { MARKET_ITEMS } from '../../data/marketItems';
 import {
   benchOpen,
   benchPackPrice,
@@ -69,8 +69,7 @@ describe('hideoutRules', () => {
     test('empty before the Black Market opens', () => {
       expect(supplierPool(2)).toEqual([]);
     });
-    test('never offers job items, and grows with Notoriety', () => {
-      expect(supplierPool(20)).not.toContain(FIXERS_CALL_ID);
+    test('grows with Notoriety and only offers real perks', () => {
       expect(supplierPool(20).length).toBeGreaterThan(supplierPool(3).length);
       for (const id of supplierPool(20)) expect(MARKET_ITEMS.find(i => i.id === id)).toBeDefined();
     });

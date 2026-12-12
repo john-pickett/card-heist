@@ -5,11 +5,9 @@ import { createJSONStorage, persist } from 'zustand/middleware';
 interface SettingsStore {
   soundEnabled: boolean;
   blackMarketIntroSeen: boolean;
-  blackMarketUnlockedStorySeen: boolean;
   hideoutIntroSeen: boolean;
   setSoundEnabled: (enabled: boolean) => void;
   setBlackMarketIntroSeen: (seen: boolean) => void;
-  setBlackMarketUnlockedStorySeen: (seen: boolean) => void;
   setHideoutIntroSeen: (seen: boolean) => void;
 }
 
@@ -18,11 +16,9 @@ export const useSettingsStore = create(
     (set) => ({
       soundEnabled: true,
       blackMarketIntroSeen: false,
-      blackMarketUnlockedStorySeen: false,
       hideoutIntroSeen: false,
       setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
       setBlackMarketIntroSeen: (seen) => set({ blackMarketIntroSeen: seen }),
-      setBlackMarketUnlockedStorySeen: (seen) => set({ blackMarketUnlockedStorySeen: seen }),
       setHideoutIntroSeen: (seen) => set({ hideoutIntroSeen: seen }),
     }),
     {
@@ -30,9 +26,9 @@ export const useSettingsStore = create(
       storage: createJSONStorage(() => AsyncStorage),
       merge: (persisted, current) => {
         // Saves from when the Hideout was bought with gold: buying it counts as seeing its intro.
-        // relaxUnlocked belonged to the retired Relax games
-        const { hideoutPurchased, relaxUnlocked: _relaxUnlocked, ...saved } =
-          (persisted ?? {}) as Partial<SettingsStore> & { hideoutPurchased?: boolean; relaxUnlocked?: unknown };
+        // relaxUnlocked belonged to the retired Relax games, blackMarketUnlockedStorySeen to the retired Market
+        const { hideoutPurchased, relaxUnlocked: _relaxUnlocked, blackMarketUnlockedStorySeen: _unlockedStory, ...saved } =
+          (persisted ?? {}) as Partial<SettingsStore> & { hideoutPurchased?: boolean; relaxUnlocked?: unknown; blackMarketUnlockedStorySeen?: unknown };
         return {
           ...current,
           ...saved,

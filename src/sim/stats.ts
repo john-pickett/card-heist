@@ -69,7 +69,7 @@ export interface FreshSummary {
     payout: Dist;
     goldShareAct1: number;
   };
-  toolUseRate: Record<string, number>;
+  perkUseRate: Record<string, number>;
 }
 
 export function summarizeFresh(skill: string, results: HeistResult[]): FreshSummary {
@@ -79,9 +79,9 @@ export function summarizeFresh(skill: string, results: HeistResult[]): FreshSumm
     const label = act1TierLabel(r.act1.baseBonus, r.act1.timedOut);
     tiers[label] = (tiers[label] ?? 0) + 1 / n;
   }
-  const toolUseRate: Record<string, number> = {};
+  const perkUseRate: Record<string, number> = {};
   for (const r of results) {
-    for (const t of r.toolsUsed) toolUseRate[t] = (toolUseRate[t] ?? 0) + 1 / n;
+    for (const t of r.perksSelected) perkUseRate[t] = (perkUseRate[t] ?? 0) + 1 / n;
   }
   const avg = (f: (r: HeistResult) => number) => (n ? results.reduce((s, r) => s + f(r), 0) / n : 0);
   const act1GoldTotal = results.reduce((s, r) => s + r.act1.gold, 0);
@@ -119,6 +119,6 @@ export function summarizeFresh(skill: string, results: HeistResult[]): FreshSumm
       payout: dist(results.map(r => r.payoutGold)),
       goldShareAct1: scoreTotal ? act1GoldTotal / scoreTotal : 0,
     },
-    toolUseRate,
+    perkUseRate,
   };
 }

@@ -1,8 +1,6 @@
 import { create } from 'zustand';
 import {
   TRIPWIRES_CLEAR_POINTS_PER_SECOND,
-  TRIPWIRES_FALSE_ALARM_MS,
-  TRIPWIRES_TIME_FREEZE_MS,
   TRIPWIRES_TIME_MS,
 } from '../constants/museumBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
@@ -12,7 +10,6 @@ import {
   BASE_ROW_START,
   chainPointsFor,
   isUncovered,
-  peakSlots,
   playableSlots,
   TRIPWIRES_SLOTS,
 } from '../utils/tripwiresRules';
@@ -36,8 +33,6 @@ const INITIAL_STATE: TripwiresState = {
   startTime: null,
   endTime: null,
   timeBonusMs: 0,
-  freezeUntilMs: null,
-  heldCard: null,
   bypassActive: false,
   bonusCutActive: false,
   laceyActive: false,
@@ -47,16 +42,12 @@ const INITIAL_STATE: TripwiresState = {
 const isActive = (phase: TripwiresState['phase']) => phase === 'idle' || phase === 'playing';
 
 export function tripwiresRemainingMs(
-  state: Pick<TripwiresState, 'startTime' | 'timeBonusMs' | 'freezeUntilMs'>,
+  state: Pick<TripwiresState, 'startTime' | 'timeBonusMs'>,
   now: number,
 ): number {
   const total = TRIPWIRES_TIME_MS + state.timeBonusMs;
   if (state.startTime === null) return total;
-  let effectiveNow = now;
-  if (state.freezeUntilMs !== null) {
-    effectiveNow = now < state.freezeUntilMs ? state.freezeUntilMs - TRIPWIRES_TIME_FREEZE_MS : now - TRIPWIRES_TIME_FREEZE_MS;
-  }
-  return Math.max(0, total - (effectiveNow - state.startTime));
+  return Math.max(0, total - (now - state.startTime));
 }
 
 // A card turns face up once nothing covers it
@@ -91,7 +82,7 @@ export const useTripwiresStore = create<TripwiresState & TripwiresActions>((set,
     if (state.tableau.every(c => c === null)) {
       const secondsLeft = Math.floor(tripwiresRemainingMs(state, now) / 1000);
       set({ ...bankChain(state), phase: 'done', endTime: now, clearPoints: secondsLeft * TRIPWIRES_CLEAR_POINTS_PER_SECOND });
-    } else if (state.stock.length === 0 && !state.heldCard && playableSlots(state).length === 0) {
+    } else if (state.stock.length === 0 && playableSlots(state).length === 0) {
       set({ ...bankChain(state), phase: 'done', endTime: now });
     }
   };
@@ -156,61 +147,6 @@ export const useTripwiresStore = create<TripwiresState & TripwiresActions>((set,
       if (!isActive(state.phase)) return;
       const endTime = state.startTime !== null ? state.startTime + TRIPWIRES_TIME_MS + state.timeBonusMs : Date.now();
       set({ ...bankChain(state), phase: 'timeout', endTime });
-    },
-
-    activateFalseAlarm: () => {
-      if (!isActive(get().phase)) return false;
-      set({ timeBonusMs: get().timeBonusMs + TRIPWIRES_FALSE_ALARM_MS });
-      return true;
-    },
-
-    activateTimeFreeze: () => {
-      const { phase, freezeUntilMs } = get();
-      if (phase !== 'playing' || freezeUntilMs !== null) return false;
-      set({ freezeUntilMs: Date.now() + TRIPWIRES_TIME_FREEZE_MS });
-      return true;
-    },
-
-    endTimeFreeze: () => {
-      const { startTime, freezeUntilMs } = get();
-      if (freezeUntilMs === null) return;
-      set({ freezeUntilMs: null, startTime: startTime !== null ? startTime + TRIPWIRES_TIME_FREEZE_MS : null });
-    },
-
-    // Clear any uncovered card without a match. The discard and the chain stay as they are
-    activateWireCutters: slot => {
-      const state = get();
-      if (!isActive(state.phase) || !isUncovered(state.tableau, slot)) return false;
-      const tableau = state.tableau.map((c, i) => (i === slot ? null : c));
-      set({ tableau, faceUp: revealUncovered(tableau, state.faceUp), cleared: state.cleared + 1 });
-      settle();
-      return true;
-    },
-
-    activateThermalGoggles: peak => {
-      const state = get();
-      const slots = peakSlots(peak);
-      if (!isActive(state.phase) || peak < 0 || peak > 2 || slots.every(s => state.faceUp[s] || state.tableau[s] === null)) return false;
-      set({ faceUp: state.faceUp.map((up, slot) => up || slots.includes(slot)) });
-      return true;
-    },
-
-    // Set the top discard aside; the one under it is back in play
-    activateSpareKey: () => {
-      const state = get();
-      if (!isActive(state.phase) || state.heldCard || state.discard.length < 2) return false;
-      set({ heldCard: state.discard[state.discard.length - 1], discard: state.discard.slice(0, -1) });
-      settle();
-      return true;
-    },
-
-    // Bring the held card back on top; like a draw, it starts a new chain
-    returnSpareKey: () => {
-      const state = get();
-      if (!isActive(state.phase) || !state.heldCard) return false;
-      set({ ...bankChain(state), discard: [...state.discard, state.heldCard], heldCard: null });
-      settle();
-      return true;
     },
   };
 });

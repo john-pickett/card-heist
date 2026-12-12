@@ -18,13 +18,11 @@ import { GameOverScreen } from './src/screens/GameOverScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { HideoutScreen, HideoutView } from './src/screens/HideoutScreen';
 import { PracticeResultScreen } from './src/screens/PracticeResultScreen';
-import { PracticeContext } from './src/hooks/useHeistInventory';
+import { PracticeContext } from './src/hooks/practiceContext';
 import { TableLocationContext } from './src/hooks/useTableStyles';
 import { PracticeGame, practiceRunConfig } from './src/utils/practice';
 import { HideoutIntroScreen } from './src/screens/HideoutIntroScreen';
 import { BlackMarketIntroScreen } from './src/screens/BlackMarketIntroScreen';
-import { BlackMarketUnlockedScreen } from './src/screens/BlackMarketUnlockedScreen';
-import { MarketScreen } from './src/screens/MarketScreen';
 import { VaultScreen } from './src/screens/VaultScreen';
 import { DevelopmentScreen } from './src/screens/DevelopmentScreen';
 import { SettingsScreen } from './src/screens/SettingsScreen';
@@ -57,7 +55,7 @@ import { LocationIntroScreen } from './src/screens/LocationIntroScreen';
 import { GearUpScreen } from './src/screens/GearUpScreen';
 import { crewMembers } from './src/data/crew';
 import { crewWorksIn } from './src/utils/crewRules';
-import { heistShopItems, itemWorksIn } from './src/utils/marketRules';
+import { heistShopItems, itemWorksIn, notaryOffer } from './src/utils/marketRules';
 import { BANK_RUN, buildRunConfig, getLocation, LOCATIONS, locationStatus } from './src/data/locations';
 import { LOCATION_STORIES } from './src/constants/locationStories';
 import { LocationId, RunConfig } from './src/types/location';
@@ -78,16 +76,14 @@ import { useInventoryStore } from './src/store/inventoryStore';
 import { useReckoningStore } from './src/store/vaultStore';
 import { useSneakInStore } from './src/store/sneakInStore';
 import { useSettingsStore } from './src/store/settingsStore';
-import { MARKET_ACT_ORDER, MARKET_ITEMS } from './src/data/marketItems';
+import { MARKET_ACT_ORDER, MARKET_ITEMS, NOTARY_OFFER_SLOTS } from './src/data/marketItems';
 import { CrewIntroScreen } from './src/screens/CrewIntroScreen';
 import { CREW_STORIES } from './src/constants/crewStories';
 import { HIDEOUT_LEVEL, hideoutOpen, hideoutPrice, nextCrewIntro } from './src/utils/crewRules';
 import { featureReleased } from './src/constants/release';
 import { LedgerScreen } from './src/screens/LedgerScreen';
-import { blackMarketOpen } from './src/utils/marketRules';
 import { MarketAct, MarketItemDefinition } from './src/types/market';
 import { CrewSelectionModal } from './src/components/CrewSelectionModal';
-import { PerkSelectionModal } from './src/components/PerkSelectionModal';
 import {
   DEFAULT_TUTORIALS,
   TUTORIALS_STORAGE_KEY,
@@ -132,7 +128,7 @@ import { recentPayouts, tipPayout } from './src/utils/tips';
 import { bankrollRun, bankrollStake } from './src/utils/bankroll';
 import theme from './src/theme';
 
-type Tab = 'home' | 'market' | 'hideout' | 'settings';
+type Tab = 'home' | 'hideout' | 'settings';
 type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro' | 'gear-up' | 'practice-result';
 type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
 type UsedBuff = {
@@ -199,16 +195,15 @@ function buildRandomAct1Record(): Act1Record {
 }
 
 function buildRandomAct2Summary() {
-  const offshoreAccountActive = randomBool(0.28);
   const allInActive = randomBool(0.24);
   const fuzzyMathActive = randomBool(0.22);
   const deadlockActive = randomBool(0.24);
-  const vaultCount = offshoreAccountActive ? 4 : 3;
+  const vaultCount = 3;
   const exactVaultIndex = randomBool(0.75) ? randomInt(0, vaultCount - 1) : -1;
   let bishopApplied = randomBool(0.25) && exactVaultIndex >= 0;
 
   const vaultResults: Act2VaultResult[] = Array.from({ length: vaultCount }, (_, index) => {
-    const baseTarget = offshoreAccountActive && index === vaultCount - 1 ? 42 : randomInt(16, 21);
+    const baseTarget = randomInt(16, 21);
     const target = allInActive ? baseTarget * 2 : baseTarget;
 
     let result: Act2VaultResult['result'];
@@ -259,7 +254,6 @@ function buildRandomAct2Summary() {
       aceOnes: randomInt(0, 3),
       aceElevens: randomInt(0, 3),
       allInActive,
-      offshoreAccountActive,
       fuzzyMathActive,
       deadlockActive,
       bishopApplied,
@@ -318,10 +312,7 @@ export default function App() {
   const [rerollGoldPaid, setRerollGoldPaid] = useState(0);
   const [act2VaultResults, setAct2VaultResults] = useState<Act2VaultResult[]>([]);
   const [heistStartInventory, setHeistStartInventory] = useState<Record<string, number> | null>(null);
-  const [perkModalConfig, setPerkModalConfig] = useState<{
-    act: 'act1' | 'act2' | 'act3';
-    perks: MarketItemDefinition[];
-  } | null>(null);
+  const [gearOffer, setGearOffer] = useState<MarketItemDefinition[]>([]);
   const [crewModalVisible, setCrewModalVisible] = useState(false);
   // Practice Table: one act, no stakes. The ref is for end handlers that screens call from effects
   const [practice, setPractice] = useState<PracticeGame | null>(null);
@@ -363,8 +354,6 @@ export default function App() {
   const inventoryItems = useInventoryStore(s => s.items);
   const blackMarketIntroSeen = useSettingsStore(s => s.blackMarketIntroSeen);
   const setBlackMarketIntroSeen = useSettingsStore(s => s.setBlackMarketIntroSeen);
-  const blackMarketUnlockedStorySeen = useSettingsStore(s => s.blackMarketUnlockedStorySeen);
-  const setBlackMarketUnlockedStorySeen = useSettingsStore(s => s.setBlackMarketUnlockedStorySeen);
   const hideoutIntroSeen = useSettingsStore(s => s.hideoutIntroSeen);
   const setHideoutIntroSeen = useSettingsStore(s => s.setHideoutIntroSeen);
   const crewIntrosSeen = useCrewStore(s => s.introsSeen);
@@ -511,18 +500,18 @@ export default function App() {
     setActiveTab('settings');
   };
 
-  function getActPerksInInventory(act: MarketItemDefinition['act']): MarketItemDefinition[] {
+  // Every packed perk that works in this act's game goes to work on its own
+  function packedPerkIds(act: MarketItemDefinition['act']): string[] {
     const inventory = useInventoryStore.getState().items;
     const config = runConfigRef.current;
     const variant = act === 'Act One' ? config.act1 : act === 'Act Two' ? config.act2 : config.act3;
     const crew = useCrewStore.getState().activeHeistCrew;
     return MARKET_ITEMS.filter(
-      item => item.type === 'perk'
-        && item.act === act
+      item => item.act === act
         && itemWorksIn(item, variant)
         && inventory.some(e => e.itemId === item.id && e.quantity > 0)
         && !(item.id === 'feather-touch' && crew.includes('deadlock'))
-    );
+    ).map(item => item.id);
   }
 
   const handleStartGame = () => {
@@ -562,18 +551,24 @@ export default function App() {
     }
   };
 
-  function gearForRun(): MarketItemDefinition[] {
-    return heistShopItems(
+  // Perks that work in one of tonight's games, for sale or not
+  function perksForTonight(): MarketItemDefinition[] {
+    const { act1, act2, act3 } = runConfigRef.current;
+    return MARKET_ITEMS.filter(item => [act1, act2, act3].some(v => itemWorksIn(item, v)));
+  }
+
+  const offerGearOrLaunch = () => {
+    const packedIds = useInventoryStore.getState().items.filter(e => e.quantity > 0).map(e => e.itemId);
+    const forSale = heistShopItems(
       MARKET_ITEMS,
       runConfigRef.current,
       levelForXp(useNotorietyStore.getState().xp),
       useSettingsStore.getState().blackMarketIntroSeen,
       useHistoryStore.getState().unlockedPremiumTiers,
     );
-  }
-
-  const offerGearOrLaunch = () => {
-    if (gearForRun().length > 0) {
+    const offer = notaryOffer(forSale, packedIds, NOTARY_OFFER_SLOTS);
+    setGearOffer(offer);
+    if (offer.length > 0 || perksForTonight().some(item => packedIds.includes(item.id))) {
       setGearBlueprint(blueprintsOpen(useHideoutStore.getState().roomTiers)
         ? act2Blueprint(runConfigRef.current.act2, act2SeedRef.current)
         : null);
@@ -644,7 +639,7 @@ export default function App() {
     const variant = runConfigRef.current.act3;
     switch (variant) {
       case 'escape':
-        useEscapeStore.getState().initGame();
+        useEscapeStore.getState().initGame(perkIds);
         break;
       case 'rooftop-run':
         useRooftopStore.getState().initGame(perkIds);
@@ -661,14 +656,7 @@ export default function App() {
     setGameFlow('act3');
   };
 
-  const proceedAfterCrewSelection = () => {
-    const perks = getActPerksInInventory('Act One');
-    if (perks.length > 0) {
-      setPerkModalConfig({ act: 'act1', perks });
-    } else {
-      startAct1([]);
-    }
-  };
+  const proceedAfterCrewSelection = () => startAct1(packedPerkIds('Act One'));
 
   const handleCrewModalApply = (selectedIds: CrewMemberId[]) => {
     useCrewStore.getState().setActiveHeistCrew(selectedIds);
@@ -685,16 +673,14 @@ export default function App() {
     setHeistStartInventory(toInventoryCounts(useInventoryStore.getState().items));
 
     if (act === 'act1') {
-      const act1PerkIds = getActPerksInInventory('Act One').map(p => p.id);
-      useSneakInStore.getState().initGame([], act1PerkIds);
+      useSneakInStore.getState().initGame([], packedPerkIds('Act One'));
       setCampaignStartTime(Date.now());
       setGameFlow('act1');
       return;
     }
 
     if (act === 'act2') {
-      const act2PerkIds = getActPerksInInventory('Act Two').map(p => p.id);
-      useReckoningStore.getState().initGame(act2PerkIds);
+      useReckoningStore.getState().initGame(packedPerkIds('Act Two'));
       setCampaignStartTime(Date.now());
       setGameFlow('act2');
       return;
@@ -924,14 +910,7 @@ export default function App() {
     setGameFlow('act1-bridge');
   };
 
-  const handleContinueToAct2 = () => {
-    const perks = getActPerksInInventory('Act Two');
-    if (perks.length > 0) {
-      setPerkModalConfig({ act: 'act2', perks });
-    } else {
-      startAct2([]);
-    }
-  };
+  const handleContinueToAct2 = () => startAct2(packedPerkIds('Act Two'));
 
   const handleCrackTheVaultsEnd = () => {
     const state = useReckoningStore.getState();
@@ -958,7 +937,6 @@ export default function App() {
       aceOnes: state.aceOnes,
       aceElevens: state.aceElevens,
       allInActive: state.allInActive,
-      offshoreAccountActive: state.offshoreAccountActive,
       fuzzyMathActive: state.fuzzyMathActive,
       deadlockActive: state.deadlockActive,
       bishopApplied,
@@ -1016,7 +994,7 @@ export default function App() {
       deadlockActive: state.deadlockActive,
       bishopApplied,
       featherTouchActive: state.featherTouchActive,
-      deepPocketsActive: state.deepPocketsActive,
+      sparePickActive: state.sparePickActive,
     });
     setGameFlow('act2-bridge');
   };
@@ -1046,27 +1024,7 @@ export default function App() {
     setGameFlow('act2-bridge');
   };
 
-  const handleContinueToAct3 = () => {
-    const perks = getActPerksInInventory('Act Three');
-    if (perks.length > 0) {
-      setPerkModalConfig({ act: 'act3', perks });
-    } else {
-      startAct3();
-    }
-  };
-
-  const handlePerkModalApply = (selectedIds: string[]) => {
-    if (!perkModalConfig) return;
-    const { act } = perkModalConfig;
-    setPerkModalConfig(null);
-    if (act === 'act1') {
-      startAct1(selectedIds);
-    } else if (act === 'act2') {
-      startAct2(selectedIds);
-    } else if (act === 'act3') {
-      startAct3(selectedIds);
-    }
-  };
+  const handleContinueToAct3 = () => startAct3(packedPerkIds('Act Three'));
 
   const handleAct3GameOver = (won: boolean) => {
     if (practiceRef.current) {
@@ -1083,7 +1041,8 @@ export default function App() {
     if (!useObolStore.getState().spendObols(RETRY_OBOL_COST)) return;
     setSecondChance(applyRetry(secondChance));
     setAct3Won(null);
-    startAct3();
+    // The retry is a fresh deal with nothing packed: perks were spent on the first run
+    startAct3([]);
   };
 
   const handlePayTheFerryman = () => {
@@ -1420,12 +1379,18 @@ export default function App() {
       }
       case 'gear-up':
         return (
-          <GearUpScreen
-            location={getLocation(runConfigRef.current.locationId)}
-            blueprint={gearBlueprint}
-            items={gearForRun()}
-            onContinue={launchHeist}
-          />
+          gearOffer.length > 0 && !blackMarketIntroSeen ? (
+            <BlackMarketIntroScreen continueLabel="Hear the Offer" onContinue={() => setBlackMarketIntroSeen(true)} />
+          ) : (
+            <GearUpScreen
+              location={getLocation(runConfigRef.current.locationId)}
+              run={runConfigRef.current}
+              blueprint={gearBlueprint}
+              offer={gearOffer}
+              tonight={perksForTonight()}
+              onContinue={launchHeist}
+            />
+          )
         );
       case 'act3-second-chance': {
         const jinxOnLoss = activeHeistCrew.includes('jinx');
@@ -1507,13 +1472,6 @@ export default function App() {
   };
 
   const isInHeist = activeTab === 'home' && gameFlow !== 'home';
-  const marketOpen = blackMarketOpen(levelForXp(notorietyXp), blackMarketIntroSeen);
-  const shouldShowBlackMarketIntro = activeTab === 'market' && marketOpen && !blackMarketIntroSeen;
-  const shouldShowBlackMarketUnlockedStory =
-    activeTab === 'market' &&
-    blackMarketIntroSeen &&
-    !blackMarketUnlockedStorySeen;
-
   const isActTable = gameFlow === 'act1' || gameFlow === 'act2' || gameFlow === 'act3';
 
   const renderContent = () => {
@@ -1535,23 +1493,6 @@ export default function App() {
           onOpenLedger={featureReleased('ledgerInHideout') ? undefined : () => setSettingsScreen('ledger')}
         />
       );
-    }
-    if (activeTab === 'market') {
-      if (shouldShowBlackMarketIntro) {
-        return (
-          <BlackMarketIntroScreen onContinue={() => setBlackMarketIntroSeen(true)} />
-        );
-      }
-      if (shouldShowBlackMarketUnlockedStory) {
-        return (
-          <BlackMarketUnlockedScreen
-            onContinue={() => {
-              setBlackMarketUnlockedStorySeen(true);
-            }}
-          />
-        );
-      }
-      return <MarketScreen />;
     }
     if (activeTab === 'hideout') {
       const level = levelForXp(notorietyXp);
@@ -1650,14 +1591,6 @@ export default function App() {
               </Text>
             </TouchableOpacity>
             <TouchableOpacity
-              style={[styles.tabItem, activeTab === 'market' && styles.tabItemActive]}
-              onPress={() => setActiveTab('market')}
-            >
-              <Text style={[styles.tabLabel, activeTab === 'market' && styles.tabLabelActive]}>
-                Market
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
               style={[styles.tabItem, activeTab === 'hideout' && styles.tabItemActive]}
               onPress={() => setActiveTab('hideout')}
             >
@@ -1687,12 +1620,6 @@ export default function App() {
             onApply={handleCrewModalApply}
           />
 
-          <PerkSelectionModal
-            visible={perkModalConfig !== null}
-            perks={perkModalConfig?.perks ?? []}
-            onApply={handlePerkModalApply}
-          />
-
           <Modal
             visible={inventoryVisible}
             transparent
@@ -1716,7 +1643,7 @@ export default function App() {
                     <Text style={styles.emptyInventoryIcon}>🧳</Text>
                     <Text style={styles.emptyInventoryTitle}>No items yet</Text>
                     <Text style={styles.emptyInventoryText}>
-                      Buy tools from the market and they will appear here.
+                      Perks the Notary offers before a heist will appear here.
                     </Text>
                   </View>
                 ) : (

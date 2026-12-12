@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { MARKET_ITEMS } from '../data/marketItems';
+
+// Saves from before the perks-only market hold tools and job items; they go without a refund
+export function keepPerks(items: InventoryEntry[]): InventoryEntry[] {
+  return items.filter(entry => MARKET_ITEMS.some(item => item.id === entry.itemId));
+}
 
 export interface InventoryEntry {
   itemId: string;
@@ -54,6 +60,11 @@ export const useInventoryStore = create(
     {
       name: 'solitaire:inventory-v1',
       storage: createJSONStorage(() => AsyncStorage),
+      version: 1,
+      migrate: (persisted) => {
+        const saved = (persisted ?? {}) as Partial<InventoryStore>;
+        return { ...saved, items: keepPerks(saved.items ?? []) } as InventoryStore;
+      },
     }
   )
 );

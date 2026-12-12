@@ -414,8 +414,8 @@ describe('notorietyLadder', () => {
 
   test('shows the market, premium stock and new crew on their levels', () => {
     const ladder = notorietyLadder(20);
-    expect(ladder[2].milestones).toEqual([{ kind: 'market', revealed: true, label: 'The Black Market' }]);
-    expect(ladder[4].milestones).toEqual([{ kind: 'market', revealed: true, label: 'Premium stock: Tier 2' }]);
+    expect(ladder[2].milestones).toEqual([{ kind: 'market', revealed: true, label: "The Notary's offers" }]);
+    expect(ladder[4].milestones).toEqual([{ kind: 'market', revealed: true, label: 'Better offers from the Notary' }]);
     expect(ladder[5].milestones).toEqual([{ kind: 'crew', revealed: true, label: 'The Bishop' }]);
   });
 });
@@ -436,14 +436,14 @@ describe('otherUnlocksAt', () => {
   });
 
   test('tier 1 opens with the market, so it has no milestone of its own', () => {
-    expect(otherUnlocksAt(3)).toEqual([{ kind: 'market', label: 'The Black Market' }]);
+    expect(otherUnlocksAt(3)).toEqual([{ kind: 'market', label: "The Notary's offers" }]);
   });
 });
 
 describe('otherUnlocksBetween', () => {
   test('lists every unlock in the levels gained, in order', () => {
     expect(otherUnlocksBetween(4, 6)).toEqual([
-      { kind: 'market', label: 'Premium stock: Tier 2' },
+      { kind: 'market', label: 'Better offers from the Notary' },
       { kind: 'crew', label: 'The Bishop' },
     ]);
   });

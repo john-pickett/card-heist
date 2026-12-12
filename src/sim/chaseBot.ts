@@ -1,7 +1,6 @@
 import { CHASE_TRICKS_TO_CATCH, CHASE_TRICKS_TO_ESCAPE } from '../constants/casinoBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
-import { currentTrump, fakePlatesOptions, ledCard, nextTrump, routeChangesNext, routeTrick, useChaseStore } from '../store/chaseStore';
-import { useInventoryStore } from '../store/inventoryStore';
+import { currentTrump, ledCard, nextTrump, routeChangesNext, routeTrick, useChaseStore } from '../store/chaseStore';
 import { Card, Suit } from '../types/card';
 import { ChaseCard, ChaseSide } from '../types/chase';
 import { followerWins, legalPlays, policeChoice, trumpForTrick } from '../utils/chaseRules';
@@ -13,10 +12,7 @@ export interface ChaseBotResult {
   policeTricks: number;
   tricksPlayed: number;
   trumpWins: number;
-  toolsUsed: string[];
 }
-
-const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
 
 const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 const store = () => useChaseStore.getState();
@@ -132,8 +128,7 @@ function countingChoice(legal: ChaseCard[], policeVoids: Suit[], samples: number
 function chooseCard(profile: ChaseProfile, policeVoids: Suit[]): ChaseCard {
   const s = store();
   const led = ledCard(s.trick);
-  // A Fake Plates replay bars the card that just lost
-  const legal = legalPlays(s.playerHand, led).filter(c => c.instanceId !== s.replayBannedId);
+  const legal = legalPlays(s.playerHand, led);
   switch (profile.strategy) {
     case 'random':
       return legal[Math.floor(Math.random() * legal.length)];
@@ -147,50 +142,21 @@ function chooseCard(profile: ChaseProfile, policeVoids: Suit[]): ChaseCard {
   }
 }
 
-// The suit still to come that the player holds most of
-function bestShortcut(): Suit | null {
-  const s = store();
-  const next = nextTrump(s);
-  if (!next) return null;
-  const options = s.route.slice(s.route.indexOf(next));
-  const held = (suit: Suit) => s.playerHand.filter(c => c.card.suit === suit).length;
-  const best = options.reduce((a, b) => (held(b) > held(a) ? b : a));
-  return held(best) > held(next) ? best : null;
-}
-
-// The Police Scanner is left alone: its cards are information this bot doesn't model
 export function playChase(profile: ChaseProfile): ChaseBotResult {
   const policeVoids: Suit[] = [];
-  const toolsUsed: string[] = [];
-  const useTool = (id: string, apply: () => boolean) => {
-    if (owns(id) && apply()) {
-      useInventoryStore.getState().removeItem(id);
-      toolsUsed.push(id);
-    }
-  };
   const smart = profile.strategy !== 'random';
   for (;;) {
     const { phase, trick } = store();
     if (phase === 'won' || phase === 'lost') break;
     if (phase === 'police_turn') store().runPoliceTurn();
     else if (phase === 'player_turn') {
-      useTool('ex-machina', () => store().activateExMachina());
-      if (store().phase !== 'player_turn') continue;
-      useTool('smoke-bomb', () => store().activateSmokeBomb());
-      if (store().policeTricks > 0) useTool('false-trail', () => store().activateFalseTrail());
       // Wheels' Scanner Radio holds a trump suit the bot is long in
       if (smart && store().radioReady && routeChangesNext(store())) {
         const held = (suit: Suit | null) => store().playerHand.filter(c => c.card.suit === suit).length;
         if (held(currentTrump(store())) > held(nextTrump(store()))) store().activateScannerRadio();
       }
-      const shortcut = smart ? bestShortcut() : null;
-      if (shortcut) useTool('shortcut', () => store().activateShortcut(shortcut));
       store().playCard(chooseCard(profile, policeVoids).instanceId);
     } else {
-      if (trick.winner === 'police' && !store().smokeBombArmed && fakePlatesOptions(store()).length > 0) {
-        useTool('fake-plates', () => store().activateFakePlates());
-        if (store().phase !== 'trick_complete') continue;
-      }
       const led = ledCard(trick);
       if (trick.leader === 'player' && led && trick.policeCard && trick.policeCard.card.suit !== led.suit && !policeVoids.includes(led.suit)) {
         policeVoids.push(led.suit);
@@ -205,6 +171,5 @@ export function playChase(profile: ChaseProfile): ChaseBotResult {
     policeTricks: s.policeTricks,
     tricksPlayed: s.trickNumber - 1,
     trumpWins: s.trumpWins,
-    toolsUsed,
   };
 }

@@ -27,9 +27,6 @@ export interface TripwiresState {
   startTime: number | null;
   endTime: number | null;
   timeBonusMs: number;
-  freezeUntilMs: number | null;
-  // Spare Key: a discard set aside to bring back later
-  heldCard: TripwireCard | null;
   bypassActive: boolean;
   bonusCutActive: boolean;
   laceyActive: boolean;
@@ -43,11 +40,4 @@ export interface TripwiresActions {
   clearCard: (slot: number) => boolean;
   drawCard: () => boolean;
   timeoutGame: () => void;
-  activateFalseAlarm: () => boolean;
-  activateTimeFreeze: () => boolean;
-  endTimeFreeze: () => void;
-  activateWireCutters: (slot: number) => boolean;
-  activateThermalGoggles: (peak: number) => boolean;
-  activateSpareKey: () => boolean;
-  returnSpareKey: () => boolean;
 }

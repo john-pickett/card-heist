@@ -1,9 +1,9 @@
 import { create } from 'zustand';
-import { DEEP_POCKETS_MIN_CLICKS, TUMBLER_SAFES } from '../constants/casinoBalance';
+import { TUMBLER_SAFES } from '../constants/casinoBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Card } from '../types/card';
 import { SafeStatus, TumblerCard, TumblerSafe, TumblersActions, TumblersState } from '../types/tumblers';
-import { callResult, hiLoValue } from '../utils/tumblerRules';
+import { callResult } from '../utils/tumblerRules';
 import { useInventoryStore } from './inventoryStore';
 import { gearActive } from './hideoutStore';
 import { modifierActive } from './jobStore';
@@ -19,16 +19,15 @@ const INITIAL_STATE: TumblersState = {
   safes: [],
   seen: [],
   lastFlip: null,
-  burned: null,
   calls: 0,
   rightCalls: 0,
   tiesPush: false,
   featherTouchActive: false,
-  deepPocketsActive: false,
+  sparePickActive: false,
+  sparePickReady: false,
   deadlockActive: false,
   whisperLeft: false,
   secondEarActive: false,
-  hint: null,
 };
 
 const allClosed = (safes: TumblerSafe[]) => safes.every(s => s.status !== 'open');
@@ -46,7 +45,7 @@ export const useTumblersStore = create<TumblersState & TumblersActions>((set, ge
     const deadlockActive = activeCrewIds.includes('deadlock');
     // Deadlock already pushes ties, so Feather Touch would be wasted
     const featherTouchActive = !deadlockActive && usePerk('feather-touch');
-    const deepPocketsActive = usePerk('deep-pockets');
+    const sparePickActive = usePerk('spare-pick');
     const trimmed = modifierActive('trimmed-deck');
     const [first, ...deck] = shuffleDeck(createDeck().filter(c => !trimmed || !TRIMMED_DECK_REMOVED_RANKS.includes(c.rank))).map(toInstance);
     set({
@@ -57,7 +56,8 @@ export const useTumblersStore = create<TumblersState & TumblersActions>((set, ge
       safes: TUMBLER_SAFES.map((s, id) => ({ id, name: s.name, ladder: s.ladder, clicks: 0, status: 'open' })),
       tiesPush: deadlockActive || featherTouchActive,
       featherTouchActive,
-      deepPocketsActive,
+      sparePickActive,
+      sparePickReady: sparePickActive,
       deadlockActive,
       whisperLeft: activeCrewIds.includes('whisper'),
       secondEarActive: activeCrewIds.includes('whisper') && gearActive('second-ear', activeCrewIds),
@@ -73,20 +73,22 @@ export const useTumblersStore = create<TumblersState & TumblersActions>((set, ge
     const result = callResult(state.current.card, card.card, call);
     const pushed = result === 'tie' && state.tiesPush;
     const saved = result !== 'right' && !pushed && state.whisperLeft;
-    const clicks = result === 'right' ? safe.clicks + 1 : safe.clicks;
+    const jams = result !== 'right' && !pushed && !saved;
+    // Spare Pick: the first jam reopens the safe from its first tumbler; the bag it held is gone
+    const picked = jams && state.sparePickReady;
+    const clicks = result === 'right' ? safe.clicks + 1 : picked ? 0 : safe.clicks;
     const status: SafeStatus =
       result === 'right' ? (clicks === safe.ladder.length ? 'cracked' : 'open')
-        : pushed || saved ? 'open'
-          : 'jammed';
+        : jams && !picked ? 'jammed'
+          : 'open';
     const safes = state.safes.map(s => (s.id === safeId ? { ...s, clicks, status } : s));
     set({
       deck,
       current: card,
       safes,
       seen: [...state.seen, card],
-      lastFlip: { safeId, call, card, result, saved },
-      burned: null,
-      hint: null,
+      lastFlip: { safeId, call, card, result, saved, picked },
+      sparePickReady: state.sparePickReady && !picked,
       whisperLeft: (state.whisperLeft && !saved) || (status === 'cracked' && state.secondEarActive),
       calls: state.calls + 1,
       rightCalls: state.rightCalls + (result === 'right' ? 1 : 0),
@@ -99,42 +101,7 @@ export const useTumblersStore = create<TumblersState & TumblersActions>((set, ge
     const state = get();
     const safe = state.safes.find(s => s.id === safeId);
     if (state.phase !== 'calling' || !safe || safe.status !== 'open') return;
-    const deepPockets = state.deepPocketsActive && safe.clicks >= DEEP_POCKETS_MIN_CLICKS;
-    const clicks = deepPockets ? Math.min(safe.ladder.length, safe.clicks + 1) : safe.clicks;
-    const safes = state.safes.map(s => (s.id === safeId ? { ...s, clicks, status: 'banked' as const } : s));
+    const safes = state.safes.map(s => (s.id === safeId ? { ...s, status: 'banked' as const } : s));
     set({ safes, phase: allClosed(safes) ? 'done' : 'calling' });
-  },
-
-  activateStethoscope: () => {
-    const { phase, deck, hint } = get();
-    if (phase !== 'calling' || deck.length === 0 || hint !== null) return false;
-    set({ hint: hiLoValue(deck[0].card) >= 8 ? 'high' : 'low' });
-    return true;
-  },
-
-  // The bag that jammed is gone; the safe starts again from its first tumbler
-  unjamSafe: safeId => {
-    const { phase, safes } = get();
-    const safe = safes.find(s => s.id === safeId);
-    if (phase !== 'calling' || !safe || safe.status !== 'jammed') return false;
-    set({ safes: safes.map(s => (s.id === safeId ? { ...s, clicks: 0, status: 'open' as const } : s)) });
-    return true;
-  },
-
-  // Turns the next card face up without a call, so it becomes the card to call against
-  burnCard: () => {
-    const state = get();
-    if (state.phase !== 'calling' || state.deck.length === 0) return false;
-    const [card, ...deck] = state.deck;
-    set({
-      deck,
-      current: card,
-      seen: [...state.seen, card],
-      burned: card,
-      lastFlip: null,
-      hint: null,
-      phase: deck.length === 0 ? 'done' : 'calling',
-    });
-    return true;
   },
 }));

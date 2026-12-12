@@ -20,7 +20,6 @@ function vault(id: number, code: string, overrides: Partial<CombinationVault> = 
     code: ranks(code).map((rank, i) => ({ instanceId: `c-${id}-${i}`, card: { rank, suit: 'hearts', id: `${rank}-hearts` } })),
     guesses: [],
     crossedOff: [],
-    uvRanks: null,
     cracked: false,
     ...overrides,
   };
@@ -34,7 +33,7 @@ function resetStore(overrides = {}) {
     codeBookActive: false,
     deadlockActive: false,
     professorActive: false,
-    practiceRunArmed: false,
+    smudgePowderActive: false,
     ...overrides,
   });
 }
@@ -54,7 +53,7 @@ describe('combinationStore', () => {
     s().vaults.forEach((v, i) => {
       expect(v.code).toHaveLength(COMBINATION_VAULTS[i].slots);
       expect(v.code.every(c => v.dial.includes(c.card.rank))).toBe(true);
-      expect(v).toMatchObject({ guesses: [], cracked: false, crossedOff: [], uvRanks: null });
+      expect(v).toMatchObject({ guesses: [], cracked: false, crossedOff: [] });
     });
     expect(s()).toMatchObject({ phase: 'guessing', poolLeft: COMBINATION_GUESS_POOL });
   });
@@ -127,35 +126,21 @@ describe('combinationStore', () => {
     expect(s().phase).toBe('done');
   });
 
-  test('Practice Run: the next guess is free, even with the pool empty', () => {
-    expect(s().activatePracticeRun()).toBe(true);
-    expect(s().activatePracticeRun()).toBe(false);
-    s().submitGuess(0, ranks('A A A'));
-    expect(s().poolLeft).toBe(COMBINATION_GUESS_POOL);
-    expect(s().practiceRunArmed).toBe(false);
-    s().submitGuess(0, ranks('A A A'));
-    expect(s().poolLeft).toBe(COMBINATION_GUESS_POOL - 1);
+  test('Smudge Powder crosses off ranks that are not in the code on every vault and is used up', () => {
+    useInventoryStore.setState({ items: [{ itemId: 'smudge-powder', quantity: 1 }] });
+    s().initGame([], ['smudge-powder']);
+    expect(s().smudgePowderActive).toBe(true);
+    for (const v of s().vaults) {
+      expect(v.crossedOff.length).toBeGreaterThan(0);
+      expect(v.crossedOff.length).toBeLessThanOrEqual(COMBINATION_SMUDGE_RANKS);
+      expect(v.crossedOff.some(r => v.code.some(c => c.card.rank === r))).toBe(false);
+    }
+    expect(useInventoryStore.getState().items).toEqual([]);
   });
 
-  test('Smudge Powder crosses off ranks that are not in the code, once per vault', () => {
-    expect(s().activateSmudgePowder(2)).toBe(true);
-    const { crossedOff, code } = s().vaults[2];
-    expect(crossedOff).toHaveLength(COMBINATION_SMUDGE_RANKS);
-    expect(crossedOff.some(r => code.some(c => c.card.rank === r))).toBe(false);
-    expect(s().activateSmudgePowder(2)).toBe(false);
-  });
-
-  test('UV Lamp shows the ranks in a code, once per vault', () => {
-    expect(s().activateUvLamp(1)).toBe(true);
-    expect([...s().vaults[1].uvRanks!].sort()).toEqual(['3', '5', '7']);
-    expect(s().activateUvLamp(1)).toBe(false);
-  });
-
-  test('tools do nothing on a cracked vault or after the act', () => {
-    s().submitGuess(0, ranks('2 4 6'));
-    expect(s().activateUvLamp(0)).toBe(false);
-    expect(s().activateSmudgePowder(0)).toBe(false);
-    s().walkAway();
-    expect(s().activatePracticeRun()).toBe(false);
+  test('without Smudge Powder packed the dials stay clean', () => {
+    s().initGame([], ['smudge-powder']);
+    expect(s().smudgePowderActive).toBe(false);
+    expect(s().vaults.every(v => v.crossedOff.length === 0)).toBe(true);
   });
 });

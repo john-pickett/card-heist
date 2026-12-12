@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { useInventoryStore } from './inventoryStore';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Card, Rank } from '../types/card';
 import { useCrewStore } from './crewStore';
@@ -213,7 +214,9 @@ const INITIAL_STATE: EscapeState = {
   turnLog: [],
   lastPlayerAction: null,
   pendingPoliceAlertAction: null,
-  smokeBombActive: false,
+  pathLength: ESCAPE_PATH_LENGTH,
+  exMachinaActive: false,
+  falseTrailActive: false,
   fingersActive: false,
   markedDeckActive: false,
 };
@@ -221,7 +224,17 @@ const INITIAL_STATE: EscapeState = {
 export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => ({
   ...INITIAL_STATE,
 
-  initGame: () => {
+  initGame: (selectedPerkIds = []) => {
+    const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
+    const usePerk = (id: string) => {
+      const active = selectedPerkIds.includes(id) && owns(id);
+      if (active) useInventoryStore.getState().removeItem(id);
+      return active;
+    };
+    const exMachinaActive = usePerk('ex-machina');
+    const falseTrailActive = usePerk('false-trail');
+    // False Trail adds a step behind the player so the police start one further back
+    const pathLength = ESCAPE_PATH_LENGTH + (falseTrailActive ? 1 : 0);
     instanceCounter = 0;
     let cards: EscapeCard[];
     let openingHand: EscapeCard[];
@@ -238,6 +251,11 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       deck,
       playerHand,
       policeHand: [],
+      pathLength,
+      playerPosition: ESCAPE_PLAYER_START_POSITION - (exMachinaActive ? 1 : 0),
+      policePosition: pathLength,
+      exMachinaActive,
+      falseTrailActive,
       policeAlertLevel: modifierActive('double-patrol') ? DOUBLE_PATROL_ALERT_START : 0,
       fingersActive,
       markedDeckActive,
@@ -406,11 +424,10 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       lastPlayerAction,
       pendingPoliceAlertAction,
       policeAlertLevel,
-      smokeBombActive,
     } = get();
     const autoMoveChancePct = getEscapePoliceAutoMoveChancePct(turnsPlayed);
     const alreadyCaught = policePosition <= playerPosition;
-    const shouldAutoMove = !alreadyCaught && !smokeBombActive && Math.random() < autoMoveChancePct / 100;
+    const shouldAutoMove = !alreadyCaught && Math.random() < autoMoveChancePct / 100;
     const nextPolicePos = shouldAutoMove ? policePosition - 1 : policePosition;
     const caught = alreadyCaught || (shouldAutoMove && nextPolicePos <= playerPosition);
     const newPolicePos = caught ? playerPosition : nextPolicePos;
@@ -425,11 +442,6 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       policeActionParts.push(
         alreadyCaught ? `${pendingPoliceAlertAction} They've caught you!` : pendingPoliceAlertAction,
       );
-    }
-
-    if (smokeBombActive) {
-      // policeActionParts.push('Smoke! The police lost track of you for a moment.');
-      policeActionParts.push('You throw the smoke bomb — the police are blinded for this turn.');
     }
 
     if (!alreadyCaught) {
@@ -463,7 +475,6 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
         lastPlayerAction: null,
         lastMeldType: null,
         pendingPoliceAlertAction: null,
-        smokeBombActive: false,
         policeAlertLevel:
           policeAlertLevel >= ESCAPE_POLICE_ALERT_THRESHOLD ? 0 : policeAlertLevel,
         phase: 'lost',
@@ -477,7 +488,6 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
       turnLog: newLog,
       lastPlayerAction: null,
       pendingPoliceAlertAction: null,
-      smokeBombActive: false,
       policeAlertLevel:
         policeAlertLevel >= ESCAPE_POLICE_ALERT_THRESHOLD ? 0 : policeAlertLevel,
       lastMeldType: null,
@@ -509,27 +519,4 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
 
   clearError: () => set({ errorMessage: null }),
   clearInfo: () => set({ infoMessage: null }),
-
-  activateFalseTrail: () => {
-    const { phase, policePosition } = get();
-    if (phase !== 'player_turn') return;
-    set({ policePosition: Math.min(ESCAPE_PATH_LENGTH, policePosition + 1) });
-  },
-
-  activateSmokeBomb: () => {
-    const { phase } = get();
-    if (phase !== 'player_turn') return;
-    set({ smokeBombActive: true });
-  },
-
-  activateExMachina: () => {
-    const { phase, playerPosition } = get();
-    if (phase !== 'player_turn') return;
-    const newPosition = playerPosition - 1;
-    if (newPosition <= ESCAPE_EXIT_POSITION) {
-      set({ playerPosition: ESCAPE_EXIT_POSITION, phase: 'won' });
-    } else {
-      set({ playerPosition: newPosition });
-    }
-  },
 }));

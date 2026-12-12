@@ -3,16 +3,16 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfo, BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
-import { SHOWROOM_ALARM_LIMIT, SHOWROOM_MAGPIE_PREVIEW_MS, SHOWROOM_PAIRS, SHOWROOM_TIME_MS } from '../constants/jewelryBalance';
+import { SHOWROOM_ALARM_LIMIT, SHOWROOM_MAGPIE_PREVIEW_MS, SHOWROOM_PAIRS, SHOWROOM_PENLIGHT_MS, SHOWROOM_TIME_MS } from '../constants/jewelryBalance';
 import { getGear } from '../data/crewGear';
-import { gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { gearChipInitials, gearInfo, perkChip, perkInfo } from '../utils/buffInfo';
 import { crewMembers } from '../data/crew';
-import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
 import { useCrewStore } from '../store/crewStore';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { showroomRemainingMs, useShowroomStore } from '../store/showroomStore';
 import { CrewMemberId } from '../types/crew';
 import theme from '../theme';
@@ -22,11 +22,6 @@ const MISMATCH_SHOW_MS = 900;
 const END_DELAY_MS = 700;
 const COLUMNS = 4;
 
-const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
-  { id: 'penlight', icon: '🔦', initials: 'PL' },
-  { id: 'false-alarm', icon: '🚨', initials: 'FA' },
-  { id: 'time-freeze', icon: '🧊', initials: 'TF' },
-];
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'knuckles', icon: '🤜', initials: 'KN' },
   { id: 'tico', icon: '⏱️', initials: 'TC' },
@@ -54,33 +49,32 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const flipped = useShowroomStore(s => s.flipped);
   const mismatch = useShowroomStore(s => s.mismatch);
   const alarm = useShowroomStore(s => s.alarm);
-  const softGlovesLeft = useShowroomStore(s => s.softGlovesLeft);
   const startTime = useShowroomStore(s => s.startTime);
   const timeBonusMs = useShowroomStore(s => s.timeBonusMs);
-  const freezeUntilMs = useShowroomStore(s => s.freezeUntilMs);
   const revealUntilMs = useShowroomStore(s => s.revealUntilMs);
   const bonusCutActive = useShowroomStore(s => s.bonusCutActive);
+  const penlightActive = useShowroomStore(s => s.penlightActive);
   const magpieActive = useShowroomStore(s => s.magpieActive);
   const mirrorReady = useShowroomStore(s => s.mirrorReady);
   const activatePocketMirror = useShowroomStore(s => s.activatePocketMirror);
   const flipCard = useShowroomStore(s => s.flipCard);
   const clearMismatch = useShowroomStore(s => s.clearMismatch);
   const timeoutGame = useShowroomStore(s => s.timeoutGame);
-  const endTimeFreeze = useShowroomStore(s => s.endTimeFreeze);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
   const [now, setNow] = useState(Date.now());
-  // Magpie cases the room: every card shows before the first flip
-  const [previewing, setPreviewing] = useState(magpieActive);
+  // Magpie cases the room and the Penlight sweeps it: every card shows before the first flip
+  const [previewing, setPreviewing] = useState(magpieActive || penlightActive);
+  const dealPerkIds = [bonusCutActive && 'bonus-cut', penlightActive && 'penlight'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds, { holdDeal: previewing });
 
   useEffect(() => {
     if (!previewing || showTutorial) return;
-    const timer = setTimeout(() => setPreviewing(false), SHOWROOM_MAGPIE_PREVIEW_MS);
+    const timer = setTimeout(() => setPreviewing(false), magpieActive ? SHOWROOM_MAGPIE_PREVIEW_MS : SHOWROOM_PENLIGHT_MS);
     return () => clearTimeout(timer);
-  }, [previewing, showTutorial]);
+  }, [previewing, showTutorial, magpieActive]);
 
   const running = phase === 'idle' || phase === 'playing';
 
@@ -90,11 +84,10 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
       const t = Date.now();
       setNow(t);
       const state = useShowroomStore.getState();
-      if (state.freezeUntilMs !== null && t >= state.freezeUntilMs) endTimeFreeze();
-      if (state.phase === 'playing' && state.freezeUntilMs === null && showroomRemainingMs(state, t) <= 0) timeoutGame();
+      if (state.phase === 'playing' && showroomRemainingMs(state, t) <= 0) timeoutGame();
     }, 100);
     return () => clearInterval(interval);
-  }, [running, endTimeFreeze, timeoutGame]);
+  }, [running, timeoutGame]);
 
   useEffect(() => {
     if (!mismatch) return;
@@ -108,32 +101,15 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
     return () => clearTimeout(timer);
   }, [running, onGameEnd]);
 
-  const remainingMs = showroomRemainingMs({ startTime, timeBonusMs, freezeUntilMs }, now);
+  const remainingMs = showroomRemainingMs({ startTime, timeBonusMs }, now);
   const totalMs = SHOWROOM_TIME_MS + timeBonusMs;
-  const isFrozen = freezeUntilMs !== null && now < freezeUntilMs;
   const revealing = revealUntilMs !== null && now < revealUntilMs;
   const matchedPairs = cards.filter(c => c.matched).length / 2;
-  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
 
   const cardWidth = Math.min(78, Math.floor((width - theme.spacing.md * 2 - theme.spacing.sm * (COLUMNS - 1)) / COLUMNS));
 
-  const applyTool = (id: string) => {
-    const store = useShowroomStore.getState();
-    const used =
-      id === 'penlight' ? store.activatePenlight()
-        : id === 'false-alarm' ? store.activateFalseAlarm()
-          : store.activateTimeFreeze();
-    if (used) removeItem(id);
-  };
-
-  const chips: BuffChip[] = [];
-  for (const tool of TOOL_CHIPS) {
-    if (qty(tool.id) === 0) continue;
-    const disabled = !running || (tool.id === 'time-freeze' && (phase !== 'playing' || freezeUntilMs !== null)) || (tool.id === 'penlight' && revealing);
-    chips.push({ ...tool, isActive: false, isPassive: false, isDisabled: disabled, onPress: () => applyTool(tool.id) });
-  }
-  if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
-  if (softGlovesLeft > 0) chips.push({ id: 'soft-gloves', icon: '🧤', initials: `${softGlovesLeft}`, isActive: true, isPassive: true, isDisabled: false });
+  const perkIds = [bonusCutActive && 'bonus-cut', penlightActive && 'penlight'].filter((id): id is string => !!id);
+  const chips: BuffChip[] = perkIds.map(id => perkChip(id));
   if (contact.chip) chips.push(contact.chip);
   if (mirrorReady) chips.push({ id: 'pocket-mirror', icon: getGear('pocket-mirror').icon, initials: gearChipInitials('pocket-mirror'), isActive: false, isPassive: false, isDisabled: !running || revealing, onPress: activatePocketMirror });
   for (const crew of CREW_CHIPS) {
@@ -141,13 +117,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   }
 
   const buffList: BuffInfo[] = [
-    ...MARKET_ITEMS.filter(item => chips.some(c => c.id === item.id)).map(item => ({
-      icon: item.icon,
-      initials: chips.find(c => c.id === item.id)!.initials,
-      name: item.title,
-      effect: item.effect,
-      label: item.type === 'perk' ? ('perk' as const) : undefined,
-    })),
+    ...perkIds.map(perkInfo),
     ...(contact.info ? [contact.info] : []),
     ...(mirrorReady ? [gearInfo('pocket-mirror')] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
@@ -163,8 +133,8 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.title}>THE SHOWROOM</Text>
-        <View style={[styles.timerBadge, isFrozen && styles.timerBadgeFrozen, !isFrozen && remainingMs <= totalMs * 0.15 && styles.timerBadgeDanger]}>
-          <Text style={styles.timerText}>{isFrozen ? `🧊 ${formatTime(remainingMs)}` : formatTime(remainingMs)}</Text>
+        <View style={[styles.timerBadge, remainingMs <= totalMs * 0.15 && styles.timerBadgeDanger]}>
+          <Text style={styles.timerText}>{formatTime(remainingMs)}</Text>
         </View>
         <View style={styles.progressBadge}>
           <Text style={styles.progressText}>{matchedPairs}/{SHOWROOM_PAIRS}</Text>
@@ -180,7 +150,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
 
       {chips.length > 0 && (
         <View style={styles.chipBar}>
-          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />
+          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />
         </View>
       )}
 
@@ -251,6 +221,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
           </View>
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -282,9 +253,6 @@ const baseStyles = StyleSheet.create({
     paddingVertical: theme.spacing.xs,
     borderWidth: theme.borderWidths.thin,
     borderColor: theme.colors.borderMedium,
-  },
-  timerBadgeFrozen: {
-    borderColor: theme.locationAccents.jewelry,
   },
   timerBadgeDanger: {
     backgroundColor: theme.colors.timerDangerBg,

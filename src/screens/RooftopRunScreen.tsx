@@ -2,17 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfo, BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
 import { ROOFTOP_ALERT_THRESHOLD, ROOFTOP_EXIT_POSITION, ROOFTOP_POLICE_START } from '../constants/jewelryBalance';
 import { crewMembers } from '../data/crew';
-import { MARKET_ITEMS } from '../data/marketItems';
 import { useCardSound } from '../hooks/useCardSound';
 import { useCrewStore } from '../store/crewStore';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { canPlayOn, useRooftopStore } from '../store/rooftopStore';
 import { getGear } from '../data/crewGear';
-import { gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { gearChipInitials, gearInfo, perkChip, perkInfo } from '../utils/buffInfo';
 import { Suit } from '../types/card';
 import { CrewMemberId } from '../types/crew';
 import theme from '../theme';
@@ -27,14 +27,6 @@ const SUITS: { suit: Suit; symbol: string }[] = [
 ];
 const SUIT_SYMBOL: Record<Suit, string> = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
 
-const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
-  { id: 'wild-card', icon: '🎴', initials: 'WC' },
-  { id: 'fire-escape', icon: '🪜', initials: 'FE' },
-  { id: 'banana-peel', icon: '🍌', initials: 'BP' },
-  { id: 'false-trail', icon: '🧭', initials: 'FT' },
-  { id: 'smoke-bomb', icon: '💨', initials: 'SB' },
-  { id: 'ex-machina', icon: '🪄', initials: 'EM' },
-];
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'spider', icon: '🕷️', initials: 'SP' },
   { id: 'fingers', icon: '🖐️', initials: 'FI' },
@@ -57,19 +49,18 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   const playerPosition = useRooftopStore(s => s.playerPosition);
   const policePosition = useRooftopStore(s => s.policePosition);
   const alertLevel = useRooftopStore(s => s.alertLevel);
-  const policeSkipTurns = useRooftopStore(s => s.policeSkipTurns);
   const lastPoliceAction = useRooftopStore(s => s.lastPoliceAction);
-  const parkourActive = useRooftopStore(s => s.parkourActive);
+  const fireEscapeActive = useRooftopStore(s => s.fireEscapeActive);
+  const fireEscapeReady = useRooftopStore(s => s.fireEscapeReady);
+  const wildCardActive = useRooftopStore(s => s.wildCardActive);
   const grappleReady = useRooftopStore(s => s.grappleReady);
   const markedDeckActive = useRooftopStore(s => s.markedDeckActive);
   const markedChoice = useRooftopStore(s => s.markedChoice);
   const keepMarkedCard = useRooftopStore(s => s.keepMarkedCard);
   const playCard = useRooftopStore(s => s.playCard);
-  const playPair = useRooftopStore(s => s.playPair);
   const drawCard = useRooftopStore(s => s.drawCard);
   const runPoliceTurn = useRooftopStore(s => s.runPoliceTurn);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -90,34 +81,16 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   const over = phase === 'won' || phase === 'lost';
   const selected = playerHand.find(c => c.instanceId === selectedId) ?? null;
   const selectedPlayable = !!(selected && top && canPlayOn(selected.card, top, activeSuit));
-  const pairMate = selected && parkourActive
-    ? playerHand.find(c => c.instanceId !== selected.instanceId && c.card.rank === selected.card.rank) ?? null
-    : null;
   const anyPlayable = !!top && playerHand.some(c => canPlayOn(c.card, top, activeSuit));
-  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
   const cardWidth = Math.min(54, Math.floor((width - theme.spacing.md * 2) / Math.max(7, playerHand.length)) - theme.spacing.xs);
 
-  const applyTool = (id: string) => {
-    const store = useRooftopStore.getState();
-    const actions: Record<string, () => boolean> = {
-      'wild-card': store.activateWildCard,
-      'fire-escape': store.activateFireEscape,
-      'banana-peel': store.activateBananaPeel,
-      'false-trail': store.activateFalseTrail,
-      'smoke-bomb': store.activateSmokeBomb,
-      'ex-machina': store.activateExMachina,
-    };
-    if (actions[id]()) removeItem(id);
-  };
-
-  const play = (chosenSuit?: Suit, pair = false) => {
+  const play = (chosenSuit?: Suit) => {
     if (!selected) return;
     playTap();
-    if (pair && pairMate) playPair(selected.instanceId, pairMate.instanceId, chosenSuit);
-    else playCard(selected.instanceId, chosenSuit);
+    playCard(selected.instanceId, chosenSuit);
   };
 
-  // 8s need a suit and Parkour pairs need a choice, so those wait in the dock; anything else plays on tap
+  // 8s need a suit, so they wait in the dock; anything else plays on tap
   const tapCard = (instanceId: string) => {
     if (instanceId === selectedId) {
       setSelectedId(null);
@@ -125,8 +98,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
     }
     const tapped = playerHand.find(c => c.instanceId === instanceId);
     if (!tapped || !top || !canPlayOn(tapped.card, top, activeSuit)) return;
-    const hasMate = parkourActive && playerHand.some(c => c.instanceId !== instanceId && c.card.rank === tapped.card.rank);
-    if (tapped.card.rank === '8' || hasMate) {
+    if (tapped.card.rank === '8') {
       setSelectedId(instanceId);
       return;
     }
@@ -134,12 +106,11 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
     playCard(instanceId);
   };
 
+  const perkIds = [wildCardActive && 'wild-card', fireEscapeActive && 'fire-escape'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(perkIds, { fired: fireEscapeActive ? [{ id: 'fire-escape', ready: fireEscapeReady }] : [] });
   const chips: BuffChip[] = [];
-  for (const tool of TOOL_CHIPS) {
-    if (qty(tool.id) === 0) continue;
-    chips.push({ ...tool, isActive: false, isPassive: false, isDisabled: !isPlayerTurn, onPress: () => applyTool(tool.id) });
-  }
-  if (parkourActive) chips.push({ id: 'parkour', icon: '🤸', initials: 'PK', isActive: true, isPassive: true, isDisabled: false });
+  if (wildCardActive) chips.push(perkChip('wild-card'));
+  if (fireEscapeActive) chips.push(perkChip('fire-escape', !fireEscapeReady));
   if (markedDeckActive) chips.push({ id: 'marked-deck', icon: getGear('marked-deck').icon, initials: gearChipInitials('marked-deck'), isActive: true, isPassive: true, isDisabled: false });
   if (grappleReady) chips.push({ id: 'grappling-line', icon: getGear('grappling-line').icon, initials: gearChipInitials('grappling-line'), isActive: true, isPassive: true, isDisabled: false });
   for (const crew of CREW_CHIPS) {
@@ -147,13 +118,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   }
 
   const buffList: BuffInfo[] = [
-    ...MARKET_ITEMS.filter(item => chips.some(c => c.id === item.id)).map(item => ({
-      icon: item.icon,
-      initials: chips.find(c => c.id === item.id)!.initials,
-      name: item.title,
-      effect: item.effect,
-      label: item.type === 'perk' ? ('perk' as const) : undefined,
-    })),
+    ...perkIds.map(perkInfo),
     ...(grappleReady ? [gearInfo('grappling-line')] : []),
     ...(markedDeckActive ? [gearInfo('marked-deck')] : []),
     ...CREW_CHIPS.filter(c => activeHeistCrew.includes(c.id)).map(c => {
@@ -168,7 +133,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
     phase === 'won' ? '🏁 You made it off the rooftops!'
       : phase === 'lost' ? "🚓 They've caught you."
         : phase === 'marked_pick' ? '🎴 Marked Deck: keep one card. The other goes to the bottom of the deck.'
-        : phase === 'police_turn' ? (policeSkipTurns > 0 ? 'The police are searching the wrong roof…' : 'The police are moving…')
+        : phase === 'police_turn' ? 'The police are moving…'
           : lastPoliceAction ?? 'Play a card that matches the suit or rank. 8s are wild.';
 
   return (
@@ -185,7 +150,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
 
       {chips.length > 0 && (
         <View style={styles.chipBar}>
-          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />
+          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />
         </View>
       )}
 
@@ -267,16 +232,6 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
           </View>
         ) : (
           <View style={styles.actionRow}>
-            {isPlayerTurn && pairMate && selectedPlayable && (
-              <>
-                <TouchableOpacity style={styles.btnPrimary} onPress={() => play()}>
-                  <Text style={styles.btnPrimaryText}>Play One</Text>
-                </TouchableOpacity>
-                <TouchableOpacity style={styles.btnPrimary} onPress={() => play(undefined, true)}>
-                  <Text style={styles.btnPrimaryText}>Play Pair</Text>
-                </TouchableOpacity>
-              </>
-            )}
             <TouchableOpacity
               style={[styles.btnSecondary, !isPlayerTurn && styles.btnDisabled]}
               disabled={!isPlayerTurn}
@@ -308,6 +263,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
           </View>
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }

@@ -31,7 +31,6 @@ function vault(code: string, overrides: Partial<CombinationVault> = {}): Combina
     code: ranks(code).map((rank, i) => ({ instanceId: `c-${i}`, card: { rank, suit: 'spades', id: `${rank}-spades` } })),
     guesses: [],
     crossedOff: [],
-    uvRanks: null,
     cracked: false,
     ...overrides,
   };
@@ -97,8 +96,6 @@ describe('combinationRules', () => {
     expect(left.some(c => c.join(' ') === '2 4 6')).toBe(true);
     expect(left.every(c => c[0] === '2' && c[1] !== '3' && c[2] !== '4' && c.includes('4'))).toBe(true);
     expect(fitsClues(ranks('2 4 6'), { ...v, crossedOff: ranks('6') }, plain)).toBe(false);
-    expect(fitsClues(ranks('2 4 6'), { ...v, uvRanks: ranks('2 4 6') }, plain)).toBe(true);
-    expect(fitsClues(ranks('2 4 4'), { ...v, uvRanks: ranks('2 4 6') }, plain)).toBe(false);
   });
 
   test('what the next guess is worth if it cracks the vault', () => {

@@ -40,16 +40,6 @@ export interface SneakInSolutionEntry {
   target: number;
 }
 
-export interface InsideTipHint {
-  areaId: AreaId;
-  card: SneakInCard;
-}
-
-export interface BlueprintHint {
-  areaId: AreaId;
-  cards: SneakInCard[];
-}
-
 export interface SneakInState {
   phase: SneakInPhase;
   hand: SneakInCard[];
@@ -61,13 +51,12 @@ export interface SneakInState {
   totalMoves: number;
   solution: SneakInSolutionEntry[] | null;
   timeBonusMs: number;
-  insideTipHint: InsideTipHint | null;
-  blueprintHint: BlueprintHint | null;
-  freezeUntilMs: number | null;
   knucklesHints: Partial<Record<AreaId, SneakInCard>> | null;
   // Knuckles' Field Notebook: an area returned after a failed combo gets a hint
   notebookActive: boolean;
   bonusCutActive: boolean;
+  // Quick Fingers: the first area was dealt already solved
+  quickFingersActive: boolean;
 }
 
 export interface SneakInActions {
@@ -82,12 +71,4 @@ export interface SneakInActions {
   returnAreaToHand: (areaId: AreaId) => void;
   returnAllToHand: () => void;
   timeoutGame: () => void;
-  activateFalseAlarm: () => void;
-  activateInsideTip: (areaId: AreaId) => void;
-  clearInsideTipHint: () => void;
-  activatePeekBlueprint: (areaId: AreaId) => void;
-  clearBlueprintHint: () => void;
-  activateTimeFreeze: () => void;
-  endTimeFreeze: () => void;
-  activateQuickFingers: (areaId: AreaId) => void;
 }

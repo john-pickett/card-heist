@@ -433,7 +433,6 @@ describe('computeCombinationPayout', () => {
     code: [],
     guesses: guesses(used),
     crossedOff: [],
-    uvRanks: null,
     cracked,
   });
 

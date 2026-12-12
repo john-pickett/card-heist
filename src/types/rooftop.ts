@@ -22,8 +22,8 @@ export interface RooftopState {
   cardsDrawn: number;
   eightsPlayed: number;
   turnsPlayed: number;
-  policeSkipTurns: number;
   lastPoliceAction: string | null;
+  // A perk that just fired, until the next play or draw
   spiderActive: boolean;
   // Spider's Grappling Line, unused this run: the first suit match moves two roofs
   grappleReady: boolean;
@@ -31,20 +31,16 @@ export interface RooftopState {
   markedDeckActive: boolean;
   markedChoice: RooftopCard[] | null;
   fingersActive: boolean;
-  parkourActive: boolean;
+  fireEscapeActive: boolean;
+  // Fire Escape hasn't fired yet
+  fireEscapeReady: boolean;
+  wildCardActive: boolean;
 }
 
 export interface RooftopActions {
   initGame: (selectedPerkIds?: string[]) => void;
   playCard: (instanceId: string, chosenSuit?: Suit) => void;
-  playPair: (firstId: string, secondId: string, chosenSuit?: Suit) => void;
   drawCard: () => void;
   keepMarkedCard: (instanceId: string) => void;
   runPoliceTurn: () => void;
-  activateFalseTrail: () => boolean;
-  activateSmokeBomb: () => boolean;
-  activateExMachina: () => boolean;
-  activateWildCard: () => boolean;
-  activateFireEscape: () => boolean;
-  activateBananaPeel: () => boolean;
 }

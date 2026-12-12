@@ -2,30 +2,40 @@ import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { MarketItemCard } from '../components/MarketItemCard';
-import { MARKET_ACT_ORDER } from '../data/marketItems';
+import { VARIANT_NAMES } from '../data/locations';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHistoryStore } from '../store/historyStore';
+import { useHideoutStore } from '../store/hideoutStore';
 import { useInventoryStore } from '../store/inventoryStore';
-import { HeistLocation } from '../types/location';
-import { MarketItemDefinition } from '../types/market';
 import { Act2Blueprint } from '../types/blueprint';
+import { ActVariants, HeistLocation } from '../types/location';
+import { MarketItemDefinition } from '../types/market';
+import { BENCH_PACK_SIZE, benchOpen, benchPackPrice } from '../utils/hideoutRules';
+import { perkPrice } from '../utils/marketRules';
+import theme from '../theme';
 
 const SUIT_SYMBOL: Record<string, string> = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
 const RED_SUITS = new Set(['hearts', 'diamonds']);
-import { perkPrice } from '../utils/marketRules';
-import { useHideoutStore } from '../store/hideoutStore';
-import { BENCH_PACK_SIZE, benchOpen, benchPackPrice } from '../utils/hideoutRules';
-import theme from '../theme';
 
 interface Props {
   location: HeistLocation;
+  run: ActVariants;
   // The Planning Room's Blueprints: a look at tonight's Act 2
   blueprint?: Act2Blueprint | null;
-  items: MarketItemDefinition[];
+  // The Notary's picks for tonight, fixed for the whole visit
+  offer: MarketItemDefinition[];
+  // Every perk that works in tonight's games, to show the ones already packed
+  tonight: MarketItemDefinition[];
   onContinue: () => void;
 }
 
-export function GearUpScreen({ location, blueprint, items, onContinue }: Props) {
+// Which of tonight's games a perk helps in
+function gameFor(item: MarketItemDefinition, run: ActVariants): string {
+  const variant = [run.act1, run.act2, run.act3].find(v => item.variants.includes(v));
+  return variant ? `${item.act} · ${VARIANT_NAMES[variant]}` : item.act;
+}
+
+export function GearUpScreen({ location, run, blueprint, offer, tonight, onContinue }: Props) {
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
   const spentGold = useHistoryStore(s => s.spentGold);
   const spendGold = useHistoryStore(s => s.spendGold);
@@ -35,12 +45,12 @@ export function GearUpScreen({ location, blueprint, items, onContinue }: Props) 
   const { playPurchase } = useCardSound();
 
   const availableGold = lifetimeGold - spentGold;
-  const sections = MARKET_ACT_ORDER.map(act => ({ act, items: items.filter(item => item.act === act) }))
-    .filter(section => section.items.length > 0);
+  const owned = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
+  const packed = tonight.filter(item => owned(item.id) > 0 && !offer.includes(item));
 
   function handleBuy(item: MarketItemDefinition, quantity = 1) {
     const unit = perkPrice(item);
-    if (unit === null) return;
+    if (unit === null || owned(item.id) > 0) return;
     const price = quantity === 1 ? unit : benchPackPrice(unit);
     if (availableGold < price) return;
     spendGold(price);
@@ -54,7 +64,9 @@ export function GearUpScreen({ location, blueprint, items, onContinue }: Props) 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>GEAR UP</Text>
         <Text style={styles.subtitle}>
-          Want anything for {location.name}? The fence has these on hand.
+          {offer.length > 0
+            ? `The Notary recommends these for ${location.name} tonight. Bring them along and they go to work on their own.`
+            : `Nothing new from the Notary for ${location.name} tonight.`}
         </Text>
         <Text style={styles.gold}>{availableGold.toLocaleString()} Gold</Text>
         {blueprint && (
@@ -72,20 +84,23 @@ export function GearUpScreen({ location, blueprint, items, onContinue }: Props) 
             </View>
           </View>
         )}
-        {sections.map(section => (
-          <View key={section.act} style={styles.section}>
-            <Text style={styles.sectionTitle}>{section.act}</Text>
-            {section.items.map(item => {
+        {offer.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>The Notary's Picks</Text>
+            {offer.map(item => {
               const price = perkPrice(item);
+              const bought = owned(item.id) > 0;
               return (
                 <MarketItemCard
                   key={item.id}
                   item={item}
                   price={price}
-                  owned={inventoryItems.find(e => e.itemId === item.id)?.quantity ?? 0}
-                  canBuy={price !== null && availableGold >= price}
+                  owned={owned(item.id)}
+                  helps={gameFor(item, run)}
+                  canBuy={!bought && price !== null && availableGold >= price}
+                  buyLabel={bought ? 'PACKED' : 'BRING'}
                   onBuy={() => handleBuy(item)}
-                  pack={hasBench && price !== null && !item.locationIds ? {
+                  pack={hasBench && price !== null && !bought ? {
                     price: benchPackPrice(price),
                     canBuy: availableGold >= benchPackPrice(price),
                     onBuy: () => handleBuy(item, BENCH_PACK_SIZE),
@@ -94,7 +109,22 @@ export function GearUpScreen({ location, blueprint, items, onContinue }: Props) 
               );
             })}
           </View>
-        ))}
+        )}
+        {packed.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Already Packed</Text>
+            {packed.map(item => (
+              <View key={item.id} style={styles.packedRow}>
+                <Text style={styles.packedIcon}>{item.icon}</Text>
+                <View style={styles.packedText}>
+                  <Text style={styles.packedTitle}>{item.title}{owned(item.id) > 1 ? ` ×${owned(item.id)}` : ''}</Text>
+                  <Text style={styles.packedHelps}>{gameFor(item, run)}</Text>
+                  <Text style={styles.packedEffect}>{item.effect}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
       </ScrollView>
       <View style={styles.footer}>
         <TouchableOpacity style={styles.continueBtn} onPress={onContinue} activeOpacity={0.8}>
@@ -183,6 +213,36 @@ const styles = StyleSheet.create({
     fontWeight: theme.fontWeights.black,
     textTransform: 'uppercase',
     letterSpacing: 1.2,
+  },
+  packedRow: {
+    flexDirection: 'row',
+    gap: theme.spacing.md,
+    backgroundColor: theme.colors.bgOverlaySoft,
+    borderRadius: theme.radii.lg,
+    borderWidth: theme.borderWidths.thin,
+    borderColor: theme.colors.borderSubtle,
+    padding: theme.spacing.lg,
+  },
+  packedIcon: {
+    fontSize: theme.fontSizes.xxl2,
+  },
+  packedText: {
+    flex: 1,
+    gap: theme.spacing.two,
+  },
+  packedTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSizes.basePlus,
+    fontWeight: theme.fontWeights.heavy,
+  },
+  packedHelps: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.sm,
+    fontWeight: theme.fontWeights.bold,
+  },
+  packedEffect: {
+    color: theme.colors.text85,
+    fontSize: theme.fontSizes.m,
   },
   footer: {
     paddingHorizontal: theme.spacing.xl,

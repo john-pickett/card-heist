@@ -1,4 +1,3 @@
-import { useInventoryStore } from '../store/inventoryStore';
 import { useSneakInStore } from '../store/sneakInStore';
 import { AreaId, SneakInCard } from '../types/sneakin';
 import { ACT1_TIME_LIMIT_MS } from '../utils/heistPayout';
@@ -11,7 +10,6 @@ export interface Act1BotResult {
   timedOut: boolean;
   placements: number;
   backtracks: number;
-  toolsUsed: string[];
 }
 
 interface Frame {
@@ -21,15 +19,9 @@ interface Frame {
   scanMs: number;
 }
 
-const LOW_TIME_MS = 30_000;
-const TIME_FREEZE_MS = 15_000;
 
 const cardValue = (c: SneakInCard) => parseInt(c.card.rank, 10);
 const store = () => useSneakInStore.getState();
-
-function owns(itemId: string): boolean {
-  return useInventoryStore.getState().items.some(e => e.itemId === itemId && e.quantity > 0);
-}
 
 export function findCombos(hand: SneakInCard[], target: number): SneakInCard[][] {
   const out: SneakInCard[][] = [];
@@ -97,11 +89,6 @@ export function playAct1(profile: Act1Profile, clock: SimClock): Act1BotResult {
     timedOut: false,
     placements: 0,
     backtracks: 0,
-    toolsUsed: [],
-  };
-  const consume = (itemId: string) => {
-    useInventoryStore.getState().removeItem(itemId);
-    result.toolsUsed.push(itemId);
   };
 
   const remainingMs = () => {
@@ -110,23 +97,9 @@ export function playAct1(profile: Act1Profile, clock: SimClock): Act1BotResult {
     return ACT1_TIME_LIMIT_MS + s.timeBonusMs - (clock.now() - s.startTime);
   };
 
-  const useTimeTools = () => {
-    if (remainingMs() >= LOW_TIME_MS) return;
-    if (owns('false-alarm')) {
-      store().activateFalseAlarm();
-      consume('false-alarm');
-    }
-    if (remainingMs() < LOW_TIME_MS && owns('time-freeze') && store().phase === 'playing') {
-      store().activateTimeFreeze();
-      store().endTimeFreeze();
-      consume('time-freeze');
-    }
-  };
-
   const spend = (ms: number): boolean => {
     if (result.timedOut) return false;
     const cost = jitter(ms);
-    if (remainingMs() - cost < LOW_TIME_MS) useTimeTools();
     const left = remainingMs();
     if (cost >= left) {
       clock.advance(left);
@@ -138,44 +111,11 @@ export function playAct1(profile: Act1Profile, clock: SimClock): Act1BotResult {
     return true;
   };
 
-  const hints = new Map<number, { values: number[]; full: boolean }>();
+  const hints = new Map<number, { values: number[] }>();
   const knuckles = store().knucklesHints;
   if (knuckles) {
     for (const [area, card] of Object.entries(knuckles)) {
-      if (card) hints.set(Number(area), { values: [cardValue(card)], full: false });
-    }
-  }
-
-  const nextUnhintedArea = (): AreaId | null => {
-    const areas = store().areas;
-    const area = areas.find(a => !a.isSolved && !hints.has(a.id));
-    return area ? area.id : null;
-  };
-
-  if (owns('quick-fingers')) {
-    store().activateQuickFingers(0);
-    if (store().areas[0].isSolved) consume('quick-fingers');
-  }
-  if (owns('peek-blueprint')) {
-    const area = nextUnhintedArea();
-    if (area !== null) {
-      store().activatePeekBlueprint(area);
-      const hint = store().blueprintHint;
-      if (hint) {
-        hints.set(area, { values: hint.cards.map(cardValue), full: true });
-        consume('peek-blueprint');
-      }
-    }
-  }
-  if (owns('inside-tip')) {
-    const area = nextUnhintedArea();
-    if (area !== null) {
-      store().activateInsideTip(area);
-      const hint = store().insideTipHint;
-      if (hint) {
-        hints.set(area, { values: [cardValue(hint.card)], full: false });
-        consume('inside-tip');
-      }
+      if (card) hints.set(Number(area), { values: [cardValue(card)] });
     }
   }
 
@@ -194,7 +134,7 @@ export function playAct1(profile: Act1Profile, clock: SimClock): Act1BotResult {
 
     // Knuckles' Field Notebook can hint an area after a failed combo
     const noted = s.knucklesHints?.[areaId as AreaId];
-    if (noted && !hints.has(areaId)) hints.set(areaId, { values: [cardValue(noted)], full: false });
+    if (noted && !hints.has(areaId)) hints.set(areaId, { values: [cardValue(noted)] });
     const hint = hints.get(areaId);
     if (hint) {
       const matching = candidates.filter(c => containsValues(c, hint.values));
@@ -210,7 +150,7 @@ export function playAct1(profile: Act1Profile, clock: SimClock): Act1BotResult {
     }
 
     const baseScan = profile.scanMsPerCard * s.hand.length;
-    const scanMs = hint?.full ? 0 : hint ? baseScan * 0.5 : baseScan;
+    const scanMs = hint ? baseScan * 0.5 : baseScan;
     if (!spend(scanMs)) return null;
     return {
       candidates: [...found, ...missed],
@@ -265,7 +205,7 @@ export function playAct1(profile: Act1Profile, clock: SimClock): Act1BotResult {
       continue;
     }
 
-    if (chosen.length === 3 && !hints.get(area)?.full && !spend(profile.threeCardExtraMs)) break;
+    if (chosen.length === 3 && !spend(profile.threeCardExtraMs)) break;
     for (const card of chosen) {
       if (!spend(profile.placeMs)) break;
       store().selectCard(card, 'hand');

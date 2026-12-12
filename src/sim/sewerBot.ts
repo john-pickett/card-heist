@@ -1,5 +1,4 @@
 import { policeGap, raceOf, useSewerTunnelsStore } from '../store/sewerTunnelsStore';
-import { useInventoryStore } from '../store/inventoryStore';
 import { SewerBoard, SewerMove } from '../types/sewerTunnels';
 import {
   blockingCards,
@@ -21,11 +20,9 @@ export interface SewerBotResult {
   closestGap: number;
   // The bot saw a full way out at some point
   solved: boolean;
-  toolsUsed: string[];
 }
 
 const store = () => useSewerTunnelsStore.getState();
-const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
 
 const RESOLVE_EVERY = 6;
 
@@ -64,27 +61,12 @@ function searchMove(nodes: number): { move: SewerMove | null; plan: SewerMove[] 
   return { move: result.moves[0] ?? null, plan: null };
 }
 
-// Flashlight and Crowbar are left alone: the bot doesn't plan around undoing or digging
 export function playSewerTunnels(profile: SewerProfile): SewerBotResult {
-  const toolsUsed: string[] = [];
-  const useTool = (id: string, apply: () => boolean) => {
-    if (owns(id) && apply()) {
-      useInventoryStore.getState().removeItem(id);
-      toolsUsed.push(id);
-    }
-  };
-  useTool('ex-machina', () => store().activateExMachina());
-  useTool('smoke-bomb', () => store().activateSmokeBomb());
-
   const seen = new Set<string>([boardKey(store().board)]);
   let plan: SewerMove[] | null = null;
   let solved = false;
 
   while (store().phase === 'playing') {
-    if (policeGap(store()) <= 1) {
-      useTool('rat-bait', () => store().activateRatBait());
-      if (policeGap(store()) <= 1) useTool('false-trail', () => store().activateFalseTrail());
-    }
     let move: SewerMove | null = null;
     if (plan && plan.length > 0) move = plan.shift()!;
     else if (profile.strategy === 'search') {
@@ -111,6 +93,5 @@ export function playSewerTunnels(profile: SewerProfile): SewerBotResult {
     cardsHome: homeCount(s.board),
     closestGap: s.closestGap,
     solved,
-    toolsUsed,
   };
 }

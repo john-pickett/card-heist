@@ -9,8 +9,9 @@ interface Props {
   rerollPrice: number;
   canAffordReroll: boolean;
   onRework: () => void;
-  fixerCount: number;
-  scoutCount: number;
+  // Once-a-night services: off once used tonight or when the gold is short
+  fixer: { price: number; available: boolean };
+  scout: { price: number; available: boolean };
   onFixer: () => void;
   onScout: (act: keyof ActVariants) => void;
 }
@@ -18,7 +19,7 @@ interface Props {
 type Pending = 'rework' | 'fixer' | 'scout' | null;
 
 // Tonight's Mint job on its Job Board card. Reworking asks once before it takes the gold
-export function MintJobPanel({ job, rerollPrice, canAffordReroll, onRework, fixerCount, scoutCount, onFixer, onScout }: Props) {
+export function MintJobPanel({ job, rerollPrice, canAffordReroll, onRework, fixer, scout, onFixer, onScout }: Props) {
   const [pending, setPending] = useState<Pending>(null);
   const price = `${rerollPrice.toLocaleString()} gold`;
   const confirm = (action: () => void) => () => {
@@ -57,7 +58,7 @@ export function MintJobPanel({ job, rerollPrice, canAffordReroll, onRework, fixe
             onPress={confirm(pending === 'rework' ? onRework : onFixer)}
             activeOpacity={0.85}
           >
-            <Text style={styles.buttonConfirmText}>{pending === 'rework' ? `Pay ${price}` : "Use Fixer's Call"}</Text>
+            <Text style={styles.buttonConfirmText}>{pending === 'rework' ? `Pay ${price}` : `Pay the Fixer ${fixer.price.toLocaleString()} gold`}</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.button} onPress={() => setPending(null)} activeOpacity={0.85}>
             <Text style={styles.buttonText}>Keep this job</Text>
@@ -77,25 +78,31 @@ export function MintJobPanel({ job, rerollPrice, canAffordReroll, onRework, fixe
           >
             <Text style={styles.buttonText}>Rework the job · {price}</Text>
           </TouchableOpacity>
-          {(fixerCount > 0 || scoutCount > 0) && (
-            <View style={styles.buttonRow}>
-              {fixerCount > 0 && (
-                <TouchableOpacity style={styles.button} onPress={() => setPending('fixer')} activeOpacity={0.85}>
-                  <Text style={styles.buttonText}>☎️ Fixer's Call ×{fixerCount}</Text>
-                </TouchableOpacity>
-              )}
-              {scoutCount > 0 && (
-                <TouchableOpacity style={styles.button} onPress={() => setPending('scout')} activeOpacity={0.85}>
-                  <Text style={styles.buttonText}>🎯 Scout the Job ×{scoutCount}</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-          )}
+          <View style={styles.buttonRow}>
+            <TouchableOpacity
+              style={[styles.button, !fixer.available && styles.buttonDisabled]}
+              onPress={() => setPending('fixer')}
+              disabled={!fixer.available}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.buttonText}>☎️ Fixer's Call · {fixer.price.toLocaleString()}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.button, !scout.available && styles.buttonDisabled]}
+              onPress={() => setPending('scout')}
+              disabled={!scout.available}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.buttonText}>🎯 Scout · {scout.price.toLocaleString()}</Text>
+            </TouchableOpacity>
+          </View>
         </>
       )}
       <Text style={styles.terms}>
         {pending === 'scout'
-          ? 'Pick the act to swap for a different game.'
+          ? `Pick the act to swap for a different game. Costs ${scout.price.toLocaleString()} gold.`
+          : pending === 'fixer'
+            ? 'The Fixer finds a new job without raising the rework price. Once a night.'
           : canAffordReroll
             ? 'New games and new heat. Each rework costs more.'
             : `Need ${price} to rework the job.`}

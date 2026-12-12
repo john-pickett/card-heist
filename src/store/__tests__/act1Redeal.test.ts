@@ -35,15 +35,15 @@ describe('Act 1 redeal (Inside Contact)', () => {
   });
 
   describe('The Showroom', () => {
-    test('deals a fresh layout and keeps Knuckles and Soft Gloves', () => {
-      useInventoryStore.setState({ items: [{ itemId: 'soft-gloves', quantity: 1 }] });
-      withSeededRandom(1, () => useShowroomStore.getState().initGame(['knuckles'], ['soft-gloves']));
+    test('deals a fresh layout and keeps Knuckles and the Penlight', () => {
+      useInventoryStore.setState({ items: [{ itemId: 'penlight', quantity: 1 }] });
+      withSeededRandom(1, () => useShowroomStore.getState().initGame(['knuckles'], ['penlight']));
       const before = useShowroomStore.getState();
       expect(withSeededRandom(2, () => useShowroomStore.getState().redeal())).toBe(true);
       const after = useShowroomStore.getState();
       expect(ids(after.cards)).not.toBe(ids(before.cards));
       expect(after.cards.some(c => c.known)).toBe(true);
-      expect(after.softGlovesLeft).toBe(before.softGlovesLeft);
+      expect(after.penlightActive).toBe(true);
       expect(useInventoryStore.getState().items).toEqual([]);
     });
 

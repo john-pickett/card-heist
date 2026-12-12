@@ -3,18 +3,18 @@ import React, { useEffect, useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
 import { TRIPWIRES_SENSOR_POINTS, TRIPWIRES_TIME_MS } from '../constants/museumBalance';
 import { useCardSound } from '../hooks/useCardSound';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import { tripwiresRemainingMs, useTripwiresStore } from '../store/tripwiresStore';
 import { CrewMemberId } from '../types/crew';
-import { buffInfoFor } from '../utils/buffInfo';
+import { buffInfoFor, perkChip } from '../utils/buffInfo';
 import {
   isUncovered,
-  peakOf,
   SENSOR_SLOTS,
   sensorsDown,
   slotCenter,
@@ -30,19 +30,10 @@ const TABLE_COLUMNS = 10;
 // Each row sits this far down the card above it
 const ROW_OVERLAP = 0.55;
 
-const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
-  { id: 'wire-cutters', icon: '✂️', initials: 'WC' },
-  { id: 'thermal-goggles', icon: '🥽', initials: 'TG' },
-  { id: 'spare-key', icon: '🔑', initials: 'SK' },
-  { id: 'false-alarm', icon: '🚨', initials: 'FA' },
-  { id: 'time-freeze', icon: '🧊', initials: 'TF' },
-];
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'lacey', icon: '🔴', initials: 'LV' },
   { id: 'knuckles', icon: '🤜', initials: 'KN' },
 ];
-
-type ToolMode = 'wire-cutters' | 'thermal-goggles' | null;
 
 function formatTime(ms: number): string {
   const totalSec = Math.floor(ms / 1000);
@@ -71,21 +62,18 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
   const clearPoints = useTripwiresStore(s => s.clearPoints);
   const startTime = useTripwiresStore(s => s.startTime);
   const timeBonusMs = useTripwiresStore(s => s.timeBonusMs);
-  const freezeUntilMs = useTripwiresStore(s => s.freezeUntilMs);
-  const heldCard = useTripwiresStore(s => s.heldCard);
   const bypassActive = useTripwiresStore(s => s.bypassActive);
   const bonusCutActive = useTripwiresStore(s => s.bonusCutActive);
+  const dealPerkIds = [bypassActive && 'bypass-loop', bonusCutActive && 'bonus-cut'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds);
   const laceyActive = useTripwiresStore(s => s.laceyActive);
   const clearCard = useTripwiresStore(s => s.clearCard);
   const drawCard = useTripwiresStore(s => s.drawCard);
   const timeoutGame = useTripwiresStore(s => s.timeoutGame);
-  const endTimeFreeze = useTripwiresStore(s => s.endTimeFreeze);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [now, setNow] = useState(Date.now());
-  const [toolMode, setToolMode] = useState<ToolMode>(null);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
 
   const running = phase === 'idle' || phase === 'playing';
@@ -96,84 +84,37 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
       const t = Date.now();
       setNow(t);
       const state = useTripwiresStore.getState();
-      if (state.freezeUntilMs !== null && t >= state.freezeUntilMs) endTimeFreeze();
-      if (state.phase === 'playing' && state.freezeUntilMs === null && tripwiresRemainingMs(state, t) <= 0) timeoutGame();
+      if (state.phase === 'playing' && tripwiresRemainingMs(state, t) <= 0) timeoutGame();
     }, 100);
     return () => clearInterval(interval);
-  }, [running, endTimeFreeze, timeoutGame]);
+  }, [running, timeoutGame]);
 
   useEffect(() => {
     if (running) return;
-    setToolMode(null);
     const timer = setTimeout(onGameEnd, END_DELAY_MS);
     return () => clearTimeout(timer);
   }, [running, onGameEnd]);
 
-  const remainingMs = tripwiresRemainingMs({ startTime, timeBonusMs, freezeUntilMs }, now);
+  const remainingMs = tripwiresRemainingMs({ startTime, timeBonusMs }, now);
   const totalMs = TRIPWIRES_TIME_MS + timeBonusMs;
-  const isFrozen = freezeUntilMs !== null && now < freezeUntilMs;
-  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
   const sensors = sensorsDown(tableau);
   const score = tripwiresScore({ tableau, cleared, chain, chainPoints, clearPoints, laceyActive });
   const top = discard[discard.length - 1];
   const cardWidth = Math.floor((width - theme.spacing.md * 2) / TABLE_COLUMNS) - 2;
   const cardHeight = Math.round(cardWidth * 1.4);
   const unit = (width - theme.spacing.md * 2) / TABLE_COLUMNS;
-  const peakHidden = (p: number) => tableau.some((c, slot) => c !== null && !faceUp[slot] && peakOf(slot) === p);
-
-  const useTool = (id: string) => {
-    if (id === 'wire-cutters' || id === 'thermal-goggles') {
-      setToolMode(m => (m === id ? null : id));
-      return;
-    }
-    const store = useTripwiresStore.getState();
-    const actions: Record<string, () => boolean> = {
-      'spare-key': store.activateSpareKey,
-      'false-alarm': store.activateFalseAlarm,
-      'time-freeze': store.activateTimeFreeze,
-    };
-    if (actions[id]()) removeItem(id);
-  };
 
   const tapCard = (slot: number) => {
-    if (!running) return;
-    const store = useTripwiresStore.getState();
-    if (toolMode === 'thermal-goggles') {
-      const peak = peakOf(slot);
-      if (peak !== null && store.activateThermalGoggles(peak)) {
-        removeItem('thermal-goggles');
-        setToolMode(null);
-      }
-      return;
-    }
-    if (toolMode === 'wire-cutters') {
-      if (store.activateWireCutters(slot)) {
-        playTap();
-        removeItem('wire-cutters');
-        setToolMode(null);
-      }
-      return;
-    }
-    if (clearCard(slot)) playTap();
+    if (running && clearCard(slot)) playTap();
   };
 
   const tapStock = () => {
-    if (!running || toolMode) return;
-    if (drawCard()) playTap();
+    if (running && drawCard()) playTap();
   };
 
   const chips: BuffChip[] = [];
-  for (const tool of TOOL_CHIPS) {
-    if (qty(tool.id) === 0) continue;
-    const disabled =
-      !running
-      || (tool.id === 'time-freeze' && (phase !== 'playing' || freezeUntilMs !== null))
-      || (tool.id === 'spare-key' && (heldCard !== null || discard.length < 2))
-      || (tool.id === 'thermal-goggles' && ![0, 1, 2].some(peakHidden));
-    chips.push({ ...tool, isActive: toolMode === tool.id, isPassive: false, isDisabled: disabled, onPress: () => useTool(tool.id) });
-  }
-  if (bypassActive) chips.push({ id: 'bypass-loop', icon: '🔁', initials: 'BL', isActive: true, isPassive: true, isDisabled: false });
-  if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
+  if (bypassActive) chips.push(perkChip('bypass-loop'));
+  if (bonusCutActive) chips.push(perkChip('bonus-cut'));
   if (contact.chip) chips.push(contact.chip);
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
@@ -183,18 +124,16 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
     phase === 'timeout' ? (sensors > 0 ? "⏰ Time's up. You slip in past the sensors you cut." : "⏰ Time's up, and every sensor is still live.")
       : phase === 'done' ? (cleared === TRIPWIRES_SLOTS ? '🔓 Every wire cut. The gallery is wide open.'
         : sensors > 0 ? '🚨 The draw pile is spent. You slip in past the sensors you cut.' : '🚨 Out of cards with every sensor live. Spotted.')
-        : toolMode === 'wire-cutters' ? '✂️ Tap any uncovered card to cut it free.'
-          : toolMode === 'thermal-goggles' ? '🥽 Tap a card in the peak you want to see.'
-            : phase === 'idle' ? 'Clear any card one rank above or below the discard. The clock starts on your first tap.'
-              : chain >= 3 ? `Chain of ${chain}! Keep it going.`
-                : 'Clear cards one rank up or down. Kings and aces connect. Tap the pile when you are stuck.';
+        : phase === 'idle' ? 'Clear any card one rank above or below the discard. The clock starts on your first tap.'
+          : chain >= 3 ? `Chain of ${chain}! Keep it going.`
+            : 'Clear cards one rank up or down. Kings and aces connect. Tap the pile when you are stuck.';
 
   return (
     <View style={styles.screen}>
       <View style={styles.header}>
         <Text style={styles.title}>TRIPWIRES</Text>
-        <View style={[styles.badge, isFrozen && styles.badgeFrozen, !isFrozen && remainingMs <= totalMs * 0.15 && running && styles.badgeDanger]}>
-          <Text style={styles.badgeText}>{isFrozen ? '🧊 ' : ''}{formatTime(remainingMs)}</Text>
+        <View style={[styles.badge, remainingMs <= totalMs * 0.15 && running && styles.badgeDanger]}>
+          <Text style={styles.badgeText}>{formatTime(remainingMs)}</Text>
         </View>
         <View style={styles.badge}>
           <Text style={[styles.badgeText, styles.scoreText]}>{score}</Text>
@@ -203,7 +142,7 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
 
       {chips.length > 0 && (
         <View style={styles.chipBar}>
-          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />
+          <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />
         </View>
       )}
 
@@ -229,12 +168,11 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
             );
           }
           const open = isUncovered(tableau, slot);
-          const pickable = toolMode === 'wire-cutters' ? open : toolMode === 'thermal-goggles' ? peakOf(slot) !== null && !faceUp[slot] : false;
           return (
             <TouchableOpacity
               key={entry.instanceId}
               activeOpacity={0.8}
-              disabled={!running || (!open && !pickable)}
+              disabled={!running || !open}
               onPress={() => tapCard(slot)}
               style={[styles.slot, { left, top: topOffset }]}
             >
@@ -242,7 +180,7 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
                 card={entry.card}
                 faceDown={!faceUp[slot]}
                 width={cardWidth}
-                style={[SENSOR_SLOTS.includes(slot) && styles.sensorCard, pickable && styles.cardPickable]}
+                style={SENSOR_SLOTS.includes(slot) && styles.sensorCard}
               />
             </TouchableOpacity>
           );
@@ -250,7 +188,7 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
       </View>
 
       <View style={styles.pileRow}>
-        <TouchableOpacity activeOpacity={0.8} disabled={!running || stock.length === 0 || toolMode !== null} onPress={tapStock} style={styles.pile}>
+        <TouchableOpacity activeOpacity={0.8} disabled={!running || stock.length === 0} onPress={tapStock} style={styles.pile}>
           {stock.length > 0 ? (
             <PlayingCard card={stock[0].card} faceDown width={56} />
           ) : (
@@ -262,17 +200,6 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
           {top ? <PlayingCard card={top.card} width={64} /> : <View style={[styles.pileEmpty, { width: 64, height: 90 }]} />}
           <Text style={styles.pileLabel}>{chain > 0 ? `Chain ${chain}` : 'Discard'}</Text>
         </View>
-        {heldCard && (
-          <TouchableOpacity
-            activeOpacity={0.8}
-            disabled={!running}
-            onPress={() => useTripwiresStore.getState().returnSpareKey() && playTap()}
-            style={styles.pile}
-          >
-            <PlayingCard card={heldCard.card} width={56} style={styles.cardHeld} />
-            <Text style={styles.pileLabel}>🔑 Tap to bring back</Text>
-          </TouchableOpacity>
-        )}
       </View>
 
       <View style={styles.statusBox}>
@@ -306,6 +233,7 @@ export function TripwiresScreen({ onGameEnd, onCancelHeist, showTutorial, onDism
           </View>
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -337,9 +265,6 @@ const baseStyles = StyleSheet.create({
     paddingVertical: theme.spacing.xs,
     borderWidth: theme.borderWidths.thin,
     borderColor: theme.colors.borderMedium,
-  },
-  badgeFrozen: {
-    borderColor: theme.colors.successTeal,
   },
   badgeDanger: {
     backgroundColor: theme.colors.timerDangerBg,
@@ -381,10 +306,6 @@ const baseStyles = StyleSheet.create({
     borderColor: theme.locationAccents.museum,
     borderWidth: theme.borderWidths.thick,
   },
-  cardPickable: {
-    borderColor: theme.colors.gold,
-    borderWidth: theme.borderWidths.thick,
-  },
   sensorGap: {
     position: 'absolute',
     alignItems: 'center',
@@ -420,10 +341,6 @@ const baseStyles = StyleSheet.create({
     color: theme.colors.textMuted,
     fontSize: theme.fontSizes.sm,
     fontWeight: theme.fontWeights.bold,
-  },
-  cardHeld: {
-    borderColor: theme.colors.gold,
-    borderWidth: theme.borderWidths.thick,
   },
   statusBox: {
     paddingHorizontal: theme.spacing.md,

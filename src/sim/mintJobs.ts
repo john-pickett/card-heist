@@ -12,8 +12,11 @@ export interface MintJobValues {
 export interface MintRerollPolicy {
   // Reroll while the job's expected gold is this far below an average job (a negative number)
   rerollBelow: number;
-  // Never pay more than this for one reroll
+  // Never pay more than this for one reroll, Fixer's Call or Scout
   maxPrice: number;
+  // The once-a-night services tried before paid rerolls; both by default
+  fixer?: boolean;
+  scout?: boolean;
 }
 
 const mean = (xs: number[]) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : 0);

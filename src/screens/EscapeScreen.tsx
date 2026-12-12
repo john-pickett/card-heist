@@ -13,21 +13,20 @@ import { useAudioPlayer } from 'expo-audio';
 import { EscapeDiscardModal } from '../components/EscapeDiscardModal';
 import { EscapeHelpModal } from '../components/EscapeHelpModal';
 import { useEscapeStore } from '../store/escapeStore';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import { useSettingsStore } from '../store/settingsStore';
 import {
   ESCAPE_EXIT_POSITION,
-  ESCAPE_PATH_LENGTH,
   ESCAPE_POLICE_ALERT_THRESHOLD,
 } from '../constants/escapeBalance';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChipBar, BuffChip } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal, BuffInfo } from '../components/BuffInfoModal';
-import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
 import { getGear } from '../data/crewGear';
-import { gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { gearChipInitials, gearInfo, perkChip, perkInfo } from '../utils/buffInfo';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
 
@@ -75,23 +74,17 @@ export function EscapeScreen({
     endPoliceTurn,
     clearError,
     clearInfo,
-    activateFalseTrail,
-    smokeBombActive,
-    activateSmokeBomb,
-    activateExMachina,
+    pathLength,
+    exMachinaActive,
+    falseTrailActive,
     markedDeckActive,
     returnMarkedCard,
   } = useEscapeStore();
 
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
 
-  const { items: inventoryItems, removeItem } = useHeistInventory();
-  const falseTrailQty = inventoryItems.find(i => i.itemId === 'false-trail')?.quantity ?? 0;
-  const hasFalseTrail = falseTrailQty > 0;
-  const smokeBombQty = inventoryItems.find(i => i.itemId === 'smoke-bomb')?.quantity ?? 0;
-  const hasSmokeBomb = smokeBombQty > 0;
-  const exMachinaQty = inventoryItems.find(i => i.itemId === 'ex-machina')?.quantity ?? 0;
-  const hasExMachina = exMachinaQty > 0;
+  const perkIds = [exMachinaActive && 'ex-machina', falseTrailActive && 'false-trail'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(perkIds);
 
   const fanfarePlayer  = useAudioPlayer(require('../../assets/sounds/fanfare.wav'));
   const winPlayer      = useAudioPlayer(require('../../assets/sounds/win-fanfare.wav'));
@@ -211,13 +204,13 @@ export function EscapeScreen({
     }).start();
   }, [policePosition]);
 
-  const steps = Array.from({ length: ESCAPE_PATH_LENGTH }, (_, i) => i + 1);
-  const stepDenominator = Math.max(1, ESCAPE_PATH_LENGTH - 1);
+  const steps = Array.from({ length: pathLength }, (_, i) => i + 1);
+  const stepDenominator = Math.max(1, pathLength - 1);
 
   // Step positions: EXIT (step 1) is left, highest step is right.
   function stepLeft(step: number): number {
     if (trackWidth === 0) return 0;
-    return ((ESCAPE_PATH_LENGTH - step) / stepDenominator) * trackWidth;
+    return ((pathLength - step) / stepDenominator) * trackWidth;
   }
 
   const stepPositions = steps.map(stepLeft);
@@ -247,7 +240,7 @@ export function EscapeScreen({
     ? policeMessage
     : errorMessage
     ? errorMessage
-    : `Step ${playerPosition} of ${ESCAPE_PATH_LENGTH} — reach EXIT (step ${ESCAPE_EXIT_POSITION}) to escape`;
+    : `Step ${playerPosition} of ${pathLength} — reach EXIT (step ${ESCAPE_EXIT_POSITION}) to escape`;
 
   const statusColor = infoMessage
     ? theme.colors.successTeal
@@ -293,16 +286,14 @@ export function EscapeScreen({
 
       {(() => {
         const chips: BuffChip[] = [];
-        if (falseTrailQty > 0) chips.push({ id: 'false-trail', icon: '🧭', initials: 'FT', isActive: false, isPassive: false, isDisabled: !isPlayerTurn, onPress: () => { activateFalseTrail(); removeItem('false-trail'); } });
-        if (smokeBombQty > 0) chips.push({ id: 'smoke-bomb', icon: '💨', initials: 'SB', isActive: smokeBombActive, isPassive: false, isDisabled: !isPlayerTurn || smokeBombActive, onPress: () => { activateSmokeBomb(); removeItem('smoke-bomb'); } });
-        if (exMachinaQty > 0) chips.push({ id: 'ex-machina', icon: '🪄', initials: 'EM', isActive: false, isPassive: false, isDisabled: !isPlayerTurn, onPress: () => { activateExMachina(); removeItem('ex-machina'); } });
+        chips.push(...perkIds.map(id => perkChip(id)));
         if (activeHeistCrew.includes('fingers')) chips.push({ id: 'fingers', icon: '🍀', initials: 'FG', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (markedDeckActive) chips.push({ id: 'marked-deck', icon: getGear('marked-deck').icon, initials: gearChipInitials('marked-deck'), isActive: true, isPassive: true, isDisabled: false });
         if (activeHeistCrew.includes('jinx')) chips.push({ id: 'jinx', icon: '🃏', initials: 'JX', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (chips.length === 0) return null;
         return (
           <View style={styles.buffChipBarWrapper}>
-            <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />
+            <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />
           </View>
         );
       })()}
@@ -375,18 +366,11 @@ export function EscapeScreen({
       </View>
 
       {/* Recent Police Activity */}
-      {(turnLog.length > 0 || smokeBombActive) && (
+      {turnLog.length > 0 && (
         <View style={styles.turnLogPanel}>
           <Text style={styles.turnLogTitle}>ACTIVITY</Text>
-          {smokeBombActive && (
-            <View style={styles.turnLogRow}>
-              <Text style={styles.turnLogActionSmokeBomb}>
-                💨 Smoke bomb primed — deploys on the police turn
-              </Text>
-            </View>
-          )}
           {[...turnLog].slice(-2).reverse().map((entry, i) => (
-            <View key={entry.turn} style={[styles.turnLogRow, (i > 0 || smokeBombActive) && styles.turnLogRowOld]}>
+            <View key={entry.turn} style={[styles.turnLogRow, i > 0 && styles.turnLogRowOld]}>
               <View style={styles.turnLogActions}>
                 {(entry.policeEvents ?? [entry.policeAction]).map((event, eventIdx) => (
                   <Text
@@ -497,11 +481,7 @@ export function EscapeScreen({
 
       <EscapeHelpModal visible={helpVisible} onClose={() => setHelpVisible(false)} />
       {buffInfoVisible && (() => {
-        const INITIALS: Record<string, string> = { 'false-trail': 'FT', 'smoke-bomb': 'SB', 'ex-machina': 'EM' };
-        const ownedQtys: Record<string, number> = { 'false-trail': falseTrailQty, 'smoke-bomb': smokeBombQty, 'ex-machina': exMachinaQty };
-        const buffList: BuffInfo[] = MARKET_ITEMS
-          .filter(item => ['false-trail', 'smoke-bomb', 'ex-machina'].includes(item.id) && (ownedQtys[item.id] ?? 0) > 0)
-          .map(item => ({ icon: item.icon, initials: INITIALS[item.id], name: item.title, effect: item.effect }));
+        const buffList: BuffInfo[] = perkIds.map(perkInfo);
         const CREW_CHIPS: { id: 'fingers' | 'jinx'; icon: string; initials: string }[] = [
           { id: 'fingers', icon: '🍀', initials: 'FG' },
           { id: 'jinx',    icon: '🃏', initials: 'JX' },
@@ -535,6 +515,7 @@ export function EscapeScreen({
         </ActTutorialOverlay>
       )}
 
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -745,11 +726,6 @@ const baseStyles = StyleSheet.create({
   },
   turnLogActionPolice: {
     color: theme.colors.gold,
-    fontSize: theme.fontSizes.caption,
-    lineHeight: 14,
-  },
-  turnLogActionSmokeBomb: {
-    color: theme.colors.textPrimary,
     fontSize: theme.fontSizes.caption,
     lineHeight: 14,
   },

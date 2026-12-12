@@ -1,5 +1,4 @@
 import { clueRules, useCombinationStore } from '../store/combinationStore';
-import { useInventoryStore } from '../store/inventoryStore';
 import { Rank } from '../types/card';
 import { CombinationVault } from '../types/combination';
 import {
@@ -22,11 +21,9 @@ export interface CombinationBotResult {
   // Counted guesses per vault
   guesses: number[];
   poolLeft: number;
-  toolsUsed: string[];
 }
 
 const store = () => useCombinationStore.getState();
-const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
 const pick = <T,>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
 
 // Guess candidates scored against at most this many possible codes
@@ -104,19 +101,6 @@ function chooseGuess(profile: CombinationProfile, vault: CombinationVault, rules
 }
 
 export function playCombination(profile: CombinationProfile): CombinationBotResult {
-  const toolsUsed: string[] = [];
-  const useTool = (id: string, apply: () => boolean) => {
-    if (owns(id) && apply()) {
-      useInventoryStore.getState().removeItem(id);
-      toolsUsed.push(id);
-    }
-  };
-  // Tools go on the richest vault
-  const richest = store().vaults.reduce((a, b) => (b.value > a.value ? b : a));
-  useTool('uv-lamp', () => store().activateUvLamp(richest.id));
-  useTool('smudge-powder', () => store().activateSmudgePowder(richest.id));
-  useTool('practice-run', () => store().activatePracticeRun());
-
   while (store().phase === 'guessing') {
     const rules = clueRules(store());
     const open = store().vaults.filter(v => !v.cracked);
@@ -131,6 +115,5 @@ export function playCombination(profile: CombinationProfile): CombinationBotResu
     withinPar: vaults.filter(crackedWithinPar).length,
     guesses: vaults.map(countedGuesses),
     poolLeft,
-    toolsUsed,
   };
 }

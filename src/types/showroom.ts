@@ -17,14 +17,15 @@ export interface ShowroomState {
   mismatch: boolean;
   mismatches: number;
   alarm: number;
-  softGlovesLeft: number;
   totalFlips: number;
   startTime: number | null;
   endTime: number | null;
   timeBonusMs: number;
-  freezeUntilMs: number | null;
+  // Magpie's Pocket Mirror shows every card until then
   revealUntilMs: number | null;
   bonusCutActive: boolean;
+  // Penlight: every card shows for a moment when the deal lands
+  penlightActive: boolean;
   magpieActive: boolean;
   // Magpie's Pocket Mirror, unused this round
   mirrorReady: boolean;
@@ -37,9 +38,5 @@ export interface ShowroomActions {
   flipCard: (instanceId: string) => void;
   clearMismatch: () => void;
   timeoutGame: () => void;
-  activateFalseAlarm: () => boolean;
-  activateTimeFreeze: () => boolean;
-  endTimeFreeze: () => void;
-  activatePenlight: () => boolean;
   activatePocketMirror: () => boolean;
 }

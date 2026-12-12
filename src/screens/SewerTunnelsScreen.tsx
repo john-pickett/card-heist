@@ -2,17 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
 import { SEWER_CARDS_PER_SECTION, SEWER_RANKS, SEWER_SECTIONS } from '../constants/museumBalance';
 import { useCardSound } from '../hooks/useCardSound';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import { policeGap, useSewerTunnelsStore } from '../store/sewerTunnelsStore';
 import { Suit } from '../types/card';
 import { CrewMemberId } from '../types/crew';
 import { SewerSource, SewerTarget } from '../types/sewerTunnels';
-import { buffInfoFor } from '../utils/buffInfo';
+import { buffInfoFor, perkChip } from '../utils/buffInfo';
 import { legalTargets, movableRun, playerSection, policeSection, SEWER_SUITS } from '../utils/sewerRules';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
@@ -22,14 +23,6 @@ const END_DELAY_MS = 1_200;
 const STACK_OFFSET = 0.3;
 const SUIT_SYMBOL: Record<Suit, string> = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
 
-const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
-  { id: 'flashlight', icon: '🔦', initials: 'FL' },
-  { id: 'crowbar', icon: '🪝', initials: 'CB' },
-  { id: 'rat-bait', icon: '🧀', initials: 'RB' },
-  { id: 'false-trail', icon: '🧭', initials: 'FT' },
-  { id: 'smoke-bomb', icon: '💨', initials: 'SB' },
-  { id: 'ex-machina', icon: '🪄', initials: 'EM' },
-];
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'rat-king', icon: '🐀', initials: 'RK' },
   { id: 'fingers', icon: '🍀', initials: 'FG' },
@@ -58,19 +51,19 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
   const movesPerSection = useSewerTunnelsStore(s => s.movesPerSection);
   const bonusSections = useSewerTunnelsStore(s => s.bonusSections);
   const smokeMovesLeft = useSewerTunnelsStore(s => s.smokeMovesLeft);
-  const history = useSewerTunnelsStore(s => s.history);
-  const stormDrainActive = useSewerTunnelsStore(s => s.stormDrainActive);
+  const smokeBombActive = useSewerTunnelsStore(s => s.smokeBombActive);
+  const ratBaitActive = useSewerTunnelsStore(s => s.ratBaitActive);
+  const ratBaitReady = useSewerTunnelsStore(s => s.ratBaitReady);
+  const dealPerkIds = [smokeBombActive && 'smoke-bomb', ratBaitActive && 'rat-bait'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds, { fired: ratBaitActive ? [{ id: 'rat-bait', ready: ratBaitReady }] : [] });
   const makeMove = useSewerTunnelsStore(s => s.makeMove);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [crowbarMode, setCrowbarMode] = useState(false);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
 
   const playing = phase === 'playing';
-  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
   const you = playerSection(board, bonusSections);
   const police = policeSection(policeSteps, movesPerSection);
   const gap = policeGap({ board, policeSteps, movesPerSection, bonusSections, smokeMovesLeft });
@@ -86,7 +79,6 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
   useEffect(() => {
     if (playing) return;
     setSelection(null);
-    setCrowbarMode(false);
     const timer = setTimeout(() => onGameOver(phase === 'won'), END_DELAY_MS);
     return () => clearTimeout(timer);
   }, [playing, phase, onGameOver]);
@@ -108,14 +100,6 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
   const tapColumnCard = (columnIndex: number, cardIndex: number) => {
     if (!playing) return;
     const column = board.columns[columnIndex];
-    if (crowbarMode) {
-      if (cardIndex < column.length - 1 && useSewerTunnelsStore.getState().activateCrowbar(column[cardIndex].instanceId)) {
-        playTap();
-        removeItem('crowbar');
-        setCrowbarMode(false);
-      }
-      return;
-    }
     const from: SewerSource = { kind: 'column', index: columnIndex };
     const count = column.length - cardIndex;
     if (isSelected(from) && count === selection!.count) return tapSelected();
@@ -128,43 +112,16 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
   };
 
   const tapCell = (index: number) => {
-    if (!playing || crowbarMode) return;
+    if (!playing) return;
     const from: SewerSource = { kind: 'cell', index };
     if (isSelected(from)) return tapSelected();
     if (tryMove(from)) return;
     setSelection(board.cells[index] ? { from, count: 1 } : null);
   };
 
-  const useTool = (id: string) => {
-    setSelection(null);
-    if (id === 'crowbar') {
-      setCrowbarMode(m => !m);
-      return;
-    }
-    const store = useSewerTunnelsStore.getState();
-    const actions: Record<string, () => boolean> = {
-      flashlight: store.activateFlashlight,
-      'rat-bait': store.activateRatBait,
-      'false-trail': store.activateFalseTrail,
-      'smoke-bomb': store.activateSmokeBomb,
-      'ex-machina': store.activateExMachina,
-    };
-    if (actions[id]()) removeItem(id);
-  };
-
   const chips: BuffChip[] = [];
-  for (const tool of TOOL_CHIPS) {
-    if (qty(tool.id) === 0) continue;
-    const disabled =
-      !playing
-      || (tool.id === 'flashlight' && history.length === 0)
-      || (tool.id === 'crowbar' && !board.cells.includes(null))
-      || (tool.id === 'rat-bait' && policeSteps <= you * movesPerSection)
-      || (tool.id === 'false-trail' && policeSteps === 0)
-      || (tool.id === 'smoke-bomb' && smokeMovesLeft > 0);
-    chips.push({ ...tool, isActive: tool.id === 'crowbar' && crowbarMode, isPassive: false, isDisabled: disabled, onPress: () => useTool(tool.id) });
-  }
-  if (stormDrainActive) chips.push({ id: 'storm-drain-map', icon: '🗺️', initials: 'SD', isActive: true, isPassive: true, isDisabled: false });
+  if (smokeBombActive) chips.push(perkChip('smoke-bomb', smokeMovesLeft === 0));
+  if (ratBaitActive) chips.push(perkChip('rat-bait', !ratBaitReady));
   for (const crew of CREW_CHIPS) {
     if (activeHeistCrew.includes(crew.id)) chips.push({ ...crew, isActive: true, isPassive: true, isDisabled: false, isCrew: true });
   }
@@ -172,10 +129,9 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
   const status =
     phase === 'won' ? '🕳️ You come up through a manhole three streets away. Clear.'
       : phase === 'lost' ? (gap <= 0 ? '🚓 Torches in the tunnel. They have you.' : '🧱 A dead end. No moves left.')
-        : crowbarMode ? '🪝 Tap a buried card to pry it into a free cell.'
-          : selection ? 'Tap where it goes. Lit spots are legal.'
-            : smokeMovesLeft > 0 ? `💨 The police can't see you for ${smokeMovesLeft} more ${smokeMovesLeft === 1 ? 'move' : 'moves'}.`
-              : `Sending a card home is free. Every other move counts: the police gain a section every ${movesPerSection} moves (next in ${movesToPolice}).`;
+        : selection ? 'Tap where it goes. Lit spots are legal.'
+          : smokeMovesLeft > 0 ? `💨 The police can't see you for ${smokeMovesLeft} more ${smokeMovesLeft === 1 ? 'move' : 'moves'}.`
+            : `Sending a card home is free. Every other move counts: the police gain a section every ${movesPerSection} moves (next in ${movesToPolice}).`;
 
   const renderTopCard = (key: string, content: React.ReactNode, onPress: () => void, lit: boolean, selected: boolean) => (
     <TouchableOpacity
@@ -199,7 +155,7 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {chips.length > 0 && <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />}
+        {chips.length > 0 && <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />}
 
         <View style={styles.track}>
           {Array.from({ length: SEWER_SECTIONS }, (_, i) => (
@@ -280,7 +236,6 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
                         style={[
                           selectedFrom !== -1 && i >= selectedFrom && styles.cardSelected,
                           lit && last && styles.cardLit,
-                          crowbarMode && !last && styles.cardPickable,
                         ]}
                       />
                     </TouchableOpacity>
@@ -311,6 +266,7 @@ export function SewerTunnelsScreen({ onGameOver, showTutorial, onDismissTutorial
           </View>
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -443,10 +399,6 @@ const baseStyles = StyleSheet.create({
   },
   cardLit: {
     borderColor: theme.colors.gold,
-    borderWidth: theme.borderWidths.thick,
-  },
-  cardPickable: {
-    borderColor: theme.colors.orange,
     borderWidth: theme.borderWidths.thick,
   },
   status: {

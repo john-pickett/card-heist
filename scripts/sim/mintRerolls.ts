@@ -9,7 +9,6 @@ import { DEFAULT_SHOP_POLICY, mintJobValuesFor, resetAccount, takeMintJob } from
 import { SKILL_LEVELS, SKILL_PROFILES } from '../../src/sim/profiles';
 import { deriveSeed, mulberry32 } from '../../src/sim/rng';
 import { useHistoryStore } from '../../src/store/historyStore';
-import { FIXERS_CALL_ID, SCOUT_THE_JOB_ID } from '../../src/data/marketItems';
 
 const arg = (name: string) => {
   const i = process.argv.indexOf(`--${name}`);
@@ -28,15 +27,14 @@ const mean = (xs: number[]) => xs.reduce((s, v) => s + v, 0) / xs.length;
 
 type Arm = 'rolled' | 'paid' | 'fixer' | 'scout';
 const ARMS: Arm[] = ['rolled', 'paid', 'fixer', 'scout'];
-const GRANT: Record<Arm, Record<string, number>> = {
-  rolled: {},
-  paid: {},
-  fixer: { [FIXERS_CALL_ID]: 1 },
-  scout: { [SCOUT_THE_JOB_ID]: 1 },
+const SERVICES: Record<Exclude<Arm, 'rolled'>, Pick<MintRerollPolicy, 'fixer' | 'scout'>> = {
+  paid: { fixer: false, scout: false },
+  fixer: { fixer: true, scout: false },
+  scout: { fixer: false, scout: true },
 };
 
 console.log(`Mint rerolls: ${runs} jobs per skill, rework below ${policy.rerollBelow}, at most ${policy.maxPrice} a reroll`);
-console.log('Net per job after fee and reroll gold. fixer/scout: one item in hand, then paid rerolls; item cost not taken off\n');
+console.log("Net per job after fee and rework gold. fixer/scout: that once-a-night service first (its price counted), then paid rerolls\n");
 console.log('skill     as rolled   paid only  rerolls/job   + Fixer\'s Call (use rate)   + Scout the Job (use rate)');
 for (const skill of SKILL_LEVELS) {
   const profile = SKILL_PROFILES[skill];
@@ -48,9 +46,9 @@ for (const skill of SKILL_LEVELS) {
   for (let i = 0; i < runs; i++) {
     const seed = deriveSeed(baseSeed, i);
     for (const arm of ARMS) {
-      resetAccount(GRANT[arm]);
+      resetAccount();
       useHistoryStore.setState({ lifetimeGold: 1_000_000 });
-      const mint = takeMintJob(arm === 'rolled' ? null : policy, values, fee, mulberry32(deriveSeed(seed, 7)));
+      const mint = takeMintJob(arm === 'rolled' ? null : { ...policy, ...SERVICES[arm] }, values, fee, mulberry32(deriveSeed(seed, 7)));
       const r = runHeist({ profile, crew: [], seed, clock, locationId: 'mint', job: mint.job, rerollGold: mint.rerollGold });
       net[arm].push(r.payoutGold - fee - mint.rerollGold);
       if (arm === 'paid') paidRerolls += mint.rerolls;

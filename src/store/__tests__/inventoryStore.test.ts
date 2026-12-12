@@ -7,7 +7,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-import { useInventoryStore } from '../inventoryStore';
+import { keepPerks, useInventoryStore } from '../inventoryStore';
 
 describe('inventoryStore', () => {
   beforeEach(() => {
@@ -60,5 +60,24 @@ describe('inventoryStore', () => {
     useInventoryStore.setState({ items: [{ itemId: 'false-alarm', quantity: 1 }] });
     useInventoryStore.getState().clearInventory();
     expect(useInventoryStore.getState().items).toEqual([]);
+  });
+
+  test('keepPerks drops legacy tools and job items without a refund', () => {
+    const saved = [
+      { itemId: 'fuzzy-math', quantity: 2 },
+      { itemId: 'inside-switch', quantity: 3 },
+      { itemId: 'offshore-account', quantity: 1 },
+      { itemId: 'fixers-call', quantity: 1 },
+      { itemId: 'penlight', quantity: 1 },
+    ];
+    expect(keepPerks(saved)).toEqual([{ itemId: 'fuzzy-math', quantity: 2 }, { itemId: 'penlight', quantity: 1 }]);
+  });
+
+  test('an old save migrates to perks only', async () => {
+    const options = useInventoryStore.persist.getOptions();
+    expect(options.version).toBe(1);
+    const migrated = await options.migrate!({ items: [{ itemId: 'false-alarm', quantity: 1 }, { itemId: 'nitro', quantity: 1 }] }, 0);
+    expect((migrated as { items: unknown }).items).toEqual([{ itemId: 'nitro', quantity: 1 }]);
+    expect(await options.migrate!(undefined, 0)).toEqual({ items: [] });
   });
 });

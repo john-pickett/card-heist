@@ -1,6 +1,5 @@
 import { DISGUISE_GRID_SIZE } from '../constants/casinoBalance';
 import { disguiseRemainingMs, useDisguiseStore } from '../store/disguiseStore';
-import { useInventoryStore } from '../store/inventoryStore';
 import { Card, Rank } from '../types/card';
 import { columnCells, rowCells, scoreLine } from '../utils/disguiseRules';
 import { SimClock } from './clock';
@@ -12,11 +11,10 @@ export interface DisguiseBotResult {
   timedOut: boolean;
   score: number;
   elapsedMs: number | null;
-  toolsUsed: string[];
 }
 
-// Second Look throws back a card that helps no line this much
-const SECOND_LOOK_BELOW = 0.5;
+// Velvet's Sleight Glove sends back a next card that helps no line this much
+const WEAK_CARD_BELOW = 0.5;
 
 const N = DISGUISE_GRID_SIZE;
 const store = () => useDisguiseStore.getState();
@@ -93,44 +91,21 @@ function chooseCell(profile: DisguiseProfile): number {
   return bestCell().cell;
 }
 
-const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
-
-// Rehearsal and Forged Papers are left alone: this bot places one card at a time and never plans ahead
 export function playDisguise(profile: DisguiseProfile, clock: SimClock): DisguiseBotResult {
-  const toolsUsed: string[] = [];
-  const useTool = (id: string, apply: () => boolean) => {
-    if (owns(id) && apply()) {
-      useInventoryStore.getState().removeItem(id);
-      toolsUsed.push(id);
-    }
-  };
   // Every line is alike before the deal, so the lanyard goes on the first row
   if (store().lanyardPending) store().chooseLanyardLine({ kind: 'row', index: 0 });
 
   while (store().phase === 'idle' || store().phase === 'playing') {
     clock.advance(jitter(profile.placeMs));
-    const s = store();
-    if (s.freezeUntilMs !== null && clock.now() >= s.freezeUntilMs) store().endTimeFreeze();
-    if (store().phase === 'playing') {
-      const cellsLeft = store().grid.filter(c => c === null).length;
-      const needMs = cellsLeft * profile.placeMs;
-      if (disguiseRemainingMs(store(), clock.now()) < needMs) {
-        if (store().freezeUntilMs === null) useTool('time-freeze', () => store().activateTimeFreeze());
-        if (disguiseRemainingMs(store(), clock.now()) < needMs) useTool('false-alarm', () => store().activateFalseAlarm());
-      }
-      if (store().freezeUntilMs === null && disguiseRemainingMs(store(), clock.now()) <= 0) {
-        store().timeoutGame();
-        break;
-      }
-    }
-    if (profile.strategy !== 'random' && store().grid.some(c => c === null) && bestCell().gain < SECOND_LOOK_BELOW) {
-      useTool('second-look', () => store().activateSecondLook());
+    if (store().phase === 'playing' && disguiseRemainingMs(store(), clock.now()) <= 0) {
+      store().timeoutGame();
+      break;
     }
     store().placeCard(chooseCell(profile));
     // Velvet's Sleight Glove sends a weak next card to the bottom of the shoe
     const after = store();
     if (after.gloveReady && profile.strategy !== 'random' && after.deck.length > 1 && after.grid.filter(c => c === null).length > 1
-      && bestCellFor(after.deck[0].card).gain < SECOND_LOOK_BELOW) {
+      && bestCellFor(after.deck[0].card).gain < WEAK_CARD_BELOW) {
       store().activateSleightGlove();
     }
   }
@@ -140,6 +115,5 @@ export function playDisguise(profile: DisguiseProfile, clock: SimClock): Disguis
     timedOut: phase === 'timeout',
     score,
     elapsedMs: phase === 'done' && startTime !== null && endTime !== null ? endTime - startTime : null,
-    toolsUsed,
   };
 }

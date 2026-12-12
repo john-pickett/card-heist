@@ -1,10 +1,8 @@
 import {
-  SEWER_FLASHLIGHT_UNDO,
   SEWER_MOVES_PER_POLICE_SECTION,
   SEWER_POLICE_START_GAP,
   SEWER_RAT_KING_MOVES_PER_SECTION,
   SEWER_SMOKE_BOMB_MOVES,
-  SEWER_STORM_DRAIN_CELLS,
 } from '../../constants/museumBalance';
 import { seedGlobalRandom } from '../../sim/rng';
 import { Rank, Suit } from '../../types/card';
@@ -43,8 +41,9 @@ function resetStore(overrides = {}) {
     movesMade: 0,
     closestGap: SEWER_POLICE_START_GAP + 1,
     smokeMovesLeft: 0,
-    history: [],
-    stormDrainActive: false,
+    smokeBombActive: false,
+    ratBaitActive: false,
+    ratBaitReady: false,
     ratKingActive: false,
     fingersActive: false,
     ...overrides,
@@ -72,14 +71,20 @@ describe('sewerTunnelsStore', () => {
     expect(s().closestGap).toBe(policeGap(s()));
   });
 
-  test('Storm Drain Map adds a fourth free cell and is used up; without it in the bag nothing changes', () => {
-    s().initGame([], ['storm-drain-map']);
-    expect(s().board.cells).toHaveLength(3);
-    useInventoryStore.setState({ items: [{ itemId: 'storm-drain-map', quantity: 1 }] });
-    s().initGame([], ['storm-drain-map']);
-    expect(s().board.cells).toHaveLength(SEWER_STORM_DRAIN_CELLS);
-    expect(s().stormDrainActive).toBe(true);
-    expect(useInventoryStore.getState().items.find(e => e.itemId === 'storm-drain-map')?.quantity ?? 0).toBe(0);
+  test('Smoke Bomb hides the first moves from the police and is used up; without it packed nothing changes', () => {
+    s().initGame([], ['smoke-bomb']);
+    expect(s().smokeMovesLeft).toBe(0);
+    useInventoryStore.setState({ items: [{ itemId: 'smoke-bomb', quantity: 1 }] });
+    s().initGame([], ['smoke-bomb']);
+    expect(s()).toMatchObject({ smokeBombActive: true, smokeMovesLeft: SEWER_SMOKE_BOMB_MOVES });
+    expect(useInventoryStore.getState().items.find(e => e.itemId === 'smoke-bomb')).toBeUndefined();
+  });
+
+  test('Rat Bait is packed ready and used up', () => {
+    useInventoryStore.setState({ items: [{ itemId: 'rat-bait', quantity: 1 }] });
+    s().initGame([], ['rat-bait']);
+    expect(s()).toMatchObject({ ratBaitActive: true, ratBaitReady: true });
+    expect(useInventoryStore.getState().items.find(e => e.itemId === 'rat-bait')).toBeUndefined();
   });
 
   test('Rat King slows the police and Fingers is recorded', () => {
@@ -118,81 +123,33 @@ describe('sewerTunnelsStore', () => {
     expect(s().phase).toBe('won');
   });
 
-  test('Smoke Bomb: the next moves are free for the police', () => {
-    expect(s().activateSmokeBomb()).toBe(true);
-    expect(s().activateSmokeBomb()).toBe(false);
+  test('a running Smoke Bomb keeps moves off the police count', () => {
+    resetStore({ smokeBombActive: true, smokeMovesLeft: SEWER_SMOKE_BOMB_MOVES });
     s().makeMove(toCell(4));
     expect(s()).toMatchObject({ policeSteps: 0, smokeMovesLeft: SEWER_SMOKE_BOMB_MOVES - 1 });
   });
 
-  test('Flashlight undoes the last few moves and gives the police their moves back', () => {
-    expect(s().activateFlashlight()).toBe(false);
-    const start = s().board;
+  test('Rat Bait fires the first time the police close to within a section, then never again', () => {
+    // One more counted move puts the police one section behind
+    resetStore({ ratBaitActive: true, ratBaitReady: true, policeSteps: 8 });
     s().makeMove(toCell(4));
-    s().makeMove({ from: { kind: 'column', index: 1 }, to: { kind: 'cell', index: 1 }, count: 1 });
-    expect(s().policeSteps).toBe(2);
-    expect(s().activateFlashlight()).toBe(true);
-    expect(s().board).toBe(start);
-    expect(s()).toMatchObject({ policeSteps: 0, movesMade: 0, history: [] });
-  });
-
-  test('Flashlight only reaches back a limited number of moves', () => {
-    const moves: SewerMove[] = [
-      toCell(4),
-      { from: { kind: 'cell', index: 0 }, to: { kind: 'column', index: 4 }, count: 1 },
-      toCell(4),
-      { from: { kind: 'cell', index: 0 }, to: { kind: 'column', index: 4 }, count: 1 },
-    ];
-    for (const m of moves) expect(s().makeMove(m)).toBe(true);
-    expect(s().history).toHaveLength(SEWER_FLASHLIGHT_UNDO);
-    s().activateFlashlight();
-    expect(s().movesMade).toBe(moves.length - SEWER_FLASHLIGHT_UNDO);
-  });
-
-  test('Rat Bait sends the police back to their starting distance, only when they are closer', () => {
-    expect(s().activateRatBait()).toBe(false);
-    resetStore({ policeSteps: 7 });
-    expect(s().activateRatBait()).toBe(true);
     expect(policeGap(s())).toBe(SEWER_POLICE_START_GAP);
+    expect(s().ratBaitReady).toBe(false);
+    expect(s().phase).toBe('playing');
+    s().makeMove({ from: { kind: 'cell', index: 0 }, to: { kind: 'column', index: 4 }, count: 1 });
+    resetStore({ ratBaitActive: true, ratBaitReady: false, policeSteps: 8 });
+    s().makeMove(toCell(4));
+    expect(policeGap(s())).toBe(1);
   });
 
-  test('False Trail pushes the police back one section once they have moved', () => {
-    expect(s().activateFalseTrail()).toBe(false);
-    resetStore({ policeSteps: 5 });
-    expect(s().activateFalseTrail()).toBe(true);
-    expect(s().policeSteps).toBe(5 - SEWER_MOVES_PER_POLICE_SECTION);
-  });
-
-  test('Crowbar pulls a buried card into a free cell without counting as a move', () => {
-    const buried = s().board.columns[3][0];
-    expect(s().activateCrowbar(s().board.columns[4][0].instanceId)).toBe(false);
-    expect(s().activateCrowbar(buried.instanceId)).toBe(true);
-    // The Ac lands in a cell and goes straight home
-    expect(s().board.foundations.clubs).toBe(1);
-    expect(s().board.columns[3].map(x => x.card.id)).toEqual(['8-hearts']);
-    expect(s().policeSteps).toBe(0);
-  });
-
-  test('Crowbar needs an empty free cell', () => {
-    resetStore({ board: { ...BOARD(), cells: [c('8d'), c('8c'), c('7c')] } });
-    expect(s().activateCrowbar(s().board.columns[0][0].instanceId)).toBe(false);
-  });
-
-  test('Ex Machina clears a section, and the last one wins', () => {
-    expect(s().activateExMachina()).toBe(true);
-    expect(s().bonusSections).toBe(1);
-    resetStore({ bonusSections: 7 });
-    s().activateExMachina();
-    expect(s().phase).toBe('won');
+  test('Rat Bait waits while the police are still far off', () => {
+    resetStore({ ratBaitActive: true, ratBaitReady: true });
+    s().makeMove(toCell(4));
+    expect(s()).toMatchObject({ ratBaitReady: true, policeSteps: 1 });
   });
 
   test('nothing works once the run is over', () => {
-    resetStore({ phase: 'lost', policeSteps: 5, history: [{ board: BOARD(), policeSteps: 0, smokeMovesLeft: 0, movesMade: 0 }] });
+    resetStore({ phase: 'lost', policeSteps: 5 });
     expect(s().makeMove(toCell(4))).toBe(false);
-    expect(s().activateFlashlight()).toBe(false);
-    expect(s().activateRatBait()).toBe(false);
-    expect(s().activateFalseTrail()).toBe(false);
-    expect(s().activateSmokeBomb()).toBe(false);
-    expect(s().activateExMachina()).toBe(false);
   });
 });

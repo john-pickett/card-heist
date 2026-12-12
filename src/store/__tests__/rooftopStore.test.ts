@@ -35,11 +35,12 @@ function resetStore(overrides = {}) {
     cardsDrawn: 0,
     eightsPlayed: 0,
     turnsPlayed: 0,
-    policeSkipTurns: 0,
     lastPoliceAction: null,
     spiderActive: false,
     fingersActive: false,
-    parkourActive: false,
+    fireEscapeActive: false,
+    fireEscapeReady: false,
+    wildCardActive: false,
     ...overrides,
   });
 }
@@ -80,12 +81,20 @@ describe('rooftopStore', () => {
     expect(s()).toMatchObject({ playerPosition: ROOFTOP_PLAYER_START, policePosition: ROOFTOP_POLICE_START, phase: 'player_turn' });
   });
 
-  test('crew and Parkour turn on from the heist setup', () => {
+  test('crew and perks turn on from the heist setup, and the perks are used up', () => {
     useCrewStore.setState({ activeHeistCrew: ['spider', 'fingers'] });
-    useInventoryStore.setState({ items: [{ itemId: 'parkour', quantity: 1 }] });
-    s().initGame(['parkour']);
-    expect(s()).toMatchObject({ spiderActive: true, fingersActive: true, parkourActive: true });
+    useInventoryStore.setState({ items: [{ itemId: 'fire-escape', quantity: 1 }, { itemId: 'wild-card', quantity: 1 }] });
+    s().initGame(['fire-escape', 'wild-card']);
+    expect(s()).toMatchObject({ spiderActive: true, fingersActive: true, fireEscapeActive: true, fireEscapeReady: true, wildCardActive: true });
     expect(useInventoryStore.getState().items).toHaveLength(0);
+  });
+
+  test('Wild Card opens the run with a wild 8 in your hand', () => {
+    useCrewStore.setState({ activeHeistCrew: [] });
+    useInventoryStore.setState({ items: [{ itemId: 'wild-card', quantity: 1 }] });
+    s().initGame(['wild-card']);
+    expect(s().playerHand).toHaveLength(ROOFTOP_HAND_SIZE + 1);
+    expect(s().playerHand.at(-1)!.card.rank).toBe('8');
   });
 
   test('a suit match moves one step and hands the turn to the police', () => {
@@ -111,21 +120,6 @@ describe('rooftopStore', () => {
     resetStore({ spiderActive: true });
     s().playCard(idOf('4h'));
     expect(s().playerPosition).toBe(ROOFTOP_PLAYER_START - 1);
-  });
-
-  test('Parkour: a pair played together moves two steps', () => {
-    resetStore({ parkourActive: true, playerHand: cards('4h 4s Kc') });
-    s().playPair(idOf('4h'), idOf('4s'));
-    expect(s()).toMatchObject({ playerPosition: ROOFTOP_PLAYER_START - 2, activeSuit: 'spades', cardsPlayed: 2 });
-  });
-
-  test('pairs need Parkour and a playable first card', () => {
-    resetStore({ playerHand: cards('4h 4s') });
-    s().playPair(idOf('4h'), idOf('4s'));
-    expect(s().cardsPlayed).toBe(0);
-    resetStore({ parkourActive: true, playerHand: cards('Kc Ks') });
-    s().playPair(idOf('Kc'), idOf('Ks'));
-    expect(s().cardsPlayed).toBe(0);
   });
 
   test('reaching the exit or emptying your hand wins', () => {
@@ -188,12 +182,6 @@ describe('rooftopStore', () => {
       expect(s().phase).toBe('lost');
     });
 
-    test('a skipped turn costs the police their move', () => {
-      resetStore({ phase: 'police_turn', policeSkipTurns: 1 });
-      s().runPoliceTurn();
-      expect(s()).toMatchObject({ phase: 'player_turn', policeSkipTurns: 0, policePosition: ROOFTOP_POLICE_START });
-    });
-
     test('police who empty their hand draw a fresh card', () => {
       resetStore({ phase: 'police_turn', policeHand: cards('Jh') });
       s().runPoliceTurn();
@@ -201,48 +189,21 @@ describe('rooftopStore', () => {
     });
   });
 
-  describe('tools', () => {
-    test('False Trail pushes the police back, up to where they started', () => {
-      resetStore({ policePosition: ROOFTOP_POLICE_START - 1 });
-      expect(s().activateFalseTrail()).toBe(true);
-      s().activateFalseTrail();
-      expect(s().policePosition).toBe(ROOFTOP_POLICE_START);
+  describe('Fire Escape', () => {
+    test('the first time you have no play, drawing goes down the fire escape: quiet, and your turn stays', () => {
+      resetStore({ fireEscapeActive: true, fireEscapeReady: true, playerHand: cards('Kc 2s'), deck: cards('2c 3c 7h 5c') });
+      s().drawCard();
+      expect(s().playerHand.slice(-3).map(x => x.card.rank)).toEqual(['2', '3', '7']);
+      expect(s()).toMatchObject({ phase: 'player_turn', alertLevel: 0, cardsDrawn: 3, fireEscapeReady: false });
     });
 
-    test('Smoke Bomb costs the police a turn; Banana Peel also pushes them back', () => {
-      resetStore({ policePosition: ROOFTOP_POLICE_START - 2 });
-      s().activateSmokeBomb();
-      expect(s().policeSkipTurns).toBe(1);
-      s().activateBananaPeel();
-      expect(s()).toMatchObject({ policeSkipTurns: 2, policePosition: ROOFTOP_POLICE_START - 1 });
-    });
-
-    test('Ex Machina moves you a step and can win', () => {
-      s().activateExMachina();
-      expect(s().playerPosition).toBe(ROOFTOP_PLAYER_START - 1);
-      resetStore({ playerPosition: 2 });
-      s().activateExMachina();
-      expect(s().phase).toBe('won');
-    });
-
-    test('Wild Card adds an 8 to your hand', () => {
-      s().activateWildCard();
-      expect(s().playerHand.at(-1)!.card.rank).toBe('8');
-    });
-
-    test('Fire Escape draws until a card can be played, quietly, and keeps your turn', () => {
-      resetStore({ deck: cards('2c 3c 7h 5c') });
-      s().activateFireEscape();
-      expect(s().playerHand.slice(-3).map(c => c.card.rank)).toEqual(['2', '3', '7']);
-      expect(s()).toMatchObject({ phase: 'player_turn', alertLevel: 0, cardsDrawn: 3 });
-      expect(s().deck).toHaveLength(1);
-    });
-
-    test('tools only work on your turn', () => {
-      resetStore({ phase: 'police_turn' });
-      expect(s().activateWildCard()).toBe(false);
-      expect(s().activateFireEscape()).toBe(false);
-      expect(s().activateBananaPeel()).toBe(false);
+    test('it waits while you still hold a play, and fires only once', () => {
+      resetStore({ fireEscapeActive: true, fireEscapeReady: true });
+      s().drawCard();
+      expect(s()).toMatchObject({ fireEscapeReady: true, alertLevel: 1, phase: 'police_turn' });
+      resetStore({ fireEscapeActive: true, fireEscapeReady: false, playerHand: cards('Kc') });
+      s().drawCard();
+      expect(s()).toMatchObject({ alertLevel: 1, phase: 'police_turn' });
     });
   });
 });

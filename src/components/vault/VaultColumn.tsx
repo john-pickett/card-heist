@@ -1,14 +1,12 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React from 'react';
 import {
-  PanResponder,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
-import type { HostInstance } from 'react-native';
-import { Vault, VaultCard } from '../../types/vault';
+import { Vault } from '../../types/vault';
 import theme from '../../theme';
 import { useTableStyles } from '../../hooks/useTableStyles';
 import { exactMultiplier, isInExactZone } from '../../utils/vaultRules';
@@ -22,86 +20,6 @@ const SUIT_SYMBOL: Record<string, string> = {
 const RED_SUITS = new Set(['hearts', 'diamonds']);
 
 // ---------------------------------------------------------------------------
-// SwitchCardTile — per-card tile with PanResponder for switch drag mode
-// ---------------------------------------------------------------------------
-
-interface SwitchCardTileProps {
-  vc: VaultCard;
-  vaultId: 0 | 1 | 2;
-  vaultIsStood: boolean;
-  onSwitchCardDragStart?: (
-    vaultId: 0 | 1 | 2,
-    instanceId: string,
-    pageX: number,
-    pageY: number,
-    card: VaultCard,
-  ) => void;
-  onSwitchCardDragMove?: (dx: number, dy: number) => void;
-  onSwitchCardDragEnd?: (finalX: number, finalY: number) => void;
-}
-
-function SwitchCardTile({
-  vc,
-  vaultId,
-  vaultIsStood,
-  onSwitchCardDragStart,
-  onSwitchCardDragMove,
-  onSwitchCardDragEnd,
-}: SwitchCardTileProps) {
-  const styles = useTableStyles(baseStyles, 'bank');
-  const tileRef = useRef<HostInstance>(null);
-
-  const dragStartRef = useRef(onSwitchCardDragStart);
-  const dragMoveRef = useRef(onSwitchCardDragMove);
-  const dragEndRef = useRef(onSwitchCardDragEnd);
-
-  useEffect(() => { dragStartRef.current = onSwitchCardDragStart; }, [onSwitchCardDragStart]);
-  useEffect(() => { dragMoveRef.current = onSwitchCardDragMove; }, [onSwitchCardDragMove]);
-  useEffect(() => { dragEndRef.current = onSwitchCardDragEnd; }, [onSwitchCardDragEnd]);
-
-  const panResponder = useMemo(() => PanResponder.create({
-    onStartShouldSetPanResponder: () => !vaultIsStood,
-    onMoveShouldSetPanResponder: () => !vaultIsStood,
-    onPanResponderGrant: () => {
-      tileRef.current?.measureInWindow((x, y) => {
-        dragStartRef.current?.(vaultId, vc.instanceId, x, y, vc);
-      });
-    },
-    onPanResponderMove: (_, gs) => {
-      dragMoveRef.current?.(gs.dx, gs.dy);
-    },
-    onPanResponderRelease: (_, gs) => {
-      dragEndRef.current?.(gs.moveX, gs.moveY);
-    },
-    onPanResponderTerminate: (_, gs) => {
-      dragEndRef.current?.(gs.moveX ?? 0, gs.moveY ?? 0);
-    },
-    onPanResponderTerminationRequest: () => false,
-  }), [vaultId, vc.instanceId, vaultIsStood]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const isRed = RED_SUITS.has(vc.card.suit);
-  const symbol = SUIT_SYMBOL[vc.card.suit] ?? '';
-  const displayRank =
-    vc.card.rank === 'A' && vc.aceValue != null ? `A(${vc.aceValue})` : vc.card.rank;
-
-  return (
-    <View
-      ref={tileRef}
-      style={[styles.cardTile, vaultIsStood && styles.cardTileDimmed]}
-      {...(vaultIsStood ? {} : panResponder.panHandlers)}
-    >
-      <Text style={[styles.cardRank, isRed && styles.red]}>{displayRank}</Text>
-      <Text style={[styles.cardSuit, isRed && styles.red]}>{symbol}</Text>
-      {vaultIsStood ? (
-        <Text style={styles.lockBadge}>🔒</Text>
-      ) : (
-        <Text style={styles.dragHandle}>⠿</Text>
-      )}
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // VaultColumn
 // ---------------------------------------------------------------------------
 
@@ -112,22 +30,7 @@ interface VaultColumnProps {
   onAssign: () => void;
   onStand: () => void;
   fuzzyMathActive?: boolean;
-  offshoreAccountActive?: boolean;
   deadlockActive?: boolean;
-  isSwitchMode?: boolean;
-  isBurnMode?: boolean;
-  isDoubleAgentMode?: boolean;
-  onBurnCard?: (vaultId: 0 | 1 | 2, instanceId: string) => void;
-  onDoubleAgentCard?: (vaultId: 0 | 1 | 2, instanceId: string) => void;
-  onSwitchCardDragStart?: (
-    vaultId: 0 | 1 | 2,
-    instanceId: string,
-    pageX: number,
-    pageY: number,
-    card: VaultCard,
-  ) => void;
-  onSwitchCardDragMove?: (dx: number, dy: number) => void;
-  onSwitchCardDragEnd?: (finalX: number, finalY: number) => void;
 }
 
 export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
@@ -139,16 +42,7 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
       onAssign,
       onStand,
       fuzzyMathActive,
-      offshoreAccountActive,
       deadlockActive,
-      isSwitchMode,
-      isBurnMode,
-      isDoubleAgentMode,
-      onBurnCard,
-      onDoubleAgentCard,
-      onSwitchCardDragStart,
-      onSwitchCardDragMove,
-      onSwitchCardDragEnd,
     },
     ref,
   ) => {
@@ -169,8 +63,6 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
       ? theme.colors.orange
       : theme.colors.textPrimary;
 
-    const buffModeActive = isSwitchMode || isBurnMode || isDoubleAgentMode;
-
     return (
       <TouchableOpacity
         ref={ref as any}
@@ -180,16 +72,12 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
           isDragTarget && styles.columnDragTarget,
           isDeadlockCracked ? styles.columnDeadlock : isExact && styles.columnExact,
           isTerminal && !isExact && !isDeadlockCracked && styles.columnTerminal,
-          isBurnMode && styles.columnBurnMode,
-          isSwitchMode && !vault.isStood && !vault.isBusted && styles.columnSwitchMode,
-          isDoubleAgentMode && styles.columnDoubleAgentMode,
         ]}
         onPress={isAssignable ? onAssign : undefined}
         activeOpacity={isAssignable ? 0.75 : 1}
       >
         {/* Header */}
         <View style={styles.header}>
-          {/* {!offshoreAccountActive && <Text style={styles.vaultLabel}>Vault {vault.id + 1}</Text>} */}
           <View style={styles.targetBadge}>
             <Text style={styles.targetText}>
               {vault.target}
@@ -210,7 +98,6 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
         <ScrollView
           style={styles.cardsScroll}
           showsVerticalScrollIndicator={false}
-          scrollEnabled={!buffModeActive}
           nestedScrollEnabled
         >
           {vault.cards.map((vc) => {
@@ -220,59 +107,6 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
               vc.card.rank === 'A' && vc.aceValue != null
                 ? `A(${vc.aceValue})`
                 : vc.card.rank;
-
-            if (isBurnMode) {
-              return (
-                <TouchableOpacity
-                  key={vc.instanceId}
-                  style={styles.cardTile}
-                  // @ts-ignore
-                  onPress={() => onBurnCard?.(vault.id, vc.instanceId)}
-                  activeOpacity={0.7}
-                >
-                  <Text style={[styles.cardRank, isRed && styles.red]}>{displayRank}</Text>
-                  <Text style={[styles.cardSuit, isRed && styles.red]}>{symbol}</Text>
-                  <View style={styles.burnBadge}>
-                    <Text style={styles.burnBadgeText}>🔥</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            }
-
-            if (isDoubleAgentMode) {
-              const isAce = vc.card.rank === 'A';
-              return (
-                <TouchableOpacity
-                  key={vc.instanceId}
-                  style={styles.cardTile}
-                  onPress={isAce ? () => onDoubleAgentCard?.(vault.id as 0 | 1 | 2, vc.instanceId) : undefined}
-                  activeOpacity={isAce ? 0.7 : 1}
-                >
-                  <Text style={[styles.cardRank, isRed && styles.red]}>{displayRank}</Text>
-                  <Text style={[styles.cardSuit, isRed && styles.red]}>{symbol}</Text>
-                  {isAce && (
-                    <View style={styles.doubleAgentBadge}>
-                      <Text style={styles.doubleAgentBadgeText}>🔄</Text>
-                    </View>
-                  )}
-                </TouchableOpacity>
-              );
-            }
-
-            if (isSwitchMode) {
-              return (
-                <SwitchCardTile
-                  key={vc.instanceId}
-                  vc={vc}
-                  // @ts-ignore
-                  vaultId={vault.id}
-                  vaultIsStood={vault.isStood}
-                  onSwitchCardDragStart={onSwitchCardDragStart}
-                  onSwitchCardDragMove={onSwitchCardDragMove}
-                  onSwitchCardDragEnd={onSwitchCardDragEnd}
-                />
-              );
-            }
 
             return (
               <View key={vc.instanceId} style={styles.cardTile}>
@@ -284,7 +118,7 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
         </ScrollView>
 
         {/* Stand button */}
-        {!isTerminal && !buffModeActive && (
+        {!isTerminal && (
           <TouchableOpacity
             style={styles.standBtn}
             onPress={onStand}
@@ -296,10 +130,7 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
 
         {/* Terminal overlays */}
         {vault.isBusted && (
-          <View
-            pointerEvents={buffModeActive ? 'none' : 'auto'}
-            style={[styles.overlay, styles.bustedOverlay]}
-          >
+          <View style={[styles.overlay, styles.bustedOverlay]}>
             <Text style={styles.overlayText}>BUST</Text>
           </View>
         )}
@@ -364,29 +195,11 @@ const baseStyles = StyleSheet.create({
   columnTerminal: {
     opacity: 0.72,
   },
-  columnBurnMode: {
-    borderColor: theme.colors.orange,
-    borderWidth: 2,
-  },
-  columnSwitchMode: {
-    borderColor: theme.colors.gold,
-    borderWidth: 2,
-  },
-  columnDoubleAgentMode: {
-    borderColor: theme.colors.greenPrimary,
-    borderWidth: 2,
-  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: theme.spacing.xs,
-  },
-  vaultLabel: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: theme.fontSizes.sm,
-    fontWeight: theme.fontWeights.bold,
-    letterSpacing: 0.5,
   },
   targetBadge: {
     backgroundColor: theme.colors.bgPrimary,
@@ -436,9 +249,6 @@ const baseStyles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing.xs,
   },
-  cardTileDimmed: {
-    opacity: 0.5,
-  },
   cardRank: {
     fontSize: theme.fontSizes.md,
     fontWeight: theme.fontWeights.heavy,
@@ -450,27 +260,6 @@ const baseStyles = StyleSheet.create({
   },
   red: {
     color: theme.colors.red,
-  },
-  burnBadge: {
-    marginLeft: 'auto',
-  },
-  burnBadgeText: {
-    fontSize: theme.fontSizes.sm,
-  },
-  doubleAgentBadge: {
-    marginLeft: 'auto',
-  },
-  doubleAgentBadgeText: {
-    fontSize: theme.fontSizes.sm,
-  },
-  dragHandle: {
-    marginLeft: 'auto',
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSizes.md,
-  },
-  lockBadge: {
-    marginLeft: 'auto',
-    fontSize: theme.fontSizes.sm,
   },
   standBtn: {
     backgroundColor: theme.colors.bgPrimary,

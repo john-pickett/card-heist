@@ -35,12 +35,7 @@ export const DISGUISE_BONUS_TIERS: { minOver: number; bonus: number }[] = [
 ];
 
 // Casino perks and crew
-export const DISGUISE_FALSE_ALARM_MS = 60_000;
-export const DISGUISE_TIME_FREEZE_MS = 15_000;
-export const DISGUISE_REHEARSAL_CARDS = 3;
 export const DISGUISE_KNUCKLES_PREVIEW = 5;
 export const DISGUISE_LANYARD_MULTIPLIER = 2;
 export const TUMBLER_BISHOP_MULTIPLIER = 2.5;
 // Deep Pockets: a safe banked with at least this many clicks moves one step further up its ladder
-export const DEEP_POCKETS_MIN_CLICKS = 3;
-export const CHASE_SCANNER_CARDS = 3;

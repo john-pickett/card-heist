@@ -11,7 +11,6 @@ import {
 } from 'react-native';
 import type { HostInstance } from 'react-native';
 import { useSneakInStore } from '../store/sneakInStore';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import {
   AreaId,
@@ -22,8 +21,10 @@ import {
 } from '../types/sneakin';
 import { SneakInHelpModal } from '../components/SneakInHelpModal';
 import { BuffChipBar, BuffChip } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal, BuffInfo } from '../components/BuffInfoModal';
-import { MARKET_ITEMS } from '../data/marketItems';
+import { perkChip, perkInfo } from '../utils/buffInfo';
 import { crewMembers } from '../data/crew';
 import { useCardSound } from '../hooks/useCardSound';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
@@ -165,32 +166,21 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
   const startTime = useSneakInStore(s => s.startTime);
   const endTime = useSneakInStore(s => s.endTime);
   const timeBonusMs = useSneakInStore(s => s.timeBonusMs);
-  const insideTipHint = useSneakInStore(s => s.insideTipHint);
-  const blueprintHint = useSneakInStore(s => s.blueprintHint);
   const knucklesHints = useSneakInStore(s => s.knucklesHints);
-  const freezeUntilMs = useSneakInStore(s => s.freezeUntilMs);
   const moveCard = useSneakInStore(s => s.moveCard);
   const returnAreaToHand = useSneakInStore(s => s.returnAreaToHand);
   const returnAllToHand = useSneakInStore(s => s.returnAllToHand);
   const timeoutGame = useSneakInStore(s => s.timeoutGame);
-  const { activateFalseAlarm, activateInsideTip, clearInsideTipHint, activatePeekBlueprint, clearBlueprintHint, activateTimeFreeze, endTimeFreeze, activateQuickFingers } = useSneakInStore.getState();
 
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
 
-  const { items: inventoryItems, removeItem } = useHeistInventory();
-
-  const falseAlarmQty = inventoryItems.find(e => e.itemId === 'false-alarm')?.quantity ?? 0;
-  const insideTipQty = inventoryItems.find(e => e.itemId === 'inside-tip')?.quantity ?? 0;
-  const timeFreezeQty = inventoryItems.find(e => e.itemId === 'time-freeze')?.quantity ?? 0;
-  const blueprintQty = inventoryItems.find(e => e.itemId === 'peek-blueprint')?.quantity ?? 0;
-  const quickFingersQty = inventoryItems.find(e => e.itemId === 'quick-fingers')?.quantity ?? 0;
   const bonusCutActive = useSneakInStore(s => s.bonusCutActive);
+  const quickFingersActive = useSneakInStore(s => s.quickFingersActive);
+  const dealPerkIds = [bonusCutActive && 'bonus-cut', quickFingersActive && 'quick-fingers'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds);
 
   const [helpVisible, setHelpVisible] = useState(false);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
-  const [pickingHintArea, setPickingHintArea] = useState(false);
-  const [pickingBlueprintArea, setPickingBlueprintArea] = useState(false);
-  const [pickingQuickFingersArea, setPickingQuickFingersArea] = useState(false);
   const { playTap } = useCardSound();
 
   // --- Screen-level drag state ---
@@ -257,26 +247,16 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
     if (phase !== 'playing') return;
     const interval = setInterval(() => {
       tick(n => n + 1);
-      const now = Date.now();
-      if (freezeUntilMs !== null && now >= freezeUntilMs) {
-        endTimeFreeze();
-        return;
-      }
-      if (!freezeUntilMs && startTime && now - startTime >= effectiveTotalMs) {
-        timeoutGame();
-      }
+      if (startTime && Date.now() - startTime >= effectiveTotalMs) timeoutGame();
     }, 100);
     return () => clearInterval(interval);
-  }, [phase, startTime, timeoutGame, effectiveTotalMs, freezeUntilMs, endTimeFreeze]);
+  }, [phase, startTime, timeoutGame, effectiveTotalMs]);
 
   useEffect(() => {
     scheduleMeasure();
   }, [areas, hand, scheduleMeasure]);
 
-  const isFrozen = freezeUntilMs !== null && Date.now() < freezeUntilMs;
-  const effectiveNow = isFrozen ? freezeUntilMs! - 15_000 : (endTime ?? Date.now());
-  const elapsedMs = startTime ? effectiveNow - startTime : 0;
-  const freezeRemainingMs = isFrozen ? Math.max(0, freezeUntilMs! - Date.now()) : 0;
+  const elapsedMs = startTime ? (endTime ?? Date.now()) - startTime : 0;
   const remainingMs = Math.max(0, effectiveTotalMs - elapsedMs);
   const solvedCount = areas.filter(a => a.isSolved).length;
 
@@ -369,24 +349,17 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
         <Text style={styles.title}>SNEAK IN</Text>
         <View style={[
           styles.timerBadge,
-          isFrozen ? styles.timerBadgeFrozen :
-            (remainingMs <= warningThresholdMs && styles.timerBadgeWarning),
-          !isFrozen && remainingMs <= dangerThresholdMs && styles.timerBadgeDanger,
+          remainingMs <= warningThresholdMs && styles.timerBadgeWarning,
+          remainingMs <= dangerThresholdMs && styles.timerBadgeDanger,
         ]}>
           <Text style={[
             styles.timerText,
-            isFrozen ? styles.timerTextFrozen :
-              (remainingMs <= warningThresholdMs && styles.timerTextWarning),
-            !isFrozen && remainingMs <= dangerThresholdMs && styles.timerTextDanger,
+            remainingMs <= warningThresholdMs && styles.timerTextWarning,
+            remainingMs <= dangerThresholdMs && styles.timerTextDanger,
           ]}>
-            {isFrozen ? `🧊 ${formatTime(elapsedMs)}` : formatTime(remainingMs)}
+            {formatTime(remainingMs)}
           </Text>
         </View>
-        {isFrozen && (
-          <View style={styles.freezeCountdownBadge}>
-            <Text style={styles.freezeCountdownText}>+{formatTime(freezeRemainingMs)}</Text>
-          </View>
-        )}
         <View style={styles.progressBadge}>
           <Text style={styles.progressText}>{solvedCount}/4</Text>
         </View>
@@ -397,19 +370,15 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
 
       {(() => {
         const chips: BuffChip[] = [];
-        if (insideTipQty > 0) chips.push({ id: 'inside-tip', icon: '🕵️', initials: 'IT', isActive: pickingHintArea, isPassive: false, isDisabled: false, onPress: () => setPickingHintArea(v => !v) });
-        if (falseAlarmQty > 0) chips.push({ id: 'false-alarm', icon: '🚨', initials: 'FA', isActive: false, isPassive: false, isDisabled: false, onPress: () => { activateFalseAlarm(); removeItem('false-alarm'); } });
-        if (timeFreezeQty > 0) chips.push({ id: 'time-freeze', icon: '🧊', initials: 'TF', isActive: false, isPassive: false, isDisabled: isFrozen, onPress: () => { if (!isFrozen) { activateTimeFreeze(); removeItem('time-freeze'); } } });
-        if (blueprintQty > 0) chips.push({ id: 'peek-blueprint', icon: '🗺️', initials: 'PB', isActive: pickingBlueprintArea, isPassive: false, isDisabled: false, onPress: () => setPickingBlueprintArea(v => !v) });
-        if (quickFingersQty > 0) chips.push({ id: 'quick-fingers', icon: '🖐️', initials: 'QF', isActive: pickingQuickFingersArea, isPassive: false, isDisabled: false, onPress: () => setPickingQuickFingersArea(v => !v) });
-        if (bonusCutActive) chips.push({ id: 'bonus-cut', icon: '💰', initials: 'BC', isActive: true, isPassive: true, isDisabled: false });
+        if (bonusCutActive) chips.push(perkChip('bonus-cut'));
+        if (quickFingersActive) chips.push(perkChip('quick-fingers'));
         if (contact.chip) chips.push(contact.chip);
         if (activeHeistCrew.includes('knuckles')) chips.push({ id: 'knuckles', icon: '🤜', initials: 'KN', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (activeHeistCrew.includes('tico')) chips.push({ id: 'tico', icon: '⏱️', initials: 'TC', isActive: true, isPassive: true, isDisabled: false, isCrew: true });
         if (chips.length === 0) return null;
         return (
           <View style={styles.buffChipBarWrapper}>
-            <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />
+            <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />
           </View>
         );
       })()}
@@ -542,23 +511,9 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
                     </View>
                   )}
 
-                  {insideTipHint && insideTipHint.areaId === area.id && !area.isSolved && (
-                    <View style={styles.hintGhostOverlay} pointerEvents="none">
-                      <View style={[styles.hintGhostCard, styles.hintGhostCardGold]}>
-                        <Text style={[styles.hintGhostRank, RED_SUITS.has(insideTipHint.card.card.suit) && styles.hintGhostTextRed]}>
-                          {insideTipHint.card.card.rank}
-                        </Text>
-                        <Text style={[styles.hintGhostSuit, RED_SUITS.has(insideTipHint.card.card.suit) && styles.hintGhostTextRed]}>
-                          {SUIT_SYMBOL[insideTipHint.card.card.suit]}
-                        </Text>
-                      </View>
-                    </View>
-                  )}
-
                   {knucklesHints?.[area.id] != null &&
                     area.isUnlocked &&
-                    !area.isSolved &&
-                    insideTipHint?.areaId !== area.id && (
+                    !area.isSolved && (
                     <View style={styles.hintGhostOverlay} pointerEvents="none">
                       <View style={[styles.hintGhostCard, styles.hintGhostCardGold]}>
                         <Text style={[styles.hintGhostRank, RED_SUITS.has(knucklesHints[area.id]!.card.suit) && styles.hintGhostTextRed]}>
@@ -571,19 +526,6 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
                     </View>
                   )}
 
-                  {blueprintHint && blueprintHint.areaId === area.id && !area.isSolved && (
-                    <View style={styles.hintGhostOverlay} pointerEvents="none">
-                      {blueprintHint.cards.map(bc => {
-                        const red = RED_SUITS.has(bc.card.suit);
-                        return (
-                          <View key={bc.instanceId} style={[styles.hintGhostCard, styles.hintGhostCardBlue]}>
-                            <Text style={[styles.hintGhostRank, red && styles.hintGhostTextRed]}>{bc.card.rank}</Text>
-                            <Text style={[styles.hintGhostSuit, red && styles.hintGhostTextRed]}>{SUIT_SYMBOL[bc.card.suit]}</Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                  )}
                 </View>
               );
             })}
@@ -661,96 +603,12 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
         </View>
       </View>
 
-      {pickingBlueprintArea && (
-        <View style={styles.hintPickerOverlay}>
-          <Text style={styles.hintPickerTitle}>Choose an area to reveal all cards:</Text>
-          {AREA_IDS.map(areaId => (
-            <TouchableOpacity
-              key={areaId}
-              style={styles.hintPickerCard}
-              onPress={() => {
-                activatePeekBlueprint(areaId);
-                removeItem('peek-blueprint');
-                setPickingBlueprintArea(false);
-              }}
-            >
-              <Text style={styles.hintPickerCardIcon}>{AREA_ICONS[areaId]}</Text>
-              <Text style={styles.hintPickerCardLabel}>{AREA_LABELS[areaId]}</Text>
-            </TouchableOpacity>
-          ))}
-          <TouchableOpacity
-            style={[styles.hintPickerCard, styles.hintPickerCancel]}
-            onPress={() => setPickingBlueprintArea(false)}
-          >
-            <Text style={styles.hintPickerCancelText}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {pickingHintArea && (
-        <View style={styles.hintPickerOverlay}>
-          <Text style={styles.hintPickerTitle}>Choose an area to reveal a hint:</Text>
-          {AREA_IDS.map(areaId => (
-            <TouchableOpacity
-              key={areaId}
-              style={styles.hintPickerCard}
-              onPress={() => {
-                activateInsideTip(areaId);
-                removeItem('inside-tip');
-                setPickingHintArea(false);
-              }}
-            >
-              <Text style={styles.hintPickerCardIcon}>{AREA_ICONS[areaId]}</Text>
-              <Text style={styles.hintPickerCardLabel}>{AREA_LABELS[areaId]}</Text>
-            </TouchableOpacity>
-          ))}
-          <TouchableOpacity
-            style={[styles.hintPickerCard, styles.hintPickerCancel]}
-            onPress={() => setPickingHintArea(false)}
-          >
-            <Text style={styles.hintPickerCancelText}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
-      {pickingQuickFingersArea && (
-        <View style={styles.hintPickerOverlay}>
-          <Text style={styles.hintPickerTitle}>Choose an area to instantly solve:</Text>
-          {AREA_IDS.map(areaId => (
-            <TouchableOpacity
-              key={areaId}
-              style={styles.hintPickerCard}
-              onPress={() => {
-                activateQuickFingers(areaId);
-                removeItem('quick-fingers');
-                setPickingQuickFingersArea(false);
-              }}
-            >
-              <Text style={styles.hintPickerCardIcon}>{AREA_ICONS[areaId]}</Text>
-              <Text style={styles.hintPickerCardLabel}>{AREA_LABELS[areaId]}</Text>
-            </TouchableOpacity>
-          ))}
-          <TouchableOpacity
-            style={[styles.hintPickerCard, styles.hintPickerCancel]}
-            onPress={() => setPickingQuickFingersArea(false)}
-          >
-            <Text style={styles.hintPickerCancelText}>Cancel</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
       <SneakInHelpModal visible={helpVisible} onClose={() => setHelpVisible(false)} />
       {buffInfoVisible && (() => {
-        const ACT_ONE_IDS = ['inside-tip', 'false-alarm', 'time-freeze', 'peek-blueprint', 'quick-fingers', 'bonus-cut'];
-        const INITIALS: Record<string, string> = { 'inside-tip': 'IT', 'false-alarm': 'FA', 'time-freeze': 'TF', 'peek-blueprint': 'PB', 'quick-fingers': 'QF', 'bonus-cut': 'BC' };
-        const ownedIds = new Set(inventoryItems.filter(e => e.quantity > 0).map(e => e.itemId));
-        const buffList: BuffInfo[] = MARKET_ITEMS
-          .filter(item =>
-            ACT_ONE_IDS.includes(item.id) &&
-            ownedIds.has(item.id) &&
-            (item.type !== 'perk' || bonusCutActive)
-          )
-          .map(item => ({ icon: item.icon, initials: INITIALS[item.id], name: item.title, effect: item.effect, label: item.type === 'perk' ? 'perk' as const : undefined }));
+        const buffList: BuffInfo[] = [
+          ...(bonusCutActive ? [perkInfo('bonus-cut')] : []),
+          ...(quickFingersActive ? [perkInfo('quick-fingers')] : []),
+        ];
         const CREW_CHIPS: { id: 'knuckles' | 'tico'; icon: string; initials: string }[] = [
           { id: 'knuckles', icon: '🤜', initials: 'KN' },
           { id: 'tico',     icon: '⏱️', initials: 'TC' },
@@ -809,6 +667,7 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
           />
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -850,10 +709,6 @@ const baseStyles = StyleSheet.create({
     backgroundColor: theme.colors.timerDangerBg,
     borderColor: theme.colors.errorRed,
   },
-  timerBadgeFrozen: {
-    backgroundColor: '#0d3d5c',
-    borderColor: '#4dd0e1',
-  },
   timerText: {
     color: theme.colors.textGreen,
     fontSize: theme.fontSizes.base,
@@ -865,23 +720,6 @@ const baseStyles = StyleSheet.create({
   },
   timerTextDanger: {
     color: theme.colors.errorRed,
-  },
-  timerTextFrozen: {
-    color: '#4dd0e1',
-  },
-  freezeCountdownBadge: {
-    backgroundColor: '#0d3d5c',
-    borderRadius: theme.radii.r8,
-    paddingHorizontal: theme.spacing.xs,
-    paddingVertical: theme.spacing.xs,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: '#4dd0e1',
-  },
-  freezeCountdownText: {
-    color: '#4dd0e1',
-    fontSize: theme.fontSizes.s,
-    fontWeight: theme.fontWeights.bold,
-    fontVariant: ['tabular-nums'],
   },
   progressBadge: {
     backgroundColor: theme.colors.bgPanel,
@@ -1271,7 +1109,7 @@ const baseStyles = StyleSheet.create({
     marginLeft: theme.spacing.two,
   },
 
-  // Hint ghost card overlay shown in the area when inside-tip or peek-blueprint is active
+  // Knuckles' hint card, shown as a ghost in its area
   hintGhostOverlay: {
     position: 'absolute',
     top: 0,
@@ -1301,10 +1139,6 @@ const baseStyles = StyleSheet.create({
     borderColor: theme.colors.gold,
     shadowColor: theme.colors.gold,
   },
-  hintGhostCardBlue: {
-    borderColor: '#4dd0e1',
-    shadowColor: '#4dd0e1',
-  },
   hintGhostRank: {
     color: theme.colors.textPrimary,
     fontSize: 20,
@@ -1321,55 +1155,5 @@ const baseStyles = StyleSheet.create({
   },
 
   // Full-screen overlay for Inside Tip area picker
-  hintPickerOverlay: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0,0,0,0.78)',
-    zIndex: 200,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
-    padding: theme.spacing.md,
-  },
-  hintPickerTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSizes.md,
-    fontWeight: theme.fontWeights.bold,
-    marginBottom: theme.spacing.sm,
-    textAlign: 'center',
-  },
-  hintPickerCard: {
-    backgroundColor: theme.colors.bgPanel,
-    borderRadius: theme.radii.xl,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.ten,
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    borderWidth: theme.borderWidths.medium,
-    borderColor: theme.colors.borderMedium,
-  },
-  hintPickerCardIcon: {
-    fontSize: theme.fontSizes.lg,
-  },
-  hintPickerCardLabel: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSizes.base,
-    fontWeight: theme.fontWeights.bold,
-  },
-  hintPickerCancel: {
-    borderColor: theme.colors.borderSubtle,
-    justifyContent: 'center',
-    marginTop: theme.spacing.sm,
-  },
-  hintPickerCancelText: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSizes.base,
-    fontWeight: theme.fontWeights.medium,
-  },
 
 });

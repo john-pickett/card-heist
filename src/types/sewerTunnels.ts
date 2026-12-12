@@ -24,13 +24,6 @@ export interface SewerMove {
 
 export type SewerPhase = 'playing' | 'won' | 'lost';
 
-export interface SewerSnapshot {
-  board: SewerBoard;
-  policeSteps: number;
-  smokeMovesLeft: number;
-  movesMade: number;
-}
-
 export interface SewerTunnelsState {
   phase: SewerPhase;
   board: SewerBoard;
@@ -45,9 +38,11 @@ export interface SewerTunnelsState {
   closestGap: number;
   // Smoke Bomb: this many more moves don't count for the police
   smokeMovesLeft: number;
-  // Flashlight: the board before each of the last few moves
-  history: SewerSnapshot[];
-  stormDrainActive: boolean;
+  smokeBombActive: boolean;
+  ratBaitActive: boolean;
+  // Rat Bait hasn't fired yet
+  ratBaitReady: boolean;
+  // A perk that just fired, until the next move
   ratKingActive: boolean;
   fingersActive: boolean;
 }
@@ -55,10 +50,4 @@ export interface SewerTunnelsState {
 export interface SewerTunnelsActions {
   initGame: (activeCrewIds?: string[], selectedPerkIds?: string[]) => void;
   makeMove: (move: SewerMove) => boolean;
-  activateFlashlight: () => boolean;
-  activateRatBait: () => boolean;
-  activateCrowbar: (instanceId: string) => boolean;
-  activateFalseTrail: () => boolean;
-  activateSmokeBomb: () => boolean;
-  activateExMachina: () => boolean;
 }

@@ -2,7 +2,7 @@ import { AccountSnapshot, goldIsIdle } from './idleGold';
 import { bankrollStake } from '../utils/bankroll';
 import { crewMembers } from '../data/crew';
 import { buildRunConfig, getLocation, isLocationPlayable, LOCATIONS, mintRunConfig, openLocations } from '../data/locations';
-import { MARKET_ITEMS, MARKET_TIER_IDS } from '../data/marketItems';
+import { MARKET_ITEMS, MARKET_TIER_IDS, NOTARY_OFFER_SLOTS } from '../data/marketItems';
 import { isCrewAvailable, useCrewStore } from '../store/crewStore';
 import { useHideoutStore } from '../store/hideoutStore';
 import { bestOpenLocation } from '../utils/tips';
@@ -30,11 +30,12 @@ import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
 import { crewMet, crewWorksIn, hideoutOpen, hideoutOwned, hideoutPrice } from '../utils/crewRules';
 import { featureReleased } from '../constants/release';
-import { blackMarketOpen, itemForSale, marketTierOpen, perkPrice } from '../utils/marketRules';
+import { blackMarketOpen, heistShopItems, marketTierOpen, notaryOffer, perkPrice } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
 import { ActVariants, MintJob, RunConfig } from '../types/location';
 import { getJobModifier } from '../data/jobModifiers';
 import { mintRerollPrice } from '../utils/mintJob';
+import { FIXERS_CALL_PRICE, SCOUT_THE_JOB_PRICE } from '../constants/mintBalance';
 import { MintJobValues, mintJobValue, mintJobValuesFrom, MintRerollPolicy } from './mintJobs';
 
 function locationVariants(id: LocationId): GameVariantId[] {
@@ -42,43 +43,29 @@ function locationVariants(id: LocationId): GameVariantId[] {
   return [...act1, ...act2, ...act3];
 }
 
-// The Act 2 bots never use Inside Switch, so the shopper never buys it.
-export const UNMODELED_ITEMS = ['inside-switch'];
-
+// How the shopper ranks the Notary's picks: roughly gold per heist from the roi runs, strongest first
 export const DEFAULT_ITEM_PRIORITY = [
+  'rat-bait',
   'bonus-cut',
-  'all-in',
-  'offshore-account',
-  'fuzzy-math',
-  'smoke-bomb',
-  'false-trail',
-  'ex-machina',
-  'burn-evidence',
-  'double-agent',
-  'false-alarm',
-  'time-freeze',
-  'peek-blueprint',
-  'inside-tip',
-  'quick-fingers',
-  'soft-gloves',
-  'penlight',
   'paste-swap',
-  'loupe',
-  'second-draw',
-  'parkour',
-  'banana-peel',
+  'smoke-bomb',
+  'code-book',
+  'smudge-powder',
+  'nitro',
   'fire-escape',
   'wild-card',
-  // Casino: Rehearsal, Forged Papers and the Police Scanner are left out because the bots can't use what they show
-  'vip-lanyard',
-  'second-look',
-  'feather-touch',
-  'deep-pockets',
-  'stethoscope',
   'spare-pick',
-  'nitro',
-  'fake-plates',
-  'shortcut',
+  'all-in',
+  'feather-touch',
+  'head-start',
+  'ex-machina',
+  'fuzzy-math',
+  'false-trail',
+  'vip-lanyard',
+  'bypass-loop',
+  'second-draw',
+  'penlight',
+  'quick-fingers',
 ];
 
 // Crew are hired once met on the Notoriety ladder; specialists come last.
@@ -111,7 +98,6 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
   });
   useSettingsStore.setState({
     blackMarketIntroSeen: false,
-    blackMarketUnlockedStorySeen: false,
     hideoutIntroSeen: false,
   });
 }
@@ -186,10 +172,10 @@ export function runRoi(params: {
   const pool = locationVariants(locationId ?? 'bank');
   for (const item of MARKET_ITEMS) {
     const cost = perkPrice(item);
-    if (UNMODELED_ITEMS.includes(item.id) || cost === null) continue;
+    if (cost === null) continue;
     if (!item.variants.some(v => pool.includes(v))) continue;
     const results = runFresh({ profile, runs, seed, clock, locationId, loadout: { crew: [], inventory: { [item.id]: 1 } } });
-    const used = results.filter(r => r.toolsUsed.includes(item.id) || r.perksSelected.includes(item.id));
+    const used = results.filter(r => r.perksSelected.includes(item.id));
     const useRate = used.length / runs;
     const delta = mean(results.map(r => r.payoutGold)) - basePayout;
     const goldPerUse = useRate > 0 ? delta / useRate : null;
@@ -277,7 +263,9 @@ export function runRoi(params: {
 // ─── Progression mode ────────────────────────────────────────────────────────
 
 export interface ShopPolicy {
+  // Share of banked gold the shopper will spend on the Notary's picks before a heist
   consumableBudgetFraction: number;
+  // Picks bought in this order; a pick not listed is never bought
   itemPriority: string[];
   crewPriority: CrewMemberId[];
   obolPolicy: ObolPolicy;
@@ -329,6 +317,8 @@ export interface CampaignResult {
   spend: { consumables: number; crew: number; locationFees: number; mintRerolls: number; hideout: number; cosmetics: number };
   mint: { jobs: number; rerolls: number; fixerCalls: number; scouts: number };
   itemsBought: Record<string, number>;
+  // Perks the Notary offered at Gear Up, and how many the shopper bought
+  offers: { shown: number; bought: number };
   heistsByLocation: Partial<Record<LocationId, number>>;
   xp: number[];
   levels: number[];
@@ -424,24 +414,31 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
       buyCosmetics(campaign, reserve);
     }
   }
+}
 
-  if (!marketOpen) return;
+// Gear Up: the Notary offers a few perks for tonight's games; buy the ones the policy ranks, within budget
+function buyNotaryOffer(policy: ShopPolicy, campaign: CampaignResult, run: ActVariants, random: () => number): void {
+  const level = levelForXp(useNotorietyStore.getState().xp);
+  const packed = useInventoryStore.getState().items.filter(e => e.quantity > 0).map(e => e.itemId);
+  const offer = notaryOffer(heistShopItems(MARKET_ITEMS, run, level), packed, NOTARY_OFFER_SLOTS, random);
+  campaign.offers.shown += offer.length;
   const bench = benchOpen(useHideoutStore.getState().roomTiers);
   let budget = Math.floor(availableGold() * policy.consumableBudgetFraction);
-  for (const id of policy.itemPriority) {
-    const item = MARKET_ITEMS.find(i => i.id === id);
-    const cost = item ? perkPrice(item) : null;
-    if (!item || cost === null) continue;
-    if (!itemForSale(item, level)) continue;
-    const owned = useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
-    if (owned || cost > budget) continue;
+  const ranked = [...offer]
+    .filter(item => policy.itemPriority.includes(item.id))
+    .sort((a, b) => policy.itemPriority.indexOf(a.id) - policy.itemPriority.indexOf(b.id));
+  for (const item of ranked) {
+    const cost = perkPrice(item);
+    if (cost === null) continue;
     // The Bench counts as its discount only: buying in packs would change how the bot stocks up, not what the room is worth
-    const paid = bench && !item.locationIds ? Math.round(benchPackPrice(cost) / BENCH_PACK_SIZE) : cost;
+    const paid = bench ? Math.round(benchPackPrice(cost) / BENCH_PACK_SIZE) : cost;
+    if (paid > budget) continue;
     spend(paid);
     budget -= paid;
+    campaign.offers.bought++;
     campaign.spend.consumables += paid;
-    campaign.itemsBought[id] = (campaign.itemsBought[id] ?? 0) + 1;
-    useInventoryStore.getState().addItem(id);
+    campaign.itemsBought[item.id] = (campaign.itemsBought[item.id] ?? 0) + 1;
+    useInventoryStore.getState().addItem(item.id);
   }
 }
 
@@ -540,12 +537,13 @@ export function takeMintJob(
   const counts = { rerolls: 0, fixerCalls: 0, scouts: 0 };
   store().ensureJob(random);
   if (policy && values) {
+    const affords = (price: number) => price <= policy.maxPrice && availableGold() - fee >= price;
     while (mintJobValue(store().job!, values) < policy.rerollBelow) {
-      if (store().callFixer(random)) {
+      if (policy.fixer !== false && affords(FIXERS_CALL_PRICE) && store().callFixer(random)) {
         counts.fixerCalls++;
         continue;
       }
-      if (store().scoutAct(weakestAct(store().job!, values), random)) {
+      if (policy.scout !== false && affords(SCOUT_THE_JOB_PRICE) && store().scoutAct(weakestAct(store().job!, values), random)) {
         counts.scouts++;
         continue;
       }
@@ -589,6 +587,7 @@ export function runCampaign(params: {
     spend: { consumables: 0, crew: 0, locationFees: 0, mintRerolls: 0, hideout: 0, cosmetics: 0 },
     mint: { jobs: 0, rerolls: 0, fixerCalls: 0, scouts: 0 },
     itemsBought: {},
+    offers: { shown: 0, bought: 0 },
     heistsByLocation: {},
     xp: [],
     levels: [],
@@ -629,11 +628,14 @@ export function runCampaign(params: {
       campaign.bankroll.staked += stake;
     }
     campaign.heistsByLocation[heistLocation] = (campaign.heistsByLocation[heistLocation] ?? 0) + 1;
+    const run = mint ? mintRunConfig(mint.job) : buildRunConfig(heistLocation, () => 0);
+    // Own RNG stream so the Notary's picks never shift the heist seeds
+    buyNotaryOffer(policy, campaign, run, mulberry32(deriveSeed(seed, 300_000 + h)));
     const { tip } = useTipStore.getState();
     if (tip?.locationId === heistLocation) campaign.tips.taken++;
     const inventoryBefore = inventoryCounts();
     const result = runHeist({
-      profile, crew: pickCrew(policy, mint ? mintRunConfig(mint.job) : buildRunConfig(heistLocation, () => 0)), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy, tip,
+      profile, crew: pickCrew(policy, run), seed: deriveSeed(seed, h), clock, locationId: heistLocation, obolPolicy: policy.obolPolicy, tip,
       ...(mint ? { job: mint.job, rerollGold: mint.rerollGold } : {}),
       ...(stake > 0 ? { bankroll: stake } : {}),
     });

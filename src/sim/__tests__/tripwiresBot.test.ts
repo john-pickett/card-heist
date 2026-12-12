@@ -51,15 +51,4 @@ describe('tripwiresBot', () => {
     const result = play({ strategy: 'greedy', actionMs: 5_000, missChance: 0 }, 3);
     expect(result.timedOut).toBe(true);
   });
-
-  test('the bot spends its tools', () => {
-    useInventoryStore.setState({
-      items: [
-        { itemId: 'thermal-goggles', quantity: 1 },
-        { itemId: 'false-alarm', quantity: 1 },
-      ],
-    });
-    const result = play({ strategy: 'greedy', actionMs: 3_000, missChance: 0 }, 5);
-    expect(result.toolsUsed).toEqual(expect.arrayContaining(['thermal-goggles', 'false-alarm']));
-  });
 });

@@ -10,7 +10,10 @@ interface Props {
   item: MarketItemDefinition;
   price: number | null;
   owned: number;
+  // Which act and game the perk helps in tonight
+  helps?: string;
   canBuy: boolean;
+  buyLabel?: string;
   onBuy: () => void;
   // The Workshop's Bench: a 5-pack for the price of 4
   pack?: { price: number; canBuy: boolean; onBuy: () => void };
@@ -26,7 +29,7 @@ function LocationTag({ item }: { item: MarketItemDefinition }) {
   );
 }
 
-export function MarketItemCard({ item, price, owned, canBuy, onBuy, pack }: Props) {
+export function MarketItemCard({ item, price, owned, helps, canBuy, buyLabel = 'BUY', onBuy, pack }: Props) {
   return (
     <View style={styles.itemCard}>
       <View style={styles.itemHeader}>
@@ -34,7 +37,7 @@ export function MarketItemCard({ item, price, owned, canBuy, onBuy, pack }: Prop
           <Text style={styles.itemIcon}>{item.icon}</Text>
           <View style={styles.itemTitleWrap}>
             <Text style={styles.itemTitle}>{item.title}</Text>
-            <LocationTag item={item} />
+            {helps ? <Text style={styles.helps}>{helps}</Text> : <LocationTag item={item} />}
             <Text style={styles.itemCost}>
               {price === null ? 'Cost: TBD' : `${price.toLocaleString()} Gold`}
             </Text>
@@ -48,7 +51,7 @@ export function MarketItemCard({ item, price, owned, canBuy, onBuy, pack }: Prop
             activeOpacity={0.7}
           >
             <Text style={[styles.buyButtonText, !canBuy && styles.buyButtonTextDisabled]}>
-              BUY
+              {buyLabel}
             </Text>
           </TouchableOpacity>
           {pack && (
@@ -70,9 +73,7 @@ export function MarketItemCard({ item, price, owned, canBuy, onBuy, pack }: Prop
           <Text style={styles.itemEffect}>{item.effect}</Text>
         </View>
         <View style={styles.itemMeta}>
-          <Text style={[styles.typeBadge, item.type === 'tool' ? styles.typeBadgeTool : styles.typeBadgePerk]}>
-            {item.type === 'tool' ? 'TOOL' : 'PERK'}
-          </Text>
+          <Text style={[styles.typeBadge, styles.typeBadgePerk]}>PERK</Text>
           {owned > 0 && (
             <Text style={styles.ownedLabel}>Qty: {owned}</Text>
           )}
@@ -83,6 +84,12 @@ export function MarketItemCard({ item, price, owned, canBuy, onBuy, pack }: Prop
 }
 
 const styles = StyleSheet.create({
+  helps: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.xs,
+    fontWeight: theme.fontWeights.bold,
+    letterSpacing: 0.5,
+  },
   locationTag: {
     fontSize: theme.fontSizes.xs,
     fontWeight: theme.fontWeights.bold,
@@ -96,10 +103,6 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.two,
     borderRadius: theme.radii.xs,
     overflow: 'hidden',
-  },
-  typeBadgeTool: {
-    color: theme.colors.successTeal,
-    backgroundColor: 'rgba(26,188,156,0.12)',
   },
   typeBadgePerk: {
     color: theme.colors.gold,

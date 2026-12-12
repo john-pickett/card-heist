@@ -1,11 +1,8 @@
 import { create } from 'zustand';
 import {
-  DISGUISE_FALSE_ALARM_MS,
   DISGUISE_GRID_SIZE,
   DISGUISE_KNUCKLES_PREVIEW,
   DISGUISE_PASS_SCORE,
-  DISGUISE_REHEARSAL_CARDS,
-  DISGUISE_TIME_FREEZE_MS,
   DISGUISE_TIME_MS,
 } from '../constants/casinoBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
@@ -31,14 +28,12 @@ const INITIAL_STATE: DisguiseState = {
   startTime: null,
   endTime: null,
   timeBonusMs: 0,
-  freezeUntilMs: null,
   lines: [],
   score: 0,
   passScore: DISGUISE_PASS_SCORE,
   bonusCutActive: false,
   lanyardPending: false,
   lanyard: null,
-  rehearsalLeft: 0,
   knucklesActive: false,
   knucklesPreview: 0,
   velvetActive: false,
@@ -48,16 +43,12 @@ const INITIAL_STATE: DisguiseState = {
 const isActive = (phase: DisguiseState['phase']) => phase === 'idle' || phase === 'playing';
 
 export function disguiseRemainingMs(
-  state: Pick<DisguiseState, 'startTime' | 'timeBonusMs' | 'freezeUntilMs'>,
+  state: Pick<DisguiseState, 'startTime' | 'timeBonusMs'>,
   now: number,
 ): number {
   const total = DISGUISE_TIME_MS + state.timeBonusMs;
   if (state.startTime === null) return total;
-  let effectiveNow = now;
-  if (state.freezeUntilMs !== null) {
-    effectiveNow = now < state.freezeUntilMs ? state.freezeUntilMs - DISGUISE_TIME_FREEZE_MS : now - DISGUISE_TIME_FREEZE_MS;
-  }
-  return Math.max(0, total - (effectiveNow - state.startTime));
+  return Math.max(0, total - (now - state.startTime));
 }
 
 function scored(grid: DisguiseState['grid'], lanyard: DisguiseLineRef | null) {
@@ -117,7 +108,6 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
       deck: full ? state.deck : deck,
       current: full ? null : next,
       startTime: state.startTime ?? now,
-      rehearsalLeft: Math.max(0, state.rehearsalLeft - 1),
       // Lines score as they fill, so the running total is always on show
       ...scored(grid, state.lanyard),
       phase: full ? 'done' : 'playing',
@@ -131,56 +121,12 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
     set({ phase: 'timeout', endTime: startTime !== null ? startTime + DISGUISE_TIME_MS + timeBonusMs : Date.now() });
   },
 
-  activateFalseAlarm: () => {
-    if (!isActive(get().phase)) return false;
-    set({ timeBonusMs: get().timeBonusMs + DISGUISE_FALSE_ALARM_MS });
-    return true;
-  },
-
-  activateTimeFreeze: () => {
-    const { phase, freezeUntilMs } = get();
-    if (phase !== 'playing' || freezeUntilMs !== null) return false;
-    set({ freezeUntilMs: Date.now() + DISGUISE_TIME_FREEZE_MS });
-    return true;
-  },
-
-  endTimeFreeze: () => {
-    const { startTime, freezeUntilMs } = get();
-    if (freezeUntilMs === null) return;
-    set({ freezeUntilMs: null, startTime: startTime !== null ? startTime + DISGUISE_TIME_FREEZE_MS : null });
-  },
-
-  // The dealt card goes back in the shoe's discard and the next one comes up
-  activateSecondLook: () => {
-    const { phase, current, deck, rehearsalLeft } = get();
-    if (!isActive(phase) || !current || deck.length === 0) return false;
-    const [next, ...rest] = deck;
-    set({ current: next, deck: rest, rehearsalLeft: Math.max(0, rehearsalLeft - 1) });
-    return true;
-  },
-
   // Velvet's Sleight Glove: the next card goes to the bottom of the shoe
   activateSleightGlove: () => {
     const { phase, deck, gloveReady } = get();
     if (!gloveReady || !isActive(phase) || deck.length < 2) return false;
     const [next, ...rest] = deck;
     set({ deck: [...rest, next], gloveReady: false });
-    return true;
-  },
-
-  activateRehearsal: () => {
-    const { phase, rehearsalLeft, deck } = get();
-    if (!isActive(phase) || rehearsalLeft > 0 || deck.length === 0) return false;
-    set({ rehearsalLeft: Math.min(DISGUISE_REHEARSAL_CARDS, deck.length) });
-    return true;
-  },
-
-  // Forged Papers: two placed cards trade cells
-  swapCells: (a, b) => {
-    const { phase, grid, lanyard } = get();
-    if (!isActive(phase) || a === b || !grid[a] || !grid[b]) return false;
-    const swapped = grid.map((c, i) => (i === a ? grid[b] : i === b ? grid[a] : c));
-    set({ grid: swapped, ...scored(swapped, lanyard) });
     return true;
   },
 }));

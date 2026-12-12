@@ -31,7 +31,7 @@ function makeCard(rank: Rank, id: string, suit: Suit = 'spades') {
   return { rank, suit, id: `${rank}-${suit}-${id}` };
 }
 
-function makeVault(id: 0 | 1 | 2 | 3, target: 13 | 18 | 21 | 26 | 36 | 42 | 63): Vault {
+function makeVault(id: 0 | 1 | 2 | 3, target: 13 | 18 | 21 | 26 | 36 | 42): Vault {
   return { id, target, cards: [], sum: 0, isStood: false, isBusted: false, targetRevealed: true };
 }
 
@@ -49,11 +49,8 @@ function resetStore(overrides: Partial<ReturnType<typeof useReckoningStore.getSt
     aceOnes: 0,
     aceElevens: 0,
     firstExactVaultId: null,
-    preBuffPhase: null,
-    switchSource: null,
     fuzzyMathActive: false,
     deadlockActive: false,
-    offshoreAccountActive: false,
     allInActive: false,
     ...overrides,
   });

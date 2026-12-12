@@ -1,6 +1,6 @@
 import { Card } from './card';
 
-export type VaultTarget = 13 | 18 | 21 | 26 | 36 | 42 | 63;
+export type VaultTarget = 13 | 18 | 21 | 26 | 36 | 42;
 export type AceValue = 1 | 11;
 
 export interface VaultCard {
@@ -21,7 +21,7 @@ export interface Vault {
   wrench?: number;
 }
 
-export type ReckoningPhase = 'idle' | 'dealing' | 'assigning' | 'ace' | 'switch' | 'burn' | 'double-agent' | 'done';
+export type ReckoningPhase = 'idle' | 'dealing' | 'assigning' | 'ace' | 'done';
 
 export interface PendingAce {
   card: Card;
@@ -42,13 +42,10 @@ export interface ReckoningState {
   aceOnes: number;
   aceElevens: number;
   firstExactVaultId: 0 | 1 | 2 | 3 | null;
-  preBuffPhase: 'dealing' | 'assigning' | null;
-  switchSource: { vaultId: 0 | 1 | 2 | 3; instanceId: string } | null;
   fuzzyMathActive: boolean;
   deadlockActive: boolean;
   // Deadlock's Tension Wrench, unused this heist
   wrenchReady: boolean;
-  offshoreAccountActive: boolean;
   allInActive: boolean;
 }
 
@@ -59,14 +56,4 @@ export interface ReckoningActions {
   assignCard: (vaultId: 0 | 1 | 2 | 3) => void;
   chooseAceValue: (value: AceValue) => void;
   standVault: (vaultId: 0 | 1 | 2 | 3) => void;
-  activateInsideSwitch: () => void;
-  cancelInsideSwitch: () => void;
-  completeSwitchMove: (fromVaultId: 0 | 1 | 2 | 3, instanceId: string, toVaultId: 0 | 1 | 2 | 3) => void;
-  activateBurnEvidence: () => void;
-  cancelBurnEvidence: () => void;
-  burnVaultCard: (vaultId: 0 | 1 | 2 | 3, instanceId: string) => void;
-  burnCurrentCard: () => void;
-  activateDoubleAgent: () => void;
-  cancelDoubleAgent: () => void;
-  completeDoubleAgent: (vaultId: 0 | 1 | 2 | 3, instanceId: string) => void;
 }

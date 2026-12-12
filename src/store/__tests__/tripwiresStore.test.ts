@@ -1,8 +1,6 @@
 import {
   TRIPWIRES_CHAIN_POINTS,
   TRIPWIRES_CLEAR_POINTS_PER_SECOND,
-  TRIPWIRES_FALSE_ALARM_MS,
-  TRIPWIRES_TIME_FREEZE_MS,
   TRIPWIRES_TIME_MS,
 } from '../../constants/museumBalance';
 import { Rank, Suit } from '../../types/card';
@@ -38,8 +36,6 @@ function resetStore(overrides = {}) {
     startTime: null,
     endTime: null,
     timeBonusMs: 0,
-    freezeUntilMs: null,
-    heldCard: null,
     bypassActive: false,
     bonusCutActive: false,
     laceyActive: false,
@@ -127,59 +123,5 @@ describe('tripwiresStore', () => {
     s().timeoutGame();
     expect(s()).toMatchObject({ phase: 'timeout', chainPoints: TRIPWIRES_CHAIN_POINTS * 2, endTime: NOW });
     expect(s().clearCard(18)).toBe(false);
-  });
-
-  test('False Alarm adds time and Time Freeze holds the clock', () => {
-    resetStore({ phase: 'playing', startTime: NOW - 10_000 });
-    expect(s().activateFalseAlarm()).toBe(true);
-    expect(tripwiresRemainingMs(s(), NOW)).toBe(TRIPWIRES_TIME_MS + TRIPWIRES_FALSE_ALARM_MS - 10_000);
-    expect(s().activateTimeFreeze()).toBe(true);
-    expect(s().activateTimeFreeze()).toBe(false);
-    const held = tripwiresRemainingMs(s(), NOW + 5_000);
-    expect(held).toBe(tripwiresRemainingMs(s(), NOW));
-    s().endTimeFreeze();
-    expect(s().startTime).toBe(NOW - 10_000 + TRIPWIRES_TIME_FREEZE_MS);
-  });
-
-  test('Wire Cutters clear any uncovered card and leave the discard and chain alone', () => {
-    resetStore({ chain: 3 });
-    const top = s().discard[0];
-    expect(s().activateWireCutters(9)).toBe(false);
-    expect(s().activateWireCutters(26)).toBe(true);
-    expect(s().tableau[26]).toBeNull();
-    expect(s()).toMatchObject({ cleared: 1, chain: 3 });
-    expect(s().discard).toEqual([top]);
-  });
-
-  test('Thermal Goggles turn a whole peak face up', () => {
-    expect(s().activateThermalGoggles(1)).toBe(true);
-    for (const slot of peakSlots(1)) expect(s().faceUp[slot]).toBe(true);
-    expect(s().faceUp[0]).toBe(false);
-    expect(s().activateThermalGoggles(1)).toBe(false);
-  });
-
-  test('Spare Key sets the top discard aside and brings it back as a new chain', () => {
-    resetStore({ discard: [c('Kc'), c('5s')], chain: 4 });
-    expect(s().activateSpareKey()).toBe(true);
-    expect(s().heldCard?.card.rank).toBe('5');
-    expect(s().discard.map(x => x.card.rank)).toEqual(['K']);
-    expect(s().activateSpareKey()).toBe(false);
-    expect(s().returnSpareKey()).toBe(true);
-    expect(s().heldCard).toBeNull();
-    expect(s().discard.map(x => x.card.rank)).toEqual(['K', '5']);
-    expect(s()).toMatchObject({ chain: 0, chainPoints: TRIPWIRES_CHAIN_POINTS * 2 });
-  });
-
-  test('a held Spare Key card keeps the act going with nothing else to play', () => {
-    resetStore({ discard: [c('Kc'), c('5s')], stock: [] });
-    s().activateSpareKey();
-    expect(s().phase).toBe('idle');
-    s().returnSpareKey();
-    // The 5 is back on top and the 6h still matches
-    expect(s().phase).toBe('idle');
-  });
-
-  test('Spare Key needs a card under the top discard', () => {
-    expect(s().activateSpareKey()).toBe(false);
   });
 });

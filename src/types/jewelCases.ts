@@ -36,8 +36,6 @@ export interface JewelCasesState {
   deck: JewelCard[];
   cases: JewelCase[];
   caseIndex: number;
-  // Loupe: the next cards off the deck, in draw order
-  peekCards: JewelCard[] | null;
   pasteSwapActive: boolean;
   secondDrawActive: boolean;
   deadlockActive: boolean;
@@ -52,6 +50,5 @@ export interface JewelCasesActions {
   toggleHold: (cardIndex: number) => void;
   draw: () => void;
   nextCase: () => void;
-  activateLoupe: () => boolean;
   activateVelvetTray: () => boolean;
 }

@@ -58,7 +58,9 @@ function resetEscapeStore(overrides: Partial<ReturnType<typeof useEscapeStore.ge
     turnLog: [],
     lastPlayerAction: null,
     pendingPoliceAlertAction: null,
-    smokeBombActive: false,
+    pathLength: 7,
+    exMachinaActive: false,
+    falseTrailActive: false,
     fingersActive: false,
     ...overrides,
   });

@@ -34,15 +34,4 @@ describe('combinationBot', () => {
     expect(loot({ strategy: 'consistent', slipChance: 0 })).toBeGreaterThan(loot({ strategy: 'greens-only', slipChance: 0 }));
   });
 
-  test('the bot spends its tools on the richest vault', () => {
-    useInventoryStore.setState({
-      items: [
-        { itemId: 'uv-lamp', quantity: 1 },
-        { itemId: 'smudge-powder', quantity: 1 },
-        { itemId: 'practice-run', quantity: 1 },
-      ],
-    });
-    const result = play(SKILL_PROFILES.average.combination, 2);
-    expect(result.toolsUsed).toEqual(['uv-lamp', 'smudge-powder', 'practice-run']);
-  });
 });

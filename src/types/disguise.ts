@@ -30,7 +30,6 @@ export interface DisguiseState {
   startTime: number | null;
   endTime: number | null;
   timeBonusMs: number;
-  freezeUntilMs: number | null;
   lines: DisguiseLine[];
   score: number;
   // The score needed to pass; Sharp Eyes raises it
@@ -39,8 +38,6 @@ export interface DisguiseState {
   // VIP Lanyard: true until the player picks the line that scores double
   lanyardPending: boolean;
   lanyard: DisguiseLineRef | null;
-  // Rehearsal: how many of the upcoming cards are still on show
-  rehearsalLeft: number;
   knucklesActive: boolean;
   // How many opening cards Knuckles shows (0 without him)
   knucklesPreview: number;
@@ -56,11 +53,5 @@ export interface DisguiseActions {
   chooseLanyardLine: (line: DisguiseLineRef) => void;
   placeCard: (cell: number) => void;
   timeoutGame: () => void;
-  activateFalseAlarm: () => boolean;
-  activateTimeFreeze: () => boolean;
-  endTimeFreeze: () => void;
-  activateSecondLook: () => boolean;
   activateSleightGlove: () => boolean;
-  activateRehearsal: () => boolean;
-  swapCells: (a: number, b: number) => boolean;
 }

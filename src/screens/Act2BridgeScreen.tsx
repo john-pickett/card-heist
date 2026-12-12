@@ -47,7 +47,7 @@ export function Act2BridgeScreen({
   const safesRecord = act2Record?.variant === 'tumblers' ? act2Record : null;
   const combinationRecord = act2Record?.variant === 'combination' ? act2Record : null;
   const anyBuffActive =
-    vaultRecord?.allInActive || vaultRecord?.offshoreAccountActive || vaultRecord?.fuzzyMathActive || casesRecord?.pasteSwapActive || casesRecord?.secondDrawActive || combinationRecord?.codeBookActive;
+    vaultRecord?.allInActive || vaultRecord?.fuzzyMathActive || casesRecord?.pasteSwapActive || casesRecord?.secondDrawActive || combinationRecord?.codeBookActive;
 
   return (
     <View style={styles.screen}>
@@ -266,13 +266,6 @@ export function Act2BridgeScreen({
                 <Text style={styles.buffIcon}>🃏</Text>
                 <Text style={styles.buffLabel}>All In</Text>
                 <Text style={styles.buffDesc}>Double target for each vault</Text>
-              </View>
-            )}
-            {vaultRecord?.offshoreAccountActive && (
-              <View style={styles.buffRow}>
-                <Text style={styles.buffIcon}>🏦</Text>
-                <Text style={styles.buffLabel}>Offshore Account</Text>
-                <Text style={styles.buffDesc}>Unlock a new vault</Text>
               </View>
             )}
             {vaultRecord?.fuzzyMathActive && (

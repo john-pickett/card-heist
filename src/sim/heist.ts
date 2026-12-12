@@ -75,7 +75,6 @@ export interface HeistResult {
   run: RunConfig;
   crew: CrewMemberId[];
   perksSelected: string[];
-  toolsUsed: string[];
   // Showroom maps flips to placements and mismatches to backtracks
   act1: Act1BotResult & { elapsedMs: number | null; baseBonus: number; gold: number; totalMoves: number; tripped: boolean };
   act2: Act2BotResult & {
@@ -104,7 +103,7 @@ export interface HeistResult {
 function ownedPerks(act: MarketAct, variant: GameVariantId): string[] {
   const items = useInventoryStore.getState().items;
   return MARKET_ITEMS.filter(
-    item => item.type === 'perk' && item.act === act && itemWorksIn(item, variant) && items.some(e => e.itemId === item.id && e.quantity > 0),
+    item => item.act === act && itemWorksIn(item, variant) && items.some(e => e.itemId === item.id && e.quantity > 0),
   ).map(item => item.id);
 }
 
@@ -175,7 +174,6 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
           tripped: bot.tripped,
           placements: bot.flips,
           backtracks: bot.mismatches,
-          toolsUsed: bot.toolsUsed,
           elapsedMs: pay.elapsedMs,
           baseBonus: pay.baseBonus,
           gold: pay.timingBonus,
@@ -213,7 +211,6 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
           tripped: pay.spotted,
           placements: state.grid.filter(c => c !== null).length,
           backtracks: 0,
-          toolsUsed: bot.toolsUsed,
           elapsedMs: pay.elapsedMs,
           baseBonus: pay.baseBonus,
           gold: pay.timingBonus,
@@ -244,7 +241,6 @@ function playAct1Variant(variant: Act1VariantId, profile: SkillProfile, crew: Cr
           tripped: pay.spotted,
           placements: bot.cleared,
           backtracks: 0,
-          toolsUsed: bot.toolsUsed,
           elapsedMs: pay.elapsedMs,
           baseBonus: pay.baseBonus,
           gold: pay.timingBonus,
@@ -300,7 +296,6 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
           aceOnes: vault.aceOnes,
           aceElevens: vault.aceElevens,
           allInActive: vault.allInActive,
-          offshoreAccountActive: vault.offshoreAccountActive,
           fuzzyMathActive: vault.fuzzyMathActive,
           deadlockActive: vault.deadlockActive,
           bishopApplied: pay.bishopApplied,
@@ -324,7 +319,6 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
           cardsPlaced: bot.draws,
           manualStands: 0,
           forcedBusts: 0,
-          toolsUsed: bot.toolsUsed,
           gold: pay.score,
           exactHits: hands.filter(h => handRankIndex(h) >= handRankIndex('two-pair')).length,
           busts: pay.caseResults.filter(c => c.hand === 'nothing' && !c.nearMissPaid).length,
@@ -357,7 +351,6 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
           cardsPlaced: bot.calls,
           manualStands: 0,
           forcedBusts: 0,
-          toolsUsed: bot.toolsUsed,
           gold: pay.score,
           exactHits: bot.cracked,
           busts: bot.jammed,
@@ -376,7 +369,7 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
           deadlockActive: state.deadlockActive,
           bishopApplied: pay.bishopApplied,
           featherTouchActive: state.featherTouchActive,
-          deepPocketsActive: state.deepPocketsActive,
+          sparePickActive: state.sparePickActive,
         },
       };
     }
@@ -391,7 +384,6 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
           cardsPlaced: bot.guesses.reduce((a, b) => a + b, 0),
           manualStands: 0,
           forcedBusts: 0,
-          toolsUsed: bot.toolsUsed,
           gold: pay.score,
           exactHits: bot.withinPar,
           busts: state.vaults.length - bot.cracked,
@@ -421,7 +413,7 @@ function playAct2Variant(variant: Act2VariantId, profile: SkillProfile, crew: Cr
 function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, crew: CrewMemberId[], perks: string[]): Act3BotResult {
   switch (variant) {
     case 'escape':
-      useEscapeStore.getState().initGame();
+      useEscapeStore.getState().initGame(perks);
       return playAct3(profile.act3);
     case 'rooftop-run': {
       useRooftopStore.getState().initGame(perks);
@@ -434,7 +426,6 @@ function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, crew: Cr
         fourCardMelds: 0,
         discardTurns: bot.draws,
         cardsDiscarded: 0,
-        toolsUsed: bot.toolsUsed,
         hitTurnLimit: bot.hitTurnLimit,
       };
     }
@@ -448,7 +439,6 @@ function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, crew: Cr
         fourCardMelds: 0,
         discardTurns: 0,
         cardsDiscarded: 0,
-        toolsUsed: bot.toolsUsed,
         hitTurnLimit: false,
       };
     }
@@ -462,7 +452,6 @@ function playAct3Variant(variant: Act3VariantId, profile: SkillProfile, crew: Cr
         fourCardMelds: 0,
         discardTurns: 0,
         cardsDiscarded: 0,
-        toolsUsed: bot.toolsUsed,
         hitTurnLimit: false,
       };
     }
@@ -614,7 +603,6 @@ export function runHeist(params: {
     run,
     crew,
     perksSelected: [...act1Perks, ...act2Perks, ...act3Perks],
-    toolsUsed: [...act1.result.toolsUsed, ...act2.result.toolsUsed, ...act3Bot.toolsUsed, ...(retryAct3?.toolsUsed ?? [])],
     act1: act1.result,
     act2: act2.result,
     act3: act3Bot,

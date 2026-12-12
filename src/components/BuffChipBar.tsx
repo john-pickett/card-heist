@@ -1,5 +1,5 @@
-import React from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
 
@@ -17,9 +17,32 @@ export interface BuffChip {
 interface BuffChipBarProps {
   chips: BuffChip[];
   onInfoPress: () => void;
+  // A chip to pulse, e.g. a perk that just fired
+  pulseId?: string | null;
 }
 
-export function BuffChipBar({ chips, onInfoPress }: BuffChipBarProps) {
+const PULSE_MS = 260;
+const PULSE_TIMES = 3;
+
+function Pulse({ active, children }: { active: boolean; children: React.ReactNode }) {
+  const scale = useRef(new Animated.Value(1)).current;
+  useEffect(() => {
+    if (!active) return;
+    const beat = Animated.sequence([
+      Animated.timing(scale, { toValue: 1.25, duration: PULSE_MS, useNativeDriver: true }),
+      Animated.timing(scale, { toValue: 1, duration: PULSE_MS, useNativeDriver: true }),
+    ]);
+    const loop = Animated.loop(beat, { iterations: PULSE_TIMES });
+    loop.start();
+    return () => {
+      loop.stop();
+      scale.setValue(1);
+    };
+  }, [active, scale]);
+  return <Animated.View style={{ transform: [{ scale }] }}>{children}</Animated.View>;
+}
+
+export function BuffChipBar({ chips, onInfoPress, pulseId = null }: BuffChipBarProps) {
   const styles = useTableStyles(baseStyles, 'bank');
   if (chips.length === 0) return null;
 
@@ -29,21 +52,22 @@ export function BuffChipBar({ chips, onInfoPress }: BuffChipBarProps) {
         {chips.map(chip => {
           const tappable = !chip.isPassive && !chip.isDisabled;
           return (
-            <TouchableOpacity
-              key={chip.id}
-              onPress={tappable ? chip.onPress : undefined}
-              activeOpacity={tappable ? 0.7 : 1}
-              style={[
-                styles.chip,
-                chip.isCrew ? styles.chipCrew : chip.isActive && styles.chipActive,
-                chip.isDisabled && !chip.isActive && styles.chipDisabled,
-              ]}
-            >
-              <Text style={styles.chipIcon}>{chip.icon}</Text>
-              <Text style={[styles.chipText, chip.isActive && styles.chipTextActive]}>
-                {chip.initials}
-              </Text>
-            </TouchableOpacity>
+            <Pulse key={chip.id} active={chip.id === pulseId}>
+              <TouchableOpacity
+                onPress={tappable ? chip.onPress : undefined}
+                activeOpacity={tappable ? 0.7 : 1}
+                style={[
+                  styles.chip,
+                  chip.isCrew ? styles.chipCrew : chip.isActive && styles.chipActive,
+                  chip.isDisabled && !chip.isActive && styles.chipDisabled,
+                ]}
+              >
+                <Text style={styles.chipIcon}>{chip.icon}</Text>
+                <Text style={[styles.chipText, chip.isActive && styles.chipTextActive]}>
+                  {chip.initials}
+                </Text>
+              </TouchableOpacity>
+            </Pulse>
           );
         })}
       </View>

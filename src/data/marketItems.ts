@@ -1,130 +1,37 @@
 import { MarketItemDefinition, MarketTierId } from '../types/market';
 
 
-// Notoriety levels that open the market and its premium stock
+// Notoriety levels that open the Notary's Gear Up offers (the Black Market) and the second perk of each game
 export const BLACK_MARKET_LEVEL = 3;
 export const MARKET_TIER_LEVELS: Record<MarketTierId, number> = { tier1: 3, tier2: 5 };
 export const MARKET_TIER_IDS: MarketTierId[] = ['tier1', 'tier2'];
 
-export const FIXERS_CALL_ID = 'fixers-call';
-export const SCOUT_THE_JOB_ID = 'scout-the-job';
+// Perks the Notary offers before each heist
+export const NOTARY_OFFER_SLOTS = 2;
 
 export const MARKET_ITEMS: MarketItemDefinition[] = [
+  // Every Act One game
   {
-    id: FIXERS_CALL_ID,
-    act: 'The Job',
-    icon: '☎️',
-    title: "Fixer's Call",
-    flavor: 'Someone owes you. Tonight they pay up.',
-    effect: "A free rework of tonight's Mint job. Doesn't raise the rework price.",
-    cost: 300,
-    type: 'tool',
-    variants: [],
-    locationIds: ['mint'],
-  },
-  {
-    id: SCOUT_THE_JOB_ID,
-    act: 'The Job',
-    icon: '🎯',
-    title: 'Scout the Job',
-    flavor: 'A week of watching, for one better way in.',
-    effect: "Swap one act of tonight's Mint job for a different game. The heat rerolls if it was on that act.",
-    cost: 600,
-    type: 'tool',
-    variants: [],
-    locationIds: ['mint'],
-  },
-  {
-    id: 'inside-tip',
+    id: 'bonus-cut',
     act: 'Act One',
-    icon: '🕵️',
-    title: 'Inside Tip',
-    flavor: 'A leak from someone on the inside.',
-    effect: 'Reveal one card from an area.',
-    cost: 250,
-    type: 'tool',
-    variants: ['sneak-in']
+    icon: '💰',
+    title: 'Bonus Cut',
+    flavor: 'You negotiated better terms.',
+    effect: '2x your reward for Act One.',
+    cost: 150,
+    variants: ['sneak-in', 'showroom', 'disguise', 'tripwires'],
   },
+  // Bank
   {
-    id: 'false-alarm',
+    id: 'quick-fingers',
     act: 'Act One',
-    icon: '🚨',
-    title: 'False Alarm',
-    flavor: 'Authorities ignore the initial report.',
-    effect: 'Extend timer by one minute.',
-    cost: 300,
-    type: 'tool',
-    variants: ['sneak-in', 'showroom', 'disguise', 'tripwires']
-  },
-  {
-    id: 'inside-switch',
-    act: 'Act Two',
-    icon: '🧰',
-    title: 'Inside Switch',
-    flavor: 'Slide the cash to a better lockbox.',
-    effect: 'Move card from one vault to another.',
+    icon: '🖐️',
+    title: 'Quick Fingers',
+    flavor: 'Your skill with the tools feels effortless.',
+    effect: 'In Sneak In, the first area starts already solved.',
     cost: 350,
-    type: 'tool',
-    variants: ['crack-the-vaults']
-  },
-  {
-    id: 'burn-evidence',
-    act: 'Act Two',
-    icon: '🔥',
-    title: 'Burn the Evidence',
-    flavor: 'Card? What card?',
-    effect: 'Discard one card (drawn now or already played). At Tumblers, turn up the next card without a call.',
-    cost: 50,
-    type: 'tool',
-    variants: ['crack-the-vaults', 'tumblers']
-  },
-  {
-    id: 'false-trail',
-    act: 'Act Three',
-    icon: '🧭',
-    title: 'False Trail',
-    flavor: 'Can this be right?',
-    effect: 'Move police back one step. In The Chase, take back one police trick. In Sewer Tunnels, the police fall back one section.',
-    cost: 100,
-    type: 'tool',
-    variants: ['escape', 'rooftop-run', 'the-chase', 'sewer-tunnels']
-  },
-  // Premium tier 1
-  {
-    id: 'time-freeze',
-    act: 'Act One',
-    icon: '🧊',
-    title: 'Time Freeze',
-    flavor: 'Time pauses as you focus on the task.',
-    effect: 'Pause the timer for 15 seconds.',
-    cost: 250,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['sneak-in', 'showroom', 'disguise', 'tripwires']
-  },
-  {
-    id: 'peek-blueprint',
-    act: 'Act One',
-    icon: '🗺️',
-    title: 'Peek the Blueprint',
-    flavor: 'You get a quick glance at the security layout.',
-    effect: 'Reveal both cards from an area.',
-    cost: 300,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['sneak-in']
-  },
-  {
-    id: 'double-agent',
-    act: 'Act Two',
-    icon: '🎭',
-    title: 'Double Agent',
-    flavor: 'The ace plays both sides.',
-    effect: 'Toggle the value of an Ace between 1 and 11.',
-    cost: 100,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['crack-the-vaults']
+    premiumTierId: 'tier2',
+    variants: ['sneak-in'],
   },
   {
     id: 'fuzzy-math',
@@ -134,58 +41,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: "The accountant's flexible with the numbers.",
     effect: 'Landing up to 3 over the target still counts as exact (e.g. 18 accepts 18–21).',
     cost: 100,
-    premiumTierId: 'tier1',
-    type: 'perk',
-    variants: ['crack-the-vaults']
-  },
-  {
-    id: 'smoke-bomb',
-    act: 'Act Three',
-    icon: '💨',
-    title: 'Smoke Bomb',
-    flavor: "Where'd they go?",
-    effect: 'Make police skip their next turn (does not apply to alert level move). In The Chase, the next trick they win does not count. In Sewer Tunnels, your next 4 moves do not count.',
-    cost: 100,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['escape', 'rooftop-run', 'the-chase', 'sewer-tunnels']
-  },
-  // Premium tier 2
-  {
-    id: 'quick-fingers',
-    act: 'Act One',
-    icon: '🖐️',
-    title: 'Quick Fingers',
-    flavor: 'Your skill with the tools feels effortless.',
-    effect: 'Instantly lock in one correct area without playing cards.',
-    cost: 350,
-    premiumTierId: 'tier2',
-    type: 'tool',
-    variants: ['sneak-in']
-  },
-  {
-    id: 'bonus-cut',
-    act: 'Act One',
-    icon: '💰',
-    title: 'Bonus Cut',
-    flavor: 'You negotiated better terms.',
-    effect: '2x your reward for Act One.',
-    cost: 150,
-    premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['sneak-in', 'showroom', 'disguise', 'tripwires']
-  },
-  {
-    id: 'offshore-account',
-    act: 'Act Two',
-    icon: '🏝️',
-    title: 'Offshore Account',
-    flavor: "Nobody checks the fourth drawer.",
-    effect: 'Open a new, fourth vault with a target and value of 42.',
-    cost: 150,
-    premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['crack-the-vaults']
+    variants: ['crack-the-vaults'],
   },
   {
     id: 'all-in',
@@ -193,11 +49,20 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🎰',
     title: 'All In',
     flavor: 'Go big or go home.',
-    effect: 'Double the target for all vaults. The Offshore Account vault rises to 63.',
+    effect: 'Double the target for all vaults.',
     cost: 200,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['crack-the-vaults']
+    variants: ['crack-the-vaults'],
+  },
+  {
+    id: 'false-trail',
+    act: 'Act Three',
+    icon: '🧭',
+    title: 'False Trail',
+    flavor: 'Can this be right?',
+    effect: 'In the Escape, the police start one step further back.',
+    cost: 100,
+    variants: ['escape'],
   },
   {
     id: 'ex-machina',
@@ -205,11 +70,10 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🪄',
     title: 'Ex Machina',
     flavor: 'A little extra help.',
-    effect: 'Jump forward one step towards the exit. In The Chase, win a free trick. In Sewer Tunnels, clear one section for free.',
+    effect: 'In the Escape, you start one step closer to the exit.',
     cost: 150,
     premiumTierId: 'tier2',
-    type: 'tool',
-    variants: ['escape', 'rooftop-run', 'the-chase', 'sewer-tunnels']
+    variants: ['escape'],
   },
   // Jewelry Store
   {
@@ -218,55 +82,9 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🔦',
     title: 'Penlight',
     flavor: 'A quick sweep across the display trays.',
-    effect: 'Flash every unmatched Showroom card for a moment.',
+    effect: 'Every Showroom card flashes face up for a moment when the deal lands.',
     cost: 150,
-    type: 'tool',
-    variants: ['showroom']
-  },
-  {
-    id: 'loupe',
-    act: 'Act Two',
-    icon: '🔍',
-    title: 'Loupe',
-    flavor: 'A jeweler sees what is coming.',
-    effect: 'See the next five cards before you draw at the Jewel Cases.',
-    cost: 300,
-    type: 'tool',
-    variants: ['jewel-cases']
-  },
-  {
-    id: 'wild-card',
-    act: 'Act Three',
-    icon: '🎴',
-    title: 'Wild Card',
-    flavor: 'Always keep an eight up your sleeve.',
-    effect: 'Add a wild 8 to your Rooftop Run hand.',
-    cost: 400,
-    type: 'tool',
-    variants: ['rooftop-run']
-  },
-  {
-    id: 'fire-escape',
-    act: 'Act Three',
-    icon: '🪜',
-    title: 'Fire Escape',
-    flavor: 'Duck out of sight for a beat.',
-    effect: 'On the Rooftop Run, draw until you can play, without raising the alert.',
-    cost: 300,
-    type: 'tool',
-    variants: ['rooftop-run']
-  },
-  {
-    id: 'soft-gloves',
-    act: 'Act One',
-    icon: '🧤',
-    title: 'Soft Gloves',
-    flavor: 'Not a fingerprint, not a sound.',
-    effect: 'Your first three Showroom mismatches do not raise the alarm.',
-    cost: 200,
-    premiumTierId: 'tier1',
-    type: 'perk',
-    variants: ['showroom']
+    variants: ['showroom'],
   },
   {
     id: 'second-draw',
@@ -276,21 +94,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     flavor: 'Swap the paste back before anyone looks.',
     effect: 'Every Jewel Case gets two draws instead of one.',
     cost: 350,
-    premiumTierId: 'tier1',
-    type: 'perk',
-    variants: ['jewel-cases']
-  },
-  {
-    id: 'banana-peel',
-    act: 'Act Three',
-    icon: '🍌',
-    title: 'Banana Peel',
-    flavor: 'The oldest trick on any rooftop.',
-    effect: 'The police slide back a roof and lose their next turn.',
-    cost: 400,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['rooftop-run']
+    variants: ['jewel-cases'],
   },
   {
     id: 'paste-swap',
@@ -301,126 +105,30 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     effect: 'Deuces are wild in every Jewel Case.',
     cost: 650,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['jewel-cases']
+    variants: ['jewel-cases'],
   },
   {
-    id: 'parkour',
+    id: 'fire-escape',
     act: 'Act Three',
-    icon: '🤸',
-    title: 'Parkour',
-    flavor: 'Two rooftops in one leap.',
-    effect: 'On the Rooftop Run, play a pair of the same rank at once to move two steps.',
+    icon: '🪜',
+    title: 'Fire Escape',
+    flavor: 'Duck out of sight for a beat.',
+    effect: 'The first time you have no play on the Rooftop Run, you draw until you can, without raising the alert.',
     cost: 300,
+    variants: ['rooftop-run'],
+  },
+  {
+    id: 'wild-card',
+    act: 'Act Three',
+    icon: '🎴',
+    title: 'Wild Card',
+    flavor: 'Always keep an eight up your sleeve.',
+    effect: 'Start the Rooftop Run with a wild 8 in your hand.',
+    cost: 400,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['rooftop-run']
+    variants: ['rooftop-run'],
   },
   // Casino
-  {
-    id: 'second-look',
-    act: 'Act One',
-    icon: '🔄',
-    title: 'Second Look',
-    flavor: 'Wrong face for this badge. Try another.',
-    effect: 'In The Disguise, throw back the dealt card and take the next one.',
-    cost: 250,
-    type: 'tool',
-    variants: ['disguise']
-  },
-  {
-    id: 'stethoscope',
-    act: 'Act Two',
-    icon: '🩺',
-    title: 'Stethoscope',
-    flavor: 'Listen before you turn the dial.',
-    effect: 'At Tumblers, learn whether the next card is high (8–K) or low (A–7).',
-    cost: 250,
-    type: 'tool',
-    variants: ['tumblers']
-  },
-  {
-    id: 'spare-pick',
-    act: 'Act Two',
-    icon: '🪛',
-    title: 'Spare Pick',
-    flavor: 'Always bring two.',
-    effect: 'Un-jam a Tumblers safe. Its lost bag stays lost; it starts again from the first tumbler.',
-    cost: 350,
-    type: 'tool',
-    variants: ['tumblers']
-  },
-  {
-    id: 'police-scanner',
-    act: 'Act Three',
-    icon: '📻',
-    title: 'Police Scanner',
-    flavor: 'Every unit, every channel.',
-    effect: 'In The Chase, reveal three cards in the police hand.',
-    cost: 300,
-    type: 'tool',
-    variants: ['the-chase']
-  },
-  {
-    id: 'forged-papers',
-    act: 'Act One',
-    icon: '📇',
-    title: 'Forged Papers',
-    flavor: 'A little correction fluid goes a long way.',
-    effect: 'In The Disguise, swap two cards already on the grid.',
-    cost: 300,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['disguise']
-  },
-  {
-    id: 'rehearsal',
-    act: 'Act One',
-    icon: '🎬',
-    title: 'Rehearsal',
-    flavor: 'You have walked this floor before.',
-    effect: 'In The Disguise, see the next three cards in the deal.',
-    cost: 300,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['disguise']
-  },
-  {
-    id: 'feather-touch',
-    act: 'Act Two',
-    icon: '🪶',
-    title: 'Feather Touch',
-    flavor: 'The dial barely notices you.',
-    effect: 'At Tumblers, a tie neither clicks nor jams the safe.',
-    cost: 400,
-    premiumTierId: 'tier1',
-    type: 'perk',
-    variants: ['tumblers']
-  },
-  {
-    id: 'shortcut',
-    act: 'Act Three',
-    icon: '🛣️',
-    title: 'Shortcut',
-    flavor: 'You know a road they do not.',
-    effect: 'In The Chase, choose the trump suit for the next stretch of the route.',
-    cost: 400,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['the-chase']
-  },
-  {
-    id: 'fake-plates',
-    act: 'Act Three',
-    icon: '🚗',
-    title: 'Fake Plates',
-    flavor: 'Wrong car, officer.',
-    effect: 'In The Chase, replay a trick you just lost with a different card.',
-    cost: 400,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['the-chase']
-  },
   {
     id: 'vip-lanyard',
     act: 'Act One',
@@ -430,20 +138,38 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     effect: 'In The Disguise, pick one row or column before the deal. It scores double.',
     cost: 450,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['disguise']
+    variants: ['disguise'],
   },
   {
-    id: 'deep-pockets',
+    id: 'spare-pick',
     act: 'Act Two',
-    icon: '💼',
-    title: 'Deep Pockets',
-    flavor: 'Room for one more stack.',
-    effect: 'At Tumblers, a safe banked at 3 or more tumblers pays one step further up its ladder.',
-    cost: 500,
+    icon: '🪛',
+    title: 'Spare Pick',
+    flavor: 'Always bring two.',
+    effect: 'Your first jammed Tumblers safe reopens. Its lost bag stays lost; it starts again from the first tumbler.',
+    cost: 350,
+    variants: ['tumblers'],
+  },
+  {
+    id: 'feather-touch',
+    act: 'Act Two',
+    icon: '🪶',
+    title: 'Feather Touch',
+    flavor: 'The dial barely notices you.',
+    effect: 'At Tumblers, a tie neither clicks nor jams the safe.',
+    cost: 400,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['tumblers']
+    variants: ['tumblers'],
+  },
+  {
+    id: 'head-start',
+    act: 'Act Three',
+    icon: '🚦',
+    title: 'Head Start',
+    flavor: 'Engine running before the alarm.',
+    effect: 'Start The Chase with one trick already won.',
+    cost: 150,
+    variants: ['the-chase'],
   },
   {
     id: 'nitro',
@@ -454,114 +180,9 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     effect: 'In The Chase, a trick won with a trump counts as two.',
     cost: 500,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['the-chase']
+    variants: ['the-chase'],
   },
   // Museum
-  {
-    id: 'wire-cutters',
-    act: 'Act One',
-    icon: '✂️',
-    title: 'Wire Cutters',
-    flavor: 'Snip the right one.',
-    effect: 'In Tripwires, clear any uncovered card without a match. Your chain keeps going.',
-    cost: 250,
-    type: 'tool',
-    variants: ['tripwires']
-  },
-  {
-    id: 'smudge-powder',
-    act: 'Act Two',
-    icon: '🖐️',
-    title: 'Smudge Powder',
-    flavor: 'Clean keys were never pressed.',
-    effect: 'In The Combination, cross three ranks off one vault\'s dial that are not in its code.',
-    cost: 250,
-    type: 'tool',
-    variants: ['combination']
-  },
-  {
-    id: 'flashlight',
-    act: 'Act Three',
-    icon: '🔦',
-    title: 'Flashlight',
-    flavor: 'Wrong tunnel. Back up.',
-    effect: 'In Sewer Tunnels, undo your last three moves. The police give them back.',
-    cost: 250,
-    type: 'tool',
-    variants: ['sewer-tunnels']
-  },
-  {
-    id: 'rat-bait',
-    act: 'Act Three',
-    icon: '🧀',
-    title: 'Rat Bait',
-    flavor: 'Follow the squeaking.',
-    effect: 'In Sewer Tunnels, the police take a wrong turn and drop back to three sections behind you.',
-    cost: 300,
-    type: 'tool',
-    variants: ['sewer-tunnels']
-  },
-  {
-    id: 'thermal-goggles',
-    act: 'Act One',
-    icon: '🥽',
-    title: 'Thermal Goggles',
-    flavor: 'Warm wires glow.',
-    effect: 'In Tripwires, turn every face-down card in one peak face up.',
-    cost: 300,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['tripwires']
-  },
-  {
-    id: 'spare-key',
-    act: 'Act One',
-    icon: '🔑',
-    title: 'Spare Key',
-    flavor: 'Hold that thought.',
-    effect: 'In Tripwires, set the top discard aside and play on the card under it. Bring it back later to start a new chain.',
-    cost: 300,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['tripwires']
-  },
-  {
-    id: 'uv-lamp',
-    act: 'Act Two',
-    icon: '💡',
-    title: 'UV Lamp',
-    flavor: 'Fingerprints on the right numbers.',
-    effect: 'In The Combination, see which ranks are in one vault\'s code, but not where.',
-    cost: 300,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['combination']
-  },
-  {
-    id: 'practice-run',
-    act: 'Act Two',
-    icon: '🗒️',
-    title: 'Practice Run',
-    flavor: 'You built a copy of the dial at home.',
-    effect: 'In The Combination, your next guess is free: it uses no guess from the pool and does not count against par.',
-    cost: 350,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['combination']
-  },
-  {
-    id: 'crowbar',
-    act: 'Act Three',
-    icon: '🪝',
-    title: 'Crowbar',
-    flavor: 'Some cards need persuading.',
-    effect: 'In Sewer Tunnels, pull any buried card out into an empty free cell.',
-    cost: 350,
-    premiumTierId: 'tier1',
-    type: 'tool',
-    variants: ['sewer-tunnels']
-  },
   {
     id: 'bypass-loop',
     act: 'Act One',
@@ -571,8 +192,17 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     effect: 'In Tripwires, a card two ranks away also clears (a 7 plays on a 5 or a 9).',
     cost: 450,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['tripwires']
+    variants: ['tripwires'],
+  },
+  {
+    id: 'smudge-powder',
+    act: 'Act Two',
+    icon: '🌫️',
+    title: 'Smudge Powder',
+    flavor: 'Clean keys were never pressed.',
+    effect: "In The Combination, every vault's dial starts with three ranks crossed off that are not in its code.",
+    cost: 250,
+    variants: ['combination'],
   },
   {
     id: 'code-book',
@@ -583,21 +213,29 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     effect: 'In The Combination, every slot that is not right shows whether the code is higher or lower.',
     cost: 500,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['combination']
+    variants: ['combination'],
   },
   {
-    id: 'storm-drain-map',
+    id: 'smoke-bomb',
     act: 'Act Three',
-    icon: '🗺️',
-    title: 'Storm Drain Map',
-    flavor: 'Drawn in 1911. Still right.',
-    effect: 'In Sewer Tunnels, you get a fourth free cell.',
-    cost: 500,
+    icon: '💨',
+    title: 'Smoke Bomb',
+    flavor: "Where'd they go?",
+    effect: "In Sewer Tunnels, your first 4 moves don't count for the police.",
+    cost: 100,
+    variants: ['sewer-tunnels'],
+  },
+  {
+    id: 'rat-bait',
+    act: 'Act Three',
+    icon: '🧀',
+    title: 'Rat Bait',
+    flavor: 'Follow the squeaking.',
+    effect: 'The first time the police get within one section in Sewer Tunnels, they drop back to three sections behind you.',
+    cost: 300,
     premiumTierId: 'tier2',
-    type: 'perk',
-    variants: ['sewer-tunnels']
+    variants: ['sewer-tunnels'],
   },
 ];
 
-export const MARKET_ACT_ORDER: MarketItemDefinition['act'][] = ['The Job', 'Act One', 'Act Two', 'Act Three'];
+export const MARKET_ACT_ORDER: MarketItemDefinition['act'][] = ['Act One', 'Act Two', 'Act Three'];

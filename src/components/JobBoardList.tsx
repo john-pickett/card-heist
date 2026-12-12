@@ -2,8 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { LOCATIONS, locationStatus } from '../data/locations';
 import { useHistoryStore } from '../store/historyStore';
-import { FIXERS_CALL_ID, SCOUT_THE_JOB_ID } from '../data/marketItems';
-import { useInventoryStore } from '../store/inventoryStore';
+import { FIXERS_CALL_PRICE, SCOUT_THE_JOB_PRICE } from '../constants/mintBalance';
 import { useMintStore } from '../store/mintStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useTipStore } from '../store/tipStore';
@@ -37,8 +36,8 @@ export function JobBoardList({ onSelect }: Props) {
   const rerollJob = useMintStore(s => s.rerollJob);
   const callFixer = useMintStore(s => s.callFixer);
   const scoutAct = useMintStore(s => s.scoutAct);
-  const inventory = useInventoryStore(s => s.items);
-  const owned = (id: string) => inventory.find(e => e.itemId === id)?.quantity ?? 0;
+  const fixerCalled = useMintStore(s => s.fixerCalled);
+  const scouted = useMintStore(s => s.scouted);
   const records = useHistoryStore(s => s.records);
   const stake = bankrollStake(recentPayouts(records));
   const [bankrolled, setBankrolled] = useState<LocationId | null>(null);
@@ -81,8 +80,8 @@ export function JobBoardList({ onSelect }: Props) {
                 rerollPrice={rerollPrice}
                 canAffordReroll={availableGold >= rerollPrice}
                 onRework={() => rerollJob()}
-                fixerCount={owned(FIXERS_CALL_ID)}
-                scoutCount={owned(SCOUT_THE_JOB_ID)}
+                fixer={{ price: FIXERS_CALL_PRICE, available: !fixerCalled && availableGold >= FIXERS_CALL_PRICE }}
+                scout={{ price: SCOUT_THE_JOB_PRICE, available: !scouted && availableGold >= SCOUT_THE_JOB_PRICE }}
                 onFixer={() => callFixer()}
                 onScout={act => scoutAct(act)}
               />

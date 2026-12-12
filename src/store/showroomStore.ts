@@ -3,8 +3,6 @@ import {
   SHOWROOM_ALARM_LIMIT,
   SHOWROOM_KNUCKLES_KNOWN,
   SHOWROOM_PAIRS,
-  SHOWROOM_PENLIGHT_MS,
-  SHOWROOM_SOFT_GLOVES_FREE_MISSES,
   SHOWROOM_TIME_MS,
 } from '../constants/jewelryBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
@@ -15,9 +13,6 @@ import { gearActive } from './hideoutStore';
 import { useInventoryStore } from './inventoryStore';
 import { modifierActive } from './jobStore';
 import { HAIR_TRIGGER_ALARM_START } from '../constants/modifierBalance';
-
-const TIME_FREEZE_MS = 15_000;
-const FALSE_ALARM_MS = 60_000;
 
 let instanceCounter = 0;
 
@@ -39,14 +34,13 @@ const INITIAL_STATE: ShowroomState = {
   mismatch: false,
   mismatches: 0,
   alarm: 0,
-  softGlovesLeft: 0,
   totalFlips: 0,
   startTime: null,
   endTime: null,
   timeBonusMs: 0,
-  freezeUntilMs: null,
   revealUntilMs: null,
   bonusCutActive: false,
+  penlightActive: false,
   magpieActive: false,
   mirrorReady: false,
 };
@@ -76,14 +70,14 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
     const knuckles = activeCrewIds.includes('knuckles');
     const known = knuckles ? SHOWROOM_KNUCKLES_KNOWN + (gearActive('field-notebook', activeCrewIds) ? NOTEBOOK_EXTRA_CARDS : 0) : 0;
     const cards = dealShowroom(known);
-    const softGloves = selected('soft-gloves');
-    if (softGloves) useInventoryStore.getState().removeItem('soft-gloves');
+    const penlight = selected('penlight');
+    if (penlight) useInventoryStore.getState().removeItem('penlight');
     set({
       ...INITIAL_STATE,
       cards,
       alarm: modifierActive('hair-trigger') ? HAIR_TRIGGER_ALARM_START : 0,
-      softGlovesLeft: softGloves ? SHOWROOM_SOFT_GLOVES_FREE_MISSES : 0,
       bonusCutActive: selected('bonus-cut'),
+      penlightActive: penlight,
       magpieActive: activeCrewIds.includes('magpie'),
       mirrorReady: activeCrewIds.includes('magpie') && gearActive('pocket-mirror', activeCrewIds),
     });
@@ -126,8 +120,7 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
       return;
     }
 
-    const free = state.softGlovesLeft > 0;
-    const alarm = free ? state.alarm : state.alarm + 1;
+    const alarm = state.alarm + 1;
     const tripped = alarm >= SHOWROOM_ALARM_LIMIT;
     set({
       ...base,
@@ -135,7 +128,6 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
       mismatch: true,
       mismatches: state.mismatches + 1,
       alarm,
-      softGlovesLeft: free ? state.softGlovesLeft - 1 : state.softGlovesLeft,
       ...(tripped ? { phase: 'tripped' as const, endTime: now } : {}),
     });
   },
@@ -151,34 +143,6 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
     set({ phase: 'timeout', endTime: startTime ? startTime + SHOWROOM_TIME_MS + timeBonusMs : Date.now() });
   },
 
-  activateFalseAlarm: () => {
-    if (!isActive(get().phase)) return false;
-    set({ timeBonusMs: get().timeBonusMs + FALSE_ALARM_MS });
-    return true;
-  },
-
-  activateTimeFreeze: () => {
-    const { phase, freezeUntilMs } = get();
-    if (phase !== 'playing' || freezeUntilMs !== null) return false;
-    set({ freezeUntilMs: Date.now() + TIME_FREEZE_MS });
-    return true;
-  },
-
-  endTimeFreeze: () => {
-    const { startTime, freezeUntilMs } = get();
-    if (freezeUntilMs === null) return;
-    set({ freezeUntilMs: null, startTime: startTime !== null ? startTime + TIME_FREEZE_MS : null });
-  },
-
-  activatePenlight: () => {
-    const { phase, revealUntilMs } = get();
-    if (!isActive(phase)) return false;
-    const now = Date.now();
-    if (revealUntilMs !== null && now < revealUntilMs) return false;
-    set({ revealUntilMs: now + SHOWROOM_PENLIGHT_MS });
-    return true;
-  },
-
   activatePocketMirror: () => {
     const { phase, revealUntilMs, mirrorReady } = get();
     if (!mirrorReady || !isActive(phase)) return false;
@@ -189,12 +153,8 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
   },
 }));
 
-export function showroomRemainingMs(state: Pick<ShowroomState, 'startTime' | 'timeBonusMs' | 'freezeUntilMs'>, now: number): number {
+export function showroomRemainingMs(state: Pick<ShowroomState, 'startTime' | 'timeBonusMs'>, now: number): number {
   const total = SHOWROOM_TIME_MS + state.timeBonusMs;
   if (state.startTime === null) return total;
-  let effectiveNow = now;
-  if (state.freezeUntilMs !== null) {
-    effectiveNow = now < state.freezeUntilMs ? state.freezeUntilMs - TIME_FREEZE_MS : now - TIME_FREEZE_MS;
-  }
-  return Math.max(0, total - (effectiveNow - state.startTime));
+  return Math.max(0, total - (now - state.startTime));
 }

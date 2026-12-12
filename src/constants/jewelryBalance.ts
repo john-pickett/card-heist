@@ -6,8 +6,8 @@ export const SHOWROOM_TIME_MS = 105_000;
 export const SHOWROOM_ALARM_LIMIT = 10;
 export const SHOWROOM_KNUCKLES_KNOWN = 6;
 export const SHOWROOM_MAGPIE_PREVIEW_MS = 3_000;
-export const SHOWROOM_SOFT_GLOVES_FREE_MISSES = 3;
-export const SHOWROOM_PENLIGHT_MS = 1_200;
+// Penlight: every card shows face up for this long when the deal lands, before the first flip
+export const SHOWROOM_PENLIGHT_MS = 2_000;
 export const SHOWROOM_BONUS_TIERS: { maxSec: number; bonus: number }[] = [
   { maxSec: 25, bonus: 500 },
   { maxSec: 40, bonus: 400 },

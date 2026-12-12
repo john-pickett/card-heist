@@ -16,7 +16,7 @@ export function PracticeResultScreen({ gameName, summary, onPlayAgain, onLeave }
       <Text style={styles.title}>{gameName.toUpperCase()}</Text>
       <View style={styles.card}>
         <Text style={styles.summary}>{summary}</Text>
-        <Text style={styles.note}>Nothing was on the line: no gold, no Notoriety, no tools spent.</Text>
+        <Text style={styles.note}>Nothing was on the line: no gold, no Notoriety, no perks spent.</Text>
       </View>
       <TouchableOpacity style={styles.primaryBtn} onPress={onPlayAgain} activeOpacity={0.8}>
         <Text style={styles.primaryBtnText}>Deal Again</Text>

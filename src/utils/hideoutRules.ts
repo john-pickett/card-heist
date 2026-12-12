@@ -67,11 +67,11 @@ export function benchPackPrice(unitPrice: number): number {
   return unitPrice * BENCH_PACK_PAID;
 }
 
-// Items the Supplier can leave: on sale now and played in a game, so never job items
+// Perks the Supplier can leave: any the Notary could offer at this level
 export function supplierPool(notorietyLevel: number): string[] {
   if (!blackMarketOpen(notorietyLevel)) return [];
   return MARKET_ITEMS
-    .filter(i => !i.locationIds && i.cost !== null && itemForSale(i, notorietyLevel))
+    .filter(i => i.cost !== null && itemForSale(i, notorietyLevel))
     .map(i => i.id);
 }
 

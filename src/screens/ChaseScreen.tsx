@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensions } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
 import {
@@ -10,13 +12,12 @@ import {
   CHASE_TRICKS_TO_ESCAPE,
 } from '../constants/casinoBalance';
 import { useCardSound } from '../hooks/useCardSound';
-import { useHeistInventory } from '../hooks/useHeistInventory';
-import { currentTrump, fakePlatesOptions, ledCard, nextTrump, useChaseStore, routeChangesNext, routeTrick } from '../store/chaseStore';
+import { currentTrump, ledCard, nextTrump, useChaseStore, routeChangesNext, routeTrick } from '../store/chaseStore';
 import { useCrewStore } from '../store/crewStore';
 import { Suit } from '../types/card';
 import { ChaseCard } from '../types/chase';
 import { CrewMemberId } from '../types/crew';
-import { buffInfoFor, gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { buffInfoFor, gearChipInitials, gearInfo, perkChip } from '../utils/buffInfo';
 import { getGear } from '../data/crewGear';
 import { legalPlays, rankValue } from '../utils/chaseRules';
 import theme from '../theme';
@@ -33,14 +34,6 @@ const ROUTE_NAME: Record<Suit, string> = {
   clubs: 'the industrial park',
 };
 
-const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
-  { id: 'police-scanner', icon: '📻', initials: 'PS' },
-  { id: 'shortcut', icon: '🛣️', initials: 'SC' },
-  { id: 'fake-plates', icon: '🚗', initials: 'FP' },
-  { id: 'false-trail', icon: '🧭', initials: 'FT' },
-  { id: 'smoke-bomb', icon: '💨', initials: 'SB' },
-  { id: 'ex-machina', icon: '🪄', initials: 'EM' },
-];
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'fingers', icon: '🍀', initials: 'FG' },
   { id: 'jinx', icon: '🐈‍⬛', initials: 'JX' },
@@ -81,26 +74,19 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
   const playerTricks = useChaseStore(s => s.playerTricks);
   const policeTricks = useChaseStore(s => s.policeTricks);
   const nitroActive = useChaseStore(s => s.nitroActive);
+  const headStartActive = useChaseStore(s => s.headStartActive);
+  const dealPerkIds = [headStartActive && 'head-start', nitroActive && 'nitro'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds);
   const wheelsActive = useChaseStore(s => s.wheelsActive);
   const radioReady = useChaseStore(s => s.radioReady);
   const routeDelay = useChaseStore(s => s.routeDelay);
-  const scannedIds = useChaseStore(s => s.scannedIds);
-  const smokeBombArmed = useChaseStore(s => s.smokeBombArmed);
-  const lastTrickSmoked = useChaseStore(s => s.lastTrickSmoked);
-  const replayBannedId = useChaseStore(s => s.replayBannedId);
   const playCard = useChaseStore(s => s.playCard);
   const runPoliceTurn = useChaseStore(s => s.runPoliceTurn);
   const collectTrick = useChaseStore(s => s.collectTrick);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const { width } = useWindowDimensions();
-  const [pickingShortcut, setPickingShortcut] = useState(false);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
-
-  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
-  // A lost trick waits for a decision while Fake Plates could still replay it; a Smoke Bomb already cancels the loss
-  const canReplay = qty('fake-plates') > 0 && !smokeBombArmed && fakePlatesOptions({ phase, trick, playerHand }).length > 0;
 
   useEffect(() => {
     if (phase !== 'police_turn') return;
@@ -109,10 +95,10 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
   }, [phase, runPoliceTurn]);
 
   useEffect(() => {
-    if (phase !== 'trick_complete' || canReplay) return;
+    if (phase !== 'trick_complete') return;
     const timer = setTimeout(collectTrick, TRICK_SHOW_MS);
     return () => clearTimeout(timer);
-  }, [phase, canReplay, collectTrick]);
+  }, [phase, collectTrick]);
 
   const clock = { route, trickNumber, routeDelay };
   const trump = currentTrump(clock);
@@ -120,49 +106,15 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
   const isPlayerTurn = phase === 'player_turn';
   const over = phase === 'won' || phase === 'lost';
   const legalIds = new Set(
-    isPlayerTurn ? legalPlays(playerHand, led).map(c => c.instanceId).filter(id => id !== replayBannedId) : [],
+    isPlayerTurn ? legalPlays(playerHand, led).map(c => c.instanceId) : [],
   );
   const upcomingTrump = nextTrump(clock);
-  const shortcutSuits = upcomingTrump ? route.slice(route.indexOf(upcomingTrump)) : [];
-  const scanned = policeHand.filter(c => scannedIds.includes(c.instanceId));
   const policeSuits = new Set(policeHand.map(c => c.card.suit));
   const leading = isPlayerTurn && !led;
 
-  const useTool = (id: string) => {
-    if (id === 'shortcut') {
-      setPickingShortcut(p => !p);
-      return;
-    }
-    const store = useChaseStore.getState();
-    const actions: Record<string, () => boolean> = {
-      'police-scanner': store.activateScanner,
-      'fake-plates': store.activateFakePlates,
-      'false-trail': store.activateFalseTrail,
-      'smoke-bomb': store.activateSmokeBomb,
-      'ex-machina': store.activateExMachina,
-    };
-    if (actions[id]()) removeItem(id);
-  };
-
-  const takeShortcut = (suit: Suit) => {
-    if (useChaseStore.getState().activateShortcut(suit)) removeItem('shortcut');
-    setPickingShortcut(false);
-  };
-
   const chips: BuffChip[] = [];
-  for (const tool of TOOL_CHIPS) {
-    if (qty(tool.id) === 0) continue;
-    const disabled =
-      over
-      || (tool.id === 'fake-plates' ? !canReplay : phase === 'trick_complete')
-      || (tool.id === 'shortcut' && !upcomingTrump)
-      || (tool.id === 'false-trail' && policeTricks === 0)
-      || (tool.id === 'smoke-bomb' && smokeBombArmed)
-      || (tool.id === 'police-scanner' && scanned.length === policeHand.length);
-    const active = (tool.id === 'shortcut' && pickingShortcut) || (tool.id === 'smoke-bomb' && smokeBombArmed);
-    chips.push({ ...tool, isActive: active, isPassive: false, isDisabled: disabled, onPress: () => useTool(tool.id) });
-  }
-  if (nitroActive) chips.push({ id: 'nitro', icon: '🏎️', initials: 'NO', isActive: true, isPassive: true, isDisabled: false });
+  if (headStartActive) chips.push(perkChip('head-start'));
+  if (nitroActive) chips.push(perkChip('nitro'));
   if (radioReady) {
     chips.push({
       id: 'scanner-radio', icon: getGear('scanner-radio').icon, initials: gearChipInitials('scanner-radio'), isActive: false, isPassive: false,
@@ -182,12 +134,9 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
         : phase === 'trick_complete'
           ? (trick.winner === 'player'
             ? nitroActive && trick.playerCard?.card.suit === trump ? '🏎️ Nitro! The trump win counts twice.' : 'You take the trick and pull ahead.'
-            : smokeBombArmed ? '💨 The police take it, but they lose you in the smoke.'
-              : canReplay ? 'The police take the trick. Switch plates and run it again?'
-                : 'The police take the trick and close in.')
-          : lastTrickSmoked && phase === 'police_turn' && trick.leader === 'police' && !trick.policeCard ? '💨 Lost in the smoke. That trick doesn\'t count.'
+            : 'The police take the trick and close in.')
           : phase === 'police_turn' ? (trick.leader === 'police' ? 'The police pick a road…' : 'The police respond…')
-            : replayBannedId ? 'Fake plates on. Play a different card.'
+            : trickNumber === 1 && headStartActive && !led ? '🚦 Head Start: you jumped the light. One trick is already yours.'
             : led ? `Follow ${SUIT_SYMBOL[led.suit]} if you can.`
               : 'Your lead. Pick the road.';
 
@@ -219,31 +168,7 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
           </Text>
         </View>
 
-        {chips.length > 0 && <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />}
-
-        {pickingShortcut && (
-          <View style={styles.panel}>
-            <Text style={styles.panelLabel}>🛣️ PICK THE NEXT ROUTE</Text>
-            <View style={styles.suitRow}>
-              {shortcutSuits.map(suit => (
-                <TouchableOpacity key={suit} style={styles.suitBtn} onPress={() => takeShortcut(suit)}>
-                  <Text style={[styles.suitBtnText, isRed(suit) && styles.suitRed]}>{SUIT_SYMBOL[suit]}</Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </View>
-        )}
-
-        {scanned.length > 0 && (
-          <View style={styles.panel}>
-            <Text style={styles.panelLabel}>📻 SCANNER · IN THE POLICE HAND</Text>
-            <View style={styles.suitRow}>
-              {scanned.map(c => (
-                <PlayingCard key={c.instanceId} card={c.card} width={40} />
-              ))}
-            </View>
-          </View>
-        )}
+        {chips.length > 0 && <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />}
 
         {wheelsActive && leading && (
           <Text style={styles.routeNote}>
@@ -305,17 +230,6 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
         </View>
       )}
 
-      {phase === 'trick_complete' && canReplay && (
-        <View style={[styles.dock, styles.dockRow]}>
-          <TouchableOpacity style={[styles.btnPrimary, styles.dockBtn]} onPress={() => useTool('fake-plates')}>
-            <Text style={styles.btnPrimaryText}>🚗 Fake Plates</Text>
-          </TouchableOpacity>
-          <TouchableOpacity style={[styles.btnSecondary, styles.dockBtn]} onPress={collectTrick}>
-            <Text style={styles.btnSecondaryText}>Take the loss</Text>
-          </TouchableOpacity>
-        </View>
-      )}
-
       {buffInfoVisible && (
         <BuffInfoModal visible actTitle="The Chase" buffList={[...buffInfoFor(chips), ...(radioReady ? [gearInfo('scanner-radio')] : [])]} onClose={() => setBuffInfoVisible(false)} />
       )}
@@ -332,6 +246,7 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
           </View>
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }

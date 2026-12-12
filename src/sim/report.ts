@@ -53,11 +53,11 @@ export function formatFresh(summaries: FreshSummary[], title = 'FRESH (no perks/
     ),
   );
 
-  const toolIds = [...new Set(summaries.flatMap(s => Object.keys(s.toolUseRate)))];
-  if (toolIds.length > 0) {
+  const perkIds = [...new Set(summaries.flatMap(s => Object.keys(s.perkUseRate)))];
+  if (perkIds.length > 0) {
     out.push(
-      '\nTool use rate (per heist)',
-      table(['tool', ...summaries.map(s => s.skill)], toolIds.map(t => [t, ...summaries.map(s => pct(s.toolUseRate[t] ?? 0))])),
+      '\nPerk use rate (per heist)',
+      table(['perk', ...summaries.map(s => s.skill)], perkIds.map(t => [t, ...summaries.map(s => pct(s.perkUseRate[t] ?? 0))])),
     );
   }
   return out.join('\n');

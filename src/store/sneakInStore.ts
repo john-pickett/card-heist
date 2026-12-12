@@ -6,9 +6,7 @@ import { useInventoryStore } from './inventoryStore';
 import {
   AREA_LABELS,
   AreaId,
-  BlueprintHint,
   CardSource,
-  InsideTipHint,
   SneakInActions,
   SneakInArea,
   SneakInCard,
@@ -171,6 +169,27 @@ function notebookHints(
   return { knucklesHints: hints };
 }
 
+// Quick Fingers: the first area starts solved with its solution cards, and the next area opens
+function solveFirstArea(hand: SneakInCard[], areas: SneakInArea[], solution: SneakInSolutionEntry[]): { hand: SneakInCard[]; areas: SneakInArea[] } {
+  const newHand = [...hand];
+  const placed: SneakInCard[] = [];
+  for (const rankVal of solution[0].cards) {
+    const idx = newHand.findIndex(sc => parseInt(sc.card.rank, 10) === rankVal);
+    if (idx === -1) return { hand, areas };
+    placed.push(...newHand.splice(idx, 1));
+  }
+  const newAreas = areas.map(a => ({ ...a, cards: [...a.cards] }));
+  newAreas[0] = { ...newAreas[0], cards: placed, isSolved: checkSolved(placed, newAreas[0].target) };
+  if (newAreas[0].isSolved) newAreas[1] = { ...newAreas[1], isUnlocked: true };
+  return { hand: newHand, areas: newAreas };
+}
+
+function dealt(quickFingers: boolean): { hand: SneakInCard[]; areas: SneakInArea[]; solution: SneakInSolutionEntry[] } {
+  const { targets, hand, solution } = buildGame();
+  const areas = makeAreas(targets);
+  return quickFingers ? { ...solveFirstArea(hand, areas, solution), solution } : { hand, areas, solution };
+}
+
 function makeAreas(targets: number[]): SneakInArea[] {
   return ([0, 1, 2, 3] as AreaId[]).map(i => ({
     id: i,
@@ -195,24 +214,24 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
   totalMoves: 0,
   solution: null,
   timeBonusMs: 0,
-  insideTipHint: null,
-  blueprintHint: null,
-  freezeUntilMs: null,
   knucklesHints: null,
   notebookActive: false,
   bonusCutActive: false,
+  quickFingersActive: false,
 
   initGame: (activeCrewIds: string[] = [], selectedPerkIds: string[] = []) => {
-    const { targets, hand, solution } = buildGame();
     const knucklesActive = activeCrewIds.includes('knuckles');
     const inventoryItems = useInventoryStore.getState().items;
     const owns = (id: string) => inventoryItems.some(e => e.itemId === id);
     const isSelected = (id: string) => selectedPerkIds.includes(id);
     const bonusCutActive = owns('bonus-cut') && isSelected('bonus-cut');
+    const quickFingersActive = owns('quick-fingers') && isSelected('quick-fingers');
+    if (quickFingersActive) useInventoryStore.getState().removeItem('quick-fingers');
+    const { hand, areas, solution } = dealt(quickFingersActive);
     set({
       phase: 'idle',
       hand,
-      areas: makeAreas(targets),
+      areas,
       selectedCard: null,
       selectedSource: null,
       startTime: null,
@@ -220,27 +239,23 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
       totalMoves: 0,
       solution,
       timeBonusMs: modifierActive('silent-alarm') ? SILENT_ALARM_TIME_MS : 0,
-      insideTipHint: null,
-      blueprintHint: null,
-      freezeUntilMs: null,
       knucklesHints: knucklesActive ? computeKnucklesHints(hand, solution) : null,
       notebookActive: knucklesActive && gearActive('field-notebook', activeCrewIds),
       bonusCutActive,
+      quickFingersActive,
     });
   },
 
   redeal: () => {
     const state = get();
     if (state.phase !== 'idle' || state.totalMoves > 0) return false;
-    const { targets, hand, solution } = buildGame();
+    const { hand, areas, solution } = dealt(state.quickFingersActive);
     set({
       hand,
-      areas: makeAreas(targets),
+      areas,
       solution,
       selectedCard: null,
       selectedSource: null,
-      insideTipHint: null,
-      blueprintHint: null,
       knucklesHints: state.knucklesHints ? computeKnucklesHints(hand, solution) : null,
     });
     return true;
@@ -468,136 +483,10 @@ export const useSneakInStore = create<SneakInStore>((set, get) => ({
     set({ areas: newAreas, hand: newHand, ...notebookHints(state, newHand, failedAreas) });
   },
 
-  // Called when the countdown expires (accounts for any time bonus from False Alarm).
+  // Called when the countdown expires (accounts for any time bonus from heat).
   timeoutGame: () => {
     const { startTime, timeBonusMs } = get();
     const totalMs = 120_000 + timeBonusMs;
     set({ phase: 'timeout', endTime: startTime ? startTime + totalMs : Date.now() });
-  },
-
-  activateFalseAlarm: () => {
-    const { phase, timeBonusMs } = get();
-    if (phase !== 'idle' && phase !== 'playing') return;
-    set({ timeBonusMs: timeBonusMs + 60_000 });
-  },
-
-  activateInsideTip: (areaId: AreaId) => {
-    const { solution, hand, phase } = get();
-    if (!solution || phase === 'done' || phase === 'timeout') return;
-    const entry = solution[areaId];
-    if (!entry) return;
-    for (const rankVal of entry.cards) {
-      const match = hand.find(sc => parseInt(sc.card.rank, 10) === rankVal);
-      if (match) {
-        set({ insideTipHint: { areaId, card: match } as InsideTipHint });
-        return;
-      }
-    }
-    // No match in hand — leave hint unchanged
-  },
-
-  clearInsideTipHint: () => {
-    set({ insideTipHint: null });
-  },
-
-  activatePeekBlueprint: (areaId: AreaId) => {
-    const { solution, hand, phase } = get();
-    if (!solution || phase === 'done' || phase === 'timeout') return;
-    const entry = solution[areaId];
-    if (!entry) return;
-
-    const revealedCards: SneakInCard[] = [];
-    const remaining = [...hand];
-    for (const rankVal of entry.cards) {
-      const idx = remaining.findIndex(sc => parseInt(sc.card.rank, 10) === rankVal);
-      if (idx !== -1) {
-        revealedCards.push(remaining[idx]);
-        remaining.splice(idx, 1);
-      }
-    }
-
-    if (revealedCards.length > 0) {
-      set({ blueprintHint: { areaId, cards: revealedCards } as BlueprintHint });
-    }
-  },
-
-  clearBlueprintHint: () => {
-    set({ blueprintHint: null });
-  },
-
-  activateQuickFingers: (areaId: AreaId) => {
-    const { solution, hand, areas, phase, startTime, totalMoves } = get();
-    if (!solution || phase === 'done' || phase === 'timeout') return;
-    const entry = solution[areaId];
-    if (!entry) return;
-    const area = areas[areaId];
-    if (area.isSolved || !area.isUnlocked) return;
-
-    const newHand = [...hand];
-    const newAreas = areas.map(a => ({ ...a, cards: [...a.cards] }));
-    const targetArea = newAreas[areaId];
-
-    // Step 1: return existing wrong cards to hand
-    newHand.push(...targetArea.cards);
-    targetArea.cards = [];
-
-    // Step 2: collect solution cards (hand preferred, then other areas)
-    const cardsToPlace: SneakInCard[] = [];
-    for (const rankVal of entry.cards) {
-      const handIdx = newHand.findIndex(sc => parseInt(sc.card.rank, 10) === rankVal);
-      if (handIdx !== -1) {
-        cardsToPlace.push(newHand[handIdx]);
-        newHand.splice(handIdx, 1);
-        continue;
-      }
-      let found = false;
-      for (const other of newAreas) {
-        if (other.id === areaId) continue;
-        const cardIdx = other.cards.findIndex(sc => parseInt(sc.card.rank, 10) === rankVal);
-        if (cardIdx !== -1) {
-          cardsToPlace.push(other.cards[cardIdx]);
-          other.cards.splice(cardIdx, 1);
-          other.isSolved = checkSolved(other.cards, other.target);
-          found = true;
-          break;
-        }
-      }
-      if (!found) return;
-    }
-
-    // Step 3: place in target area
-    targetArea.cards = cardsToPlace;
-    targetArea.isSolved = checkSolved(targetArea.cards, targetArea.target);
-
-    // Step 4: unlock next
-    if (targetArea.isSolved && areaId < 3) {
-      newAreas[areaId + 1].isUnlocked = true;
-    }
-
-    const now = Date.now();
-    const allSolved = newAreas.every(a => a.isSolved);
-    const newPhase: SneakInPhase = allSolved ? 'done' : phase === 'idle' ? 'playing' : phase;
-
-    set({
-      hand: newHand,
-      areas: newAreas,
-      startTime: startTime ?? now,
-      phase: newPhase,
-      totalMoves: totalMoves + 1,
-      ...(allSolved ? { endTime: now } : {}),
-    });
-  },
-
-  activateTimeFreeze: () => {
-    if (get().phase !== 'playing') return;
-    set({ freezeUntilMs: Date.now() + 15_000 });
-  },
-
-  endTimeFreeze: () => {
-    const { startTime } = get();
-    set({
-      freezeUntilMs: null,
-      startTime: startTime ? startTime + 15_000 : null,
-    });
   },
 }));

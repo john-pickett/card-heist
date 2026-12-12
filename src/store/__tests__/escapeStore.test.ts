@@ -1,6 +1,8 @@
 import { Rank, Suit } from '../../types/card';
 import { EscapeCard } from '../../types/escape';
+import { ESCAPE_PATH_LENGTH, ESCAPE_PLAYER_START_POSITION, ESCAPE_POLICE_START_POSITION } from '../../constants/escapeBalance';
 import { useEscapeStore } from '../escapeStore';
+import { useInventoryStore } from '../inventoryStore';
 
 function makeEscapeCard(rank: Rank, instanceId: string, suit: Suit = 'spades'): EscapeCard {
   return {
@@ -40,7 +42,9 @@ function resetEscapeStore(overrides: Partial<ReturnType<typeof useEscapeStore.ge
     turnLog: [],
     lastPlayerAction: null,
     pendingPoliceAlertAction: null,
-    smokeBombActive: false,
+    pathLength: 7,
+    exMachinaActive: false,
+    falseTrailActive: false,
     ...overrides,
   });
 }
@@ -402,196 +406,41 @@ describe('escapeStore', () => {
     expect(state.lastMeldType).toBeNull();
   });
 
-  describe('smoke-bomb buff', () => {
-    test('activateSmokeBomb sets smokeBombActive true', () => {
-      resetEscapeStore({ phase: 'player_turn' });
-
-      useEscapeStore.getState().activateSmokeBomb();
-      const state = useEscapeStore.getState();
-
-      expect(state.smokeBombActive).toBe(true);
+  describe('Escape perks', () => {
+    beforeEach(() => {
+      useInventoryStore.setState({ items: [] });
     });
 
-    test('activateSmokeBomb is no-op outside player_turn', () => {
-      resetEscapeStore({ phase: 'police_thinking' });
-
-      useEscapeStore.getState().activateSmokeBomb();
+    test('Ex Machina starts you one step closer to the exit and is used up', () => {
+      useInventoryStore.setState({ items: [{ itemId: 'ex-machina', quantity: 1 }] });
+      useEscapeStore.getState().initGame(['ex-machina']);
       const state = useEscapeStore.getState();
-
-      expect(state.smokeBombActive).toBe(false);
+      expect(state.exMachinaActive).toBe(true);
+      expect(state.playerPosition).toBe(ESCAPE_PLAYER_START_POSITION - 1);
+      expect(state.policePosition).toBe(ESCAPE_POLICE_START_POSITION);
+      expect(useInventoryStore.getState().items.find(e => e.itemId === 'ex-machina')).toBeUndefined();
     });
 
-    test('activateSmokeBomb does not move police position', () => {
-      resetEscapeStore({ phase: 'player_turn', policePosition: 5 });
-
-      useEscapeStore.getState().activateSmokeBomb();
+    test('False Trail starts the police one step further back on a longer path', () => {
+      useInventoryStore.setState({ items: [{ itemId: 'false-trail', quantity: 1 }] });
+      useEscapeStore.getState().initGame(['false-trail']);
       const state = useEscapeStore.getState();
-
-      expect(state.policePosition).toBe(5);
+      expect(state.falseTrailActive).toBe(true);
+      expect(state.pathLength).toBe(ESCAPE_PATH_LENGTH + 1);
+      expect(state.policePosition).toBe(ESCAPE_POLICE_START_POSITION + 1);
+      expect(state.playerPosition).toBe(ESCAPE_PLAYER_START_POSITION);
     });
 
-    test('runPoliceTurn with smokeBombActive: police do not move', () => {
-      jest.spyOn(Math, 'random').mockReturnValue(0.99); // 100% move chance
-      resetEscapeStore({
-        smokeBombActive: true,
-        policePosition: 5,
-        playerPosition: 2,
-        turnsPlayed: 2,
+    test('perks not packed do nothing', () => {
+      useEscapeStore.getState().initGame(['ex-machina', 'false-trail']);
+      const state = useEscapeStore.getState();
+      expect(state).toMatchObject({
+        exMachinaActive: false,
+        falseTrailActive: false,
+        pathLength: ESCAPE_PATH_LENGTH,
+        playerPosition: ESCAPE_PLAYER_START_POSITION,
+        policePosition: ESCAPE_POLICE_START_POSITION,
       });
-
-      useEscapeStore.getState().runPoliceTurn();
-      const state = useEscapeStore.getState();
-
-      expect(state.policePosition).toBe(5);
-    });
-
-    test('runPoliceTurn with smokeBombActive: clears the flag', () => {
-      resetEscapeStore({
-        smokeBombActive: true,
-        policePosition: 5,
-        playerPosition: 2,
-        turnsPlayed: 1,
-      });
-
-      useEscapeStore.getState().runPoliceTurn();
-      const state = useEscapeStore.getState();
-
-      expect(state.smokeBombActive).toBe(false);
-    });
-
-    test('runPoliceTurn with smokeBombActive: smoke message appears in policeEvents', () => {
-      resetEscapeStore({
-        smokeBombActive: true,
-        policePosition: 5,
-        playerPosition: 2,
-        turnsPlayed: 1,
-      });
-
-      useEscapeStore.getState().runPoliceTurn();
-      const state = useEscapeStore.getState();
-
-      const lastEntry = state.turnLog.at(-1);
-      expect(lastEntry?.policeEvents?.some(e => e.includes('smoke bomb'))).toBe(true);
-    });
-
-    test('runPoliceTurn with smokeBombActive: does not prevent catch from alreadyCaught state', () => {
-      resetEscapeStore({
-        smokeBombActive: true,
-        policePosition: 2,
-        playerPosition: 3,
-        turnsPlayed: 1,
-      });
-
-      useEscapeStore.getState().runPoliceTurn();
-      const state = useEscapeStore.getState();
-
-      expect(state.phase).toBe('lost');
-    });
-  });
-
-  describe('ex-machina buff', () => {
-    test('activateExMachina moves player one step forward', () => {
-      resetEscapeStore({ playerPosition: 4 });
-
-      useEscapeStore.getState().activateExMachina();
-      const state = useEscapeStore.getState();
-
-      expect(state.playerPosition).toBe(3);
-    });
-
-    test('activateExMachina is no-op outside player_turn', () => {
-      resetEscapeStore({ phase: 'police_thinking', playerPosition: 4 });
-
-      useEscapeStore.getState().activateExMachina();
-      const state = useEscapeStore.getState();
-
-      expect(state.playerPosition).toBe(4);
-    });
-
-    test('activateExMachina keeps phase as player_turn when not at exit', () => {
-      resetEscapeStore({ playerPosition: 3 });
-
-      useEscapeStore.getState().activateExMachina();
-      const state = useEscapeStore.getState();
-
-      expect(state.phase).toBe('player_turn');
-    });
-
-    test('activateExMachina does not increment turnsPlayed', () => {
-      resetEscapeStore({ turnsPlayed: 2, playerPosition: 4 });
-
-      useEscapeStore.getState().activateExMachina();
-      const state = useEscapeStore.getState();
-
-      expect(state.turnsPlayed).toBe(2);
-    });
-
-    test('activateExMachina does not change policeAlertLevel', () => {
-      resetEscapeStore({ policeAlertLevel: 1, playerPosition: 4 });
-
-      useEscapeStore.getState().activateExMachina();
-      const state = useEscapeStore.getState();
-
-      expect(state.policeAlertLevel).toBe(1);
-    });
-
-    test('activateExMachina does not change policePosition', () => {
-      resetEscapeStore({ policePosition: 5, playerPosition: 4 });
-
-      useEscapeStore.getState().activateExMachina();
-      const state = useEscapeStore.getState();
-
-      expect(state.policePosition).toBe(5);
-    });
-
-    test('activateExMachina wins the game when player reaches exit', () => {
-      resetEscapeStore({ playerPosition: 2 });
-
-      useEscapeStore.getState().activateExMachina();
-      const state = useEscapeStore.getState();
-
-      expect(state.playerPosition).toBe(1);
-      expect(state.phase).toBe('won');
-    });
-  });
-
-  describe('activateFalseTrail', () => {
-    test('moves police back one step', () => {
-      resetEscapeStore({ policePosition: 4, playerPosition: 2, phase: 'player_turn' });
-
-      useEscapeStore.getState().activateFalseTrail();
-      const state = useEscapeStore.getState();
-
-      expect(state.policePosition).toBe(5);
-      expect(state.phase).toBe('player_turn');
-    });
-
-    test('caps at path length', () => {
-      resetEscapeStore({ policePosition: 6, phase: 'player_turn' });
-
-      useEscapeStore.getState().activateFalseTrail();
-      const state = useEscapeStore.getState();
-
-      expect(state.policePosition).toBe(7);
-    });
-
-    test('does nothing outside player_turn', () => {
-      resetEscapeStore({ policePosition: 4, phase: 'police_thinking' });
-
-      useEscapeStore.getState().activateFalseTrail();
-      const state = useEscapeStore.getState();
-
-      expect(state.policePosition).toBe(4);
-    });
-
-    test('does not trigger win or loss', () => {
-      resetEscapeStore({ policePosition: 3, playerPosition: 2, phase: 'player_turn' });
-
-      useEscapeStore.getState().activateFalseTrail();
-      const state = useEscapeStore.getState();
-
-      expect(state.policePosition).toBe(4);
-      expect(state.phase).toBe('player_turn');
     });
   });
 });

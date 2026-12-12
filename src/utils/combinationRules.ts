@@ -91,10 +91,6 @@ export function allCodes(dial: Rank[], slots: number): Rank[][] {
 // Could this be the code, given everything shown on the vault so far?
 export function fitsClues(candidate: Rank[], vault: CombinationVault, rules: ClueRules): boolean {
   if (candidate.some(rank => vault.crossedOff.includes(rank))) return false;
-  if (vault.uvRanks) {
-    const ranks = new Set(candidate);
-    if (ranks.size !== vault.uvRanks.length || vault.uvRanks.some(r => !ranks.has(r))) return false;
-  }
   return vault.guesses.every(g => sameClues(clueGuess(g.ranks, candidate, rules), g.clues));
 }
 

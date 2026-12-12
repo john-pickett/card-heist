@@ -1,14 +1,11 @@
-import { useInventoryStore } from '../store/inventoryStore';
-import { scoreCase, useJewelCasesStore } from '../store/jewelCasesStore';
+import { useJewelCasesStore } from '../store/jewelCasesStore';
 import { Card, Rank } from '../types/card';
-import { JewelCard } from '../types/jewelCases';
 import { evaluateHand, handRankIndex } from '../utils/pokerHands';
 import { PokerHand } from '../types/jewelCases';
 import { JewelCasesProfile } from './profiles';
 
 export interface JewelCasesBotResult {
   draws: number;
-  toolsUsed: string[];
 }
 
 const MAX_STEPS = 50;
@@ -18,10 +15,6 @@ const RANK_ORDER: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', '
 const PAT_HANDS: PokerHand[] = ['straight', 'flush', 'full-house', 'straight-flush', 'five-kind', 'royal-flush'];
 
 const store = () => useJewelCasesStore.getState();
-
-function owns(itemId: string): boolean {
-  return useInventoryStore.getState().items.some(e => e.itemId === itemId && e.quantity > 0);
-}
 
 function rankCounts(cards: Card[]): Map<Rank, number> {
   const counts = new Map<Rank, number>();
@@ -80,19 +73,6 @@ export function chooseHolds(cards: Card[], strategy: JewelCasesProfile['strategy
   return cards.map(() => false);
 }
 
-function bestHoldsWithPeek(hand: JewelCard[], peek: JewelCard[], wild: boolean, deadlock: boolean): boolean[] {
-  let best = { gold: -1, holds: hand.map(() => true) };
-  for (let mask = 0; mask < 1 << hand.length; mask++) {
-    const holds = hand.map((_, i) => (mask & (1 << i)) !== 0);
-    let next = 0;
-    const result = hand.map((c, i) => (holds[i] ? c : peek[next++]));
-    if (result.some(c => c === undefined)) continue;
-    const gold = scoreCase(result, wild, deadlock).gold;
-    if (gold > best.gold) best = { gold, holds };
-  }
-  return best.holds;
-}
-
 function applyHolds(holds: boolean[]) {
   const current = store().cases[store().caseIndex];
   holds.forEach((h, i) => {
@@ -101,16 +81,6 @@ function applyHolds(holds: boolean[]) {
 }
 
 export function playJewelCases(profile: JewelCasesProfile): JewelCasesBotResult {
-  const toolsUsed: string[] = [];
-  const useTool = (id: string, apply: () => boolean) => {
-    if (owns(id) && apply()) {
-      useInventoryStore.getState().removeItem(id);
-      toolsUsed.push(id);
-      return true;
-    }
-    return false;
-  };
-
   let draws = 0;
   for (let step = 0; step < MAX_STEPS && store().phase !== 'done'; step++) {
     if (store().phase === 'revealed') {
@@ -120,22 +90,11 @@ export function playJewelCases(profile: JewelCasesProfile): JewelCasesBotResult 
       store().nextCase();
       continue;
     }
-    const { cases, caseIndex, pasteSwapActive, deadlockActive } = store();
-    const current = cases[caseIndex];
-    const hand: JewelCard[] = current.hand;
-    const cards = hand.map(c => c.card);
-    const made = evaluateHand(cards, pasteSwapActive);
-
-    if (profile.strategy !== 'pairs-only' && store().peekCards === null && handRankIndex(made) < handRankIndex('three-kind')) {
-      useTool('loupe', () => store().activateLoupe());
-    }
-    const peek = store().peekCards;
-    // With the next cards known, every hold has a certain outcome
-    const holds = peek ? bestHoldsWithPeek(hand, peek, pasteSwapActive, deadlockActive) : chooseHolds(cards, profile.strategy, pasteSwapActive);
-
-    applyHolds(holds);
+    const { cases, caseIndex, pasteSwapActive } = store();
+    const cards = cases[caseIndex].hand.map(c => c.card);
+    applyHolds(chooseHolds(cards, profile.strategy, pasteSwapActive));
     store().draw();
     draws++;
   }
-  return { draws, toolsUsed };
+  return { draws };
 }

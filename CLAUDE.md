@@ -7,7 +7,7 @@ Card Heist is a React Native + Expo card game where players execute a 3-act heis
 - **Act 2 (Crack the Vaults):** Flip cards one at a time and assign them to 4 vaults, trying to hit exact targets (blackjack-style)
 - **Act 3 (Escape):** Meld sets/runs to race up an escape path before police catch you
 
-Players earn gold and spend it on perks (single-use buffs) and crew members (passive bonuses). Notoriety, earned every heist, opens new locations, the Black Market, the Hideout and new crew.
+Players earn gold and spend it on perks (single-use, passive: each goes to work on its own in one game) and crew members (passive bonuses). There is no Market tab: before each heist the Notary offers a couple of perks in Gear Up. Notoriety, earned every heist, opens new locations, the Notary's offers, the Hideout and new crew.
 
 ## Tech Stack
 
@@ -64,15 +64,15 @@ export const useMyStore = create<StoreState>()(
 ```
 
 **Stores:**
-- `vaultStore` (`useReckoningStore`) — Act 2 state, vaults, cards, buff phases
+- `vaultStore` (`useReckoningStore`) — Act 2 state, vaults, cards
 - `sneakInStore` (`useSneakInStore`) — Act 1 state, hand, areas, timer
 - `escapeStore` (`useEscapeStore`) — Act 3 state, positions, turns, melds
 - `showroomStore`, `jewelCasesStore`, `rooftopStore` — the Jewelry Store's three games (not persisted)
 - `disguiseStore`, `tumblersStore`, `chaseStore` — the Casino's three games (not persisted)
-- `inventoryStore` — Perk items (itemId + quantity), persisted
+- `inventoryStore` — Packed perks (itemId + quantity), persisted. Version 1 migrates old saves through `keepPerks`: legacy tools and job items are dropped without a refund
 - `historyStore` — Heist records, lifetime and spent gold, legacy gold-bought tier unlocks (`unlockedPremiumTiers`, read-only now), persisted
 - `crewStore` — Unlocked crew, streak tracking, active heist crew, persisted
-- `settingsStore` — Sound and story flags (Black Market intros, `hideoutIntroSeen`), persisted
+- `settingsStore` — Sound and story flags (the Notary's first-offer intro `blackMarketIntroSeen`, `hideoutIntroSeen`), persisted
 - `notorietyStore` — Notoriety XP, rewarded level, calling-card and Last Page flags, persisted
 - `obolStore` — Obol balance plus earned/purchased/spent totals, persisted
 - `tipStore` — The active tonight-only tip and heists since the last one, persisted
@@ -87,7 +87,7 @@ Navigation lives in `App.tsx` as a state machine with a `screen` prop. No React 
 ```
 home → [job-board] → [location-intro] → [gear-up] → act1 → act1bridge → act2 → act2bridge → act3 → [second-chance] → gameover → home
                          ↗
-             (hideout, market, settings tabs; history lives in the Hideout's Ledger)
+             (hideout, settings tabs; history lives in the Hideout's Ledger)
 ```
 
 ### Locations & RunConfig
@@ -98,7 +98,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `BUILT_VARIANTS` lists variants with a store, screen and bot; a location is playable only when every act has one
 - `HeistRecord` carries `locationId` + `variants`, and act records are tagged unions on `variant` — add a member per new variant in `src/types/history.ts`
 - A new variant needs: a case in App's `startActN`, end handler and render switch, a record member in `src/types/history.ts`, a notoriety case in `computeHeistNotoriety`, bridge/GameOver copy (`src/constants/actCopy.ts`), a tutorial key, a sim bot case in `src/sim/heist.ts`, and an entry in `BUILT_VARIANTS`
-- Market items list the games they work in (`variants`); the market shows an item once one of its games is playable, and the perk picker offers only perks for the act's current game (`src/utils/marketRules.ts`)
+- Perks list the games they work in (`variants`); one is on offer once one of its games is playable (`src/utils/marketRules.ts`). Every perk is passive: App packs every owned perk for the act's game (`packedPerkIds(act)`) and the act store's `initGame(crew, perkIds)` turns on and uses up each one it owns. Feather Touch is skipped when Deadlock is on the job. Bonus Cut is used up by App and the sim after the payout
 - Specialist crew carry a `locationId` and the one game their ability works in (`variant`): met once the location is scouted, offered for heists there, and at the Mint only when tonight's job rolls their game (`crewWorksIn(member, run)` in `src/utils/crewRules.ts`; App's crew picker and the sim's `pickCrew` use it). Crew without art use `CrewPortrait`'s initial placeholder
 - Act screens for a location use `theme.locationFelt` / `theme.locationPanel` (the Bank's are `bgPrimary` / `bgPanel`) and pass their stylesheet through `useTableStyles(baseStyles, home)`, which swaps in the Mint's felt and panel at the Mint (`TableLocationContext`, set by App only on act screens; `src/utils/tableColors.ts`). New act screens and table components must do the same
 - `locationStatus(id, level)`: `locked` below its Notoriety level, `coming-soon` until every game it can roll is built and the location is released (see Release Gate), else `open`. Held-back locations' specialists are never met (`crewMet`), and the ladder, level-up and Trophy Room say coming soon
@@ -132,9 +132,9 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `mintStore` holds a `MintJob` (`rollMintJob` in `locations.ts`) from the moment it's shown until a Mint heist starts with it (`takeJob`); leaving never rerolls it for free
 - `rerollJob` charges `mintRerollPrice(rerolls)` (500 → 1,000 → 2,000, then 2,000; `MINT_REROLL_PRICES`) through `historyStore.spendGold`. The price resets when the job is taken. Reroll gold is never refunded
 - The Mint's Job Board card shows the job and Rework the job (`MintJobPanel`, rows from `mintJobRows`); `JobBoardList` rolls it on first show. Reworking asks once before charging. Game Over shows the reroll gold
-- Job items (`act: 'The Job'`, `locationIds: ['mint']`, no `variants`): Fixer's Call (`callFixer`, a free full rework that leaves the price alone) and Scout the Job (`scoutAct`, swaps one act for a different game via `scoutMintJob`; heat on that act rerolls). Used up only when the job changes. `itemInMarket` shows them once their location is open; they never reach Gear Up or the perk pickers
+- Paid services on the Mint card, once a night each: Call the Fixer (`callFixer`, `FIXERS_CALL_PRICE` 300: a full rework that leaves the reroll price alone) and Scout the Job (`scoutAct`, `SCOUT_THE_JOB_PRICE` 600: swaps one act for a different game via `scoutMintJob`; heat on that act rerolls). `fixerCalled` / `scouted` reset when the job is taken; their gold counts as `rerollGold`
 - `buildRunConfig('mint', random, job)` plays the given job. App's `beginHeistAt` takes the job, and the record carries `rerollGold`
-- Sim campaigns rework poor jobs with `ShopPolicy.mintRerolls`: each bot values games and modifiers from its own fresh Mint heists (`src/sim/mintJobs.ts`); `takeMintJob` uses Fixer's Call, then Scout the Job on the weakest act, then paid rerolls. `scripts/sim/mintRerolls.ts` compares the same jobs as rolled, reworked, and with each item in hand
+- Sim campaigns rework poor jobs with `ShopPolicy.mintRerolls`: each bot values games and modifiers from its own fresh Mint heists (`src/sim/mintJobs.ts`); `takeMintJob` calls the Fixer, then scouts the weakest act, then pays for rerolls (`MintRerollPolicy.fixer` / `scout` turn a service off). `scripts/sim/mintRerolls.ts` compares the same jobs as rolled, reworked, and with each service
 
 ### Notoriety & Obols
 
@@ -157,7 +157,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 ### Second Chance (Act 3)
 
 - When the escape is lost and the player can afford an option, App shows `SecondChanceScreen` (`act3-second-chance` flow) before Game Over
-- Slip the cuffs (2 Obols, once per heist) replays Act 3 from a fresh deal and keeps the Act 1 and 2 loot. Pay the ferryman (5 Obols) counts as escaped and pays 100%
+- Slip the cuffs (2 Obols, once per heist) replays Act 3 from a fresh deal (no perks: they were used on the first try) and keeps the Act 1 and 2 loot. Pay the ferryman (5 Obols) counts as escaped and pays 100%
 - Rules live in `src/utils/secondChance.ts`, shared by App and the sim. The heist's `won` = escaped or bought out; `act3.won` is the escape game itself
 - A bought escape earns full base Notoriety but never the clean-escape bonus
 - Players with too few Obols skip straight to Game Over until the Obol store exists
@@ -177,8 +177,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `LedgerScreen` — Notoriety bar, lifetime stats (Mint escapes as "Marks in the Ledger", `mintEscapes`), Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
 - `LastPageScreen` — Chapter Six (`src/constants/lastPage.ts`), shown once on Home after the first Mint escape (`notorietyStore.lastPageSeen`). Points toward Retirement; it is not the ending
 - `CrewIntroScreen` — A crew member's story, shown once per Hideout visit until seen
-- `MarketScreen` — Buy perks; premium tiers open by Notoriety level
-- `GearUpScreen` — Pre-heist shop after the location is picked: items on sale that work in this run's games (`heistShopItems` in `marketRules.ts`). Skipped when nothing qualifies (e.g. Black Market not open yet)
+- `GearUpScreen` — The Notary's offer before each heist: "The Notary's Picks" (`notaryOffer` in `marketRules.ts`: up to `NOTARY_OFFER_SLOTS` (2) perks for tonight's games, one per act while another act has one, never one already packed; App rolls it in `offerGearOrLaunch`) and "Already Packed" (owned perks that work tonight). Shown when the offer is non-empty or a packed perk works tonight; the first offer shows the Notary's `BlackMarketIntroScreen` first. Tier 2 perks join the offer at L5
 - `HideoutCrewScreen` — Purchase/manage crew members
 - `HistoryScreen` — Past heist records and lifetime stats (opened from the Ledger)
 - `DevelopmentScreen` — Dev tools to launch individual acts, reset data
@@ -186,7 +185,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 ### Practice Table
 - App plays one act through the normal act routing with `practice` set: `practiceRunConfig` puts the game in its act, crew are cleared, no perks are selected
 - Each act end handler checks `practiceRef` first and goes to `practice-result`: no record, gold, Notoriety, Obols or crew streaks
-- Act screens get tools through `useHeistInventory()` (`src/hooks/useHeistInventory.ts`), which returns no items and a no-op `removeItem` inside `PracticeContext`. New act screens must use it, never `useInventoryStore` directly
+- Perks reach the act through `initGame`'s perk ids, which App leaves empty at the Practice Table. `PracticeContext` (`src/hooks/practiceContext.ts`) tells components they're at the table (e.g. `useInsideContact` hides the redeal chip)
 - A new act variant shows up on the table once it's in `BUILT_VARIANTS` at an open location (`src/utils/practice.ts`); its end handler needs the practice branch
 
 ## Key Game Mechanics
@@ -195,7 +194,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Player has 10 cards in hand; 4 areas with numeric targets (4–20)
 - Drag cards to areas; solved when cards in area sum to target
 - 2 failed combos allowed per area before soft lock
-- Timer starts at 2 minutes; `false-alarm` perk adds 60s
+- Timer starts at 2 minutes; Quick Fingers starts the first area solved
 - Score: time remaining bonus (0–500) × crew multipliers
 
 ### Act 2 — Crack the Vaults
@@ -203,42 +202,44 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Vaults bust if sum exceeds target; stand to lock a vault
 - Aces can be 1 or 11 (prompt appears in `ace` phase)
 - `fuzzy-math` perk: bust line moves to target+3, and landing up to 3 over still counts as exact
-- `offshore-account` perk: adds 4th vault with target 42
-- `all-in` perk: doubles the three main vault targets; the Offshore vault becomes 63 (no score multiplier)
+- `all-in` perk: doubles the vault targets (no score multiplier)
+- Old records may carry `offshoreAccountActive` (the Offshore Account perk is gone)
 - Score: vault sum × 10, exact hits = 2× (3× with Deadlock, whose exact zone also extends to target−3)
 - Bishop: the largest exact vault pays 6× its sum
 - Multipliers never stack: an exact vault pays its single largest multiplier (exact ×2, Deadlock ×3, Bishop ×6)
 - Exact-zone and vault gold rules live in `src/utils/vaultRules.ts` — store, UI, payout and sim all use it
 
 ### Act 3 — Escape
-- Player and police start on a 7-step path; player at 6, police at 7, exit at 1
+- Player and police start on a 7-step path (`pathLength`); player at 6, police at 7, exit at 1. Ex Machina starts the player at 5; False Trail makes the path 8 with the police at 8
 - Player melts cards (sets of same rank, or runs of consecutive ranks) to advance
 - Police auto-advance; alert level rises on discards and triggers extra police moves
 - `fingers` crew: guarantees a valid meld exists when drawing
 - `jinx` crew: 80% gold payout on loss (default: 33%)
 
 ### The Jewelry Store (balance in `src/constants/jewelryBalance.ts`)
-- **The Showroom (Act 1):** memory match, 8 pairs, 105s clock. Each mismatch raises the alarm; 10 trips it (pays like a timeout). Timing tiers differ from Sneak In. Knuckles shows 6 cards; Magpie previews every card for 3s; Penlight flashes all cards; Soft Gloves absorbs 3 misses
-- **Jewel Cases (Act 2):** three video-poker hands, hold then draw once. Paytable in `src/utils/pokerHands.ts`. Bishop pays the best case 2.5×, Morrow pays pair-or-better 1.5× (never stacked); Deadlock pays a one-short straight/flush as Two Pair. Loupe shows the next five cards; Second Draw (perk) gives every case two draws; Paste Swap makes deuces wild
-- **Rooftop Run (Act 3):** Crazy Eights race against the police on a shared pile. Each play moves one roof (player 9 → exit 1, police start at 11). Drawing raises the alert; 2 draws move the police. Spider: off-suit rank matches move two roofs. Fingers: draws a playable card. Parkour plays pairs for two roofs
+- **The Showroom (Act 1):** memory match, 8 pairs, 105s clock. Each mismatch raises the alarm; 10 trips it (pays like a timeout). Timing tiers differ from Sneak In. Knuckles shows 6 cards; Magpie previews every card for 3s; Penlight flashes every card for 2s at the deal
+- **Jewel Cases (Act 2):** three video-poker hands, hold then draw once. Paytable in `src/utils/pokerHands.ts`. Bishop pays the best case 2.5×, Morrow pays pair-or-better 1.5× (never stacked); Deadlock pays a one-short straight/flush as Two Pair. Second Draw gives every case two draws; Paste Swap makes deuces wild
+- **Rooftop Run (Act 3):** Crazy Eights race against the police on a shared pile. Each play moves one roof (player 9 → exit 1, police start at 11). Drawing raises the alert; 2 draws move the police. Spider: off-suit rank matches move two roofs. Fingers: draws a playable card. Wild Card adds a wild 8 to the opening hand; Fire Escape fires the first time you draw with no play: draws until playable, no alert, your turn stays (`perkNotice`)
 
 ### The Casino (balance in `src/constants/casinoBalance.ts`)
-- **The Disguise (Act 1):** place dealt cards one at a time on a 5×5 grid; every row and column scores as a poker hand (`src/utils/disguiseRules.ts`). 90s clock from the first placement; a score under the pass mark means you're spotted (pays nothing). The deck is the whole shoe, so the act ends when the grid fills. VIP Lanyard doubles one line picked before the deal; Forged Papers swaps two placed cards; Second Look throws back a card; Rehearsal shows the next 3. Knuckles shows the first 5 cards; Velvet always shows the next
-- **Tumblers (Act 2):** call higher or lower against the face-up card to click a safe's tumblers; bank a safe or crack it at the top of its ladder; a wrong call jams it. Feather Touch and Deadlock make ties push; Whisper forgives the first failed call; Deep Pockets pays a step up when banking at 3+ tumblers; Stethoscope says high or low; Spare Pick reopens a jammed safe; Bishop pays the richest cracked safe ×2.5
-- **The Chase (Act 3):** trick-taking against the police; trumps follow a 4-suit route that changes every 3 tricks. Win 6 tricks to escape, lose 5 to be caught. Nitro makes a trump win count twice; Fake Plates replays a lost trick; Shortcut pulls a suit forward on the route; Fingers swaps in a trump at each route change; Wheels shows the next route and which suits the police can follow
+- **The Disguise (Act 1):** place dealt cards one at a time on a 5×5 grid; every row and column scores as a poker hand (`src/utils/disguiseRules.ts`). 90s clock from the first placement; a score under the pass mark means you're spotted (pays nothing). The deck is the whole shoe, so the act ends when the grid fills. VIP Lanyard doubles one line picked before the deal. Knuckles shows the first 5 cards; Velvet always shows the next
+- **Tumblers (Act 2):** call higher or lower against the face-up card to click a safe's tumblers; bank a safe or crack it at the top of its ladder; a wrong call jams it. Feather Touch and Deadlock make ties push; Whisper forgives the first failed call; Spare Pick catches the first jam (the safe reopens at 0 clicks, `TumblerFlip.picked`); Bishop pays the richest cracked safe ×2.5
+- **The Chase (Act 3):** trick-taking against the police; trumps follow a 4-suit route that changes every 3 tricks. Win 6 tricks to escape, lose 5 to be caught. Nitro makes a trump win count twice; Head Start opens with one trick won; Fingers swaps in a trump at each route change; Wheels shows the next route and which suits the police can follow
 
-### Buff Phases (Act 2)
-Multi-step buff actions use a phase system:
-1. Player activates buff (e.g., `activateInsideSwitch()`)
-2. Phase changes to `'switch'` (or `'burn'`, `'double-agent'`)
-3. `preBuffPhase` saves the phase to return to when done
-4. On complete or cancel, phase restores from `preBuffPhase`
-5. Inventory item removed **after** successful action, not on activation
+### Perk Patterns
+Every perk is passive and goes to work on its own, in one of three ways:
+1. **Starts on**: changes the deal in `initGame` (Quick Fingers, Ex Machina, False Trail, Wild Card, Head Start, Smudge Powder, Smoke Bomb, Penlight)
+2. **Always on**: a rule for the whole act (Fuzzy Math, All In, Second Draw, Paste Swap, Feather Touch, Nitro, Bypass Loop, Code Book, VIP Lanyard)
+3. **Fires itself**: waits for its moment, fires once, shows a notice, then its chip dims (`perkChip(id, spent)` in `src/utils/buffInfo.ts`): Spare Pick, Fire Escape, Rat Bait
+
+The store removes the inventory item in `initGame` when it turns the perk on. There are no activated tools and no buff phases.
+
+Players are told when perks work (`usePerkCallout` in `src/hooks/usePerkCallout.ts`, `PerkCallout` banner, copy in `src/constants/perkCallouts.ts`): a "Working tonight" callout lists the act's perks once when the deal lands (`holdDeal` keeps it back during the Showroom preview), and a "Perk fired" callout shows when a fires-itself perk's ready flag goes from true to false (`newlyFired`); its chip then pulses (`BuffChipBar pulseId`). Every act screen calls the hook and renders `<PerkCallout>` last in its root view. A new perk needs a line in `PERK_DEAL_LINES` (and `PERK_FIRED_LINES` if it fires itself); stores carry no notice text
 
 ### Gold Economy
 - Earn gold completing heists (varies by act scores)
-- Spend on perks (single-use, consumed from inventory) and crew (permanent unlocks)
-- The Black Market opens at Notoriety L3 (Tier 1 with it) and Tier 2 at L5 (`BLACK_MARKET_LEVEL`, `MARKET_TIER_LEVELS` in `marketItems.ts`). Saves that paid the old entry fee or unlocked a tier with gold keep it (`src/utils/marketRules.ts`)
+- Spend on perks (single-use, bought from the Notary's offer in Gear Up) and crew (permanent unlocks)
+- The Notary's offers start at Notoriety L3 (Tier 1 with them) and Tier 2 perks join at L5 (`BLACK_MARKET_LEVEL`, `MARKET_TIER_LEVELS` in `marketItems.ts`). Saves that paid the old entry fee or unlocked a tier with gold keep it (`src/utils/marketRules.ts`)
 - Regular crew are met at a Notoriety level (`notorietyLevel` in `crew.ts`), then hired with gold; `crewMet` in `src/utils/crewRules.ts`
 - The Hideout opens at Notoriety L2 (`hideoutOpen` in `crewRules.ts`): free in the full game, 20,000 gold in this release (see Release Gate). The Notary's key intro shows once (`settingsStore.hideoutIntroSeen`, which old saves get from `hideoutPurchased`)
 - Each regular crew member has a story (`src/constants/crewStories.ts`). App shows one waiting story per Hideout visit (`nextCrewIntro`); seen stories live in `crewStore.introsSeen`. Crew already hired skip theirs
@@ -251,11 +252,11 @@ Multi-step buff actions use a phase system:
 
 ### Hideout Rooms (gold sinks)
 - Rooms in `src/data/hideoutRooms.ts`: three tiers each, bought in order once the room's Notoriety level is reached; rules in `src/utils/hideoutRules.ts`; tiers in `hideoutStore` (`buyRoomTier` charges `historyStore.spendGold`)
-- **Workshop (L3):** Bench sells any non-job item in a 5-pack for the price of 4 (Market and Gear Up); Supplier drops one free item after each heist; Salvage gives each item used in a won heist a 1 in 4 chance to come back. App rolls the drop (`workshopReturns`) when Game Over opens, shows it there, and applies it with `hideoutStore.applyDrop` when the heist is recorded; the sim calls `hideoutStore.afterHeist` (roll + apply). Both pass the items used (`itemsUsed` of the inventory at launch vs now)
+- **Workshop (L3):** Bench sells any offered perk in a 5-pack for the price of 4 (Gear Up); Supplier drops one free perk after each heist; Salvage gives each perk used in a won heist a 1 in 4 chance to come back. App rolls the drop (`workshopReturns`) when Game Over opens, shows it there, and applies it with `hideoutStore.applyDrop` when the heist is recorded; the sim calls `hideoutStore.afterHeist` (roll + apply). Both pass the items used (`itemsUsed` of the inventory at launch vs now)
 - **Bunk Room (L6):** Cots (rest 1 heist), Rotation (3 in a row), Third Bunk (3 crew)
 - **Planning Room (L4):** Casing Reports shows `tipStore.upcoming` on the Job Board; Blueprints shows part of tonight's Act 2 in Gear Up (`act2Blueprint` in `src/utils/blueprints.ts`); Inside Contact adds a redeal chip to Act 1 (`useInsideContact`, each Act 1 store's `redeal()`, only before the first move, never at the Practice Table)
 - App deals Act 2 from a per-heist seed (`act2SeedRef`, `withSeededRandom` in `src/utils/seededRandom.ts`) so the Blueprint matches the real deal. A new Act 2 game needs a case in `act2Blueprint`, and no perk or crew may draw from `Math.random` before its shuffle; a new Act 1 game needs a `redeal()` and the chip
-- **Armory (L8):** one tier (The Cage, 10k) opens crew gear (`src/data/crewGear.ts`): one permanent piece per crew member, bought in the Armory's card once that member is hired (`hideoutStore.buyGear`, `canBuyGear`). Gear works only when its crew member is on the job: act stores read `gearActive(id, crew)` in `initGame`, payouts take a flag (`goldWatchActive`, `signetActive`) that App and the sim pass. Numbers in `src/constants/gearBalance.ts`. `CrewPortrait showGear` badges geared crew. Built: Signet Ring (Bishop, vaults), Gold Watch (Tico, Sneak In/Showroom), Field Notebook (Knuckles, Sneak In/Showroom/Disguise), Pocket Mirror (Magpie), Velvet Tray (Morrow, Jewel Cases redraw), Grappling Line (Spider, Rooftop), Sleight Glove (Velvet, Disguise), Lucky Coin (Jinx: `HeistRecord.luckyCoinApplied` pays full base Notoriety on a loss), Tension Wrench (Deadlock, vaults: `Vault.wrench` keeps the pull through burns and Ace flips), Second Ear (Whisper, Tumblers), Scanner Radio (Wheels, Chase: `routeDelay`; read the route through `routeTrick` / `currentTrump`, never `trickNumber` alone), Marked Deck (Fingers: Escape's `marked_return` and Rooftop's `marked_pick` phases). Gear chips and info rows use `gearChipInitials` / `gearInfo` (`src/utils/buffInfo.ts`). `roi` mode measures each piece against its crew member alone
+- **Armory (L8):** one tier (The Cage, 10k) opens crew gear (`src/data/crewGear.ts`): one permanent piece per crew member, bought in the Armory's card once that member is hired (`hideoutStore.buyGear`, `canBuyGear`). Gear works only when its crew member is on the job: act stores read `gearActive(id, crew)` in `initGame`, payouts take a flag (`goldWatchActive`, `signetActive`) that App and the sim pass. Numbers in `src/constants/gearBalance.ts`. `CrewPortrait showGear` badges geared crew. Built: Signet Ring (Bishop, vaults), Gold Watch (Tico, Sneak In/Showroom), Field Notebook (Knuckles, Sneak In/Showroom/Disguise), Pocket Mirror (Magpie), Velvet Tray (Morrow, Jewel Cases redraw), Grappling Line (Spider, Rooftop), Sleight Glove (Velvet, Disguise), Lucky Coin (Jinx: `HeistRecord.luckyCoinApplied` pays full base Notoriety on a loss), Tension Wrench (Deadlock, vaults: `Vault.wrench` keeps the pull through Ace flips), Second Ear (Whisper, Tumblers), Scanner Radio (Wheels, Chase: `routeDelay`; read the route through `routeTrick` / `currentTrump`, never `trickNumber` alone), Marked Deck (Fingers: Escape's `marked_return` and Rooftop's `marked_pick` phases). Gear chips and info rows use `gearChipInitials` / `gearInfo` (`src/utils/buffInfo.ts`). `roi` mode measures each piece against its crew member alone
 - **Trophy Room** (free, a Hideout tile; `TrophyRoomScreen`): cosmetics only, all bought with gold (paid cosmetics will be a separate premium set). Data in `src/data/cosmetics.ts`, rules in `src/utils/trophyRules.ts`. Each location's shelf spot shows wins and best haul from history once it has a win, and then sells that location's display piece (`hideoutStore.trophies`, `buyTrophy`). Card backs (`cardBacks`, `cardBack`, `buyCardBack`, `selectCardBack`; House Red is free) are drawn in code by `CardBack` (`src/components/CardBack.tsx`, colors in `theme.cardBacks`); every face-down card must render `CardBack`, never `theme.colors.cardBack`
 - Sim campaigns build rooms in `ShopPolicy.roomPriority` order whenever a tier's price fits banked gold, and count the Bench as its discount only (buying packs changes how the bot stocks up, not what the room is worth). With `ShopPolicy.buyCosmetics`, once no room tier or gear piece is left to buy, they buy Trophy Room cosmetics cheapest first (`cosmeticsForSale`), counted as `spend.cosmetics`
 
@@ -317,6 +318,7 @@ export default function MyScreen({ onComplete }: Props) {
 - **Idle gold** (`src/sim/idleGold.ts`): after shopping each heist, gold is idle when banked gold is over 3× the cheapest permanent purchase on offer (crew met but not hired, open room tiers, buyable gear, cosmetics; perks never count). With nothing on offer it is idle only once no Notoriety gate is left (`LAST_PURCHASE_LEVEL`). Progression reports it per phase and for the first 100 heists, both for all sinks and for the core sinks (crew, rooms, gear). Purchases the bot's policy never makes (crew outside `crewPriority`) still count as on offer
 - Obol spending follows an `ObolPolicy`: none in `fresh`, retry + buy out hauls of 2,000+ in `progression`; `roi` reports gold per Obol for each option
 - A new act variant needs a bot driving its store, a profile entry in `profiles.ts`, and a case in `playActNVariant` in `src/sim/heist.ts`
+- Campaigns buy from the Notary's offer each heist (`buyNotaryOffer` in `modes.ts`, its own RNG stream): the bot takes offered perks in its `itemPriority` order (default `DEFAULT_ITEM_PRIORITY`) within `consumableBudgetFraction` of banked gold, counted as `spend.consumables` and `campaign.offers`. `perkUseRate` reports packed perks per heist
 - `--location` pins fresh and roi runs (default `bank`); progression campaigns pick locations themselves unless it is given
 - Output JSON goes to `sim-results/` (gitignored)
 
@@ -382,12 +384,12 @@ Run tests after writing code and fix any failures before finishing.
 
 ## Best Practices
 
-1. **Buff consumption:** Remove inventory item after action completes, not on activation. Cancel = no consumption.
-2. **Buff phases:** Use `preBuffPhase` to save current phase before entering a buff mode so it can be restored on cancel/complete.
-3. **Auto-draw timing:** `setTimeout(flipCard, 300)` after assigning a card triggers the next flip — buff phases interrupt this, so check `prevPhaseRef` in VaultScreen.
+1. **Perk consumption:** The act store removes a perk in `initGame` when it turns it on (Bonus Cut: after the payout). Perks never wait on a button.
+2. **New perks:** One per act per location at most a couple; prefer "starts on" or "fires itself" over anything the player must trigger.
+3. **Auto-draw timing:** `setTimeout(flipCard, 300)` after assigning a card or choosing an Ace triggers the next flip (`prevPhaseRef` in VaultScreen).
 4. **`checkGameEnd`** fires after every state-changing action: all vaults terminal OR deck empty → `phase = 'done'`.
 5. **PanResponder + stale closures:** Use `useRef` to hold store selectors or callbacks passed into PanResponder handlers to avoid stale closure bugs.
 6. **`instanceId`** on every card: required for switch/burn operations to target specific card instances (not just rank/suit).
 7. **No direct AsyncStorage calls** in components or screens — route through stores.
-8. **`__DEV__` guards:** Market/crew prices are set to 1 in dev mode — don't remove or the store data won't be real.
+8. **`__DEV__` guards:** Perk/crew prices are set to 1 in dev mode — don't remove or the store data won't be real.
 9. **Solution guarantee:** Act 1 `initGame()` algorithmically ensures at least one valid solution exists for the generated puzzle.

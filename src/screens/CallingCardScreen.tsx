@@ -55,7 +55,7 @@ function ReturningStory() {
         <View style={styles.hintBody}>
           <Text style={styles.hintTitle}>Notoriety</Text>
           <Text style={styles.hintText}>
-            Your name in N.'s ledger. Every heist raises it, and new levels open the Hideout, the Black Market, new crew
+            Your name in N.'s ledger. Every heist raises it, and new levels open the Hideout, the Notary's offers, new crew
             and new targets. The jobs you've already pulled put you at Level {RETURNING_PLAYER_LEVEL}.
           </Text>
         </View>

@@ -2,17 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
+import { PerkCallout } from '../components/PerkCallout';
+import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
-import { DEEP_POCKETS_MIN_CLICKS } from '../constants/casinoBalance';
 import { useCardSound } from '../hooks/useCardSound';
-import { useHeistInventory } from '../hooks/useHeistInventory';
 import { useCrewStore } from '../store/crewStore';
 import { useTumblersStore } from '../store/tumblersStore';
 import { Card } from '../types/card';
 import { CrewMemberId } from '../types/crew';
 import { TumblerFlip, TumblerSafe } from '../types/tumblers';
-import { buffInfoFor, gearChipInitials, gearInfo } from '../utils/buffInfo';
+import { buffInfoFor, gearChipInitials, gearInfo, perkChip } from '../utils/buffInfo';
 import { getGear } from '../data/crewGear';
 import { safeBag, tumblersScore } from '../utils/tumblerRules';
 import theme from '../theme';
@@ -22,11 +22,6 @@ const END_DELAY_MS = 1_200;
 const SUIT_SYMBOL: Record<Card['suit'], string> = { spades: '♠', hearts: '♥', diamonds: '♦', clubs: '♣' };
 const cardLabel = (card: Card) => `${card.rank}${SUIT_SYMBOL[card.suit]}`;
 
-const TOOL_CHIPS: { id: string; icon: string; initials: string }[] = [
-  { id: 'stethoscope', icon: '🩺', initials: 'ST' },
-  { id: 'spare-pick', icon: '🪛', initials: 'SP' },
-  { id: 'burn-evidence', icon: '🔥', initials: 'BE' },
-];
 const CREW_CHIPS: { id: CrewMemberId; icon: string; initials: string }[] = [
   { id: 'bishop', icon: '♝', initials: 'BI' },
   { id: 'deadlock', icon: '🔒', initials: 'DL' },
@@ -51,6 +46,7 @@ function flipMessage(flip: TumblerFlip | null, safes: TumblerSafe[]): string {
   const safe = safes.find(s => s.id === flip.safeId)!;
   const card = cardLabel(flip.card.card);
   if (flip.saved) return `${card}. 🤫 Whisper eases the dial back. The ${safe.name} holds.`;
+  if (flip.picked) return `${card}. The ${safe.name} jams, then reopens from the first tumbler. 🪛`;
   if (flip.result === 'tie') return safe.status === 'open' ? `${card}. A tie. The tumbler doesn't move.` : `${card}. A tie jams the ${safe.name}.`;
   if (flip.result === 'wrong') return `${card}. Wrong call. The ${safe.name} jams and its bag is lost.`;
   if (safe.status === 'cracked') return `${card}. Click! The ${safe.name} swings open for ${safeBag(safe).toLocaleString()} gold.`;
@@ -64,30 +60,22 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
   const current = useTumblersStore(s => s.current);
   const deckCount = useTumblersStore(s => s.deck.length);
   const lastFlip = useTumblersStore(s => s.lastFlip);
-  const burned = useTumblersStore(s => s.burned);
-  const hint = useTumblersStore(s => s.hint);
   const featherTouchActive = useTumblersStore(s => s.featherTouchActive);
-  const deepPocketsActive = useTumblersStore(s => s.deepPocketsActive);
+  const sparePickActive = useTumblersStore(s => s.sparePickActive);
+  const sparePickReady = useTumblersStore(s => s.sparePickReady);
+  const dealPerkIds = [featherTouchActive && 'feather-touch', sparePickActive && 'spare-pick'].filter((id): id is string => !!id);
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds, { fired: sparePickActive ? [{ id: 'spare-pick', ready: sparePickReady }] : [] });
   const whisperLeft = useTumblersStore(s => s.whisperLeft);
   const secondEarActive = useTumblersStore(s => s.secondEarActive);
   const callSafe = useTumblersStore(s => s.callSafe);
   const bankSafe = useTumblersStore(s => s.bankSafe);
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
-  const { items: inventoryItems, removeItem } = useHeistInventory();
   const { playTap } = useCardSound();
   const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [unjamming, setUnjamming] = useState(false);
-  const [reopened, setReopened] = useState<string | null>(null);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
 
   const done = phase === 'done';
   const selected = safes.find(s => s.id === selectedId && s.status === 'open') ?? null;
-  const qty = (id: string) => inventoryItems.find(e => e.itemId === id)?.quantity ?? 0;
-  const anyJammed = safes.some(s => s.status === 'jammed');
-
-  useEffect(() => {
-    setReopened(null);
-  }, [lastFlip, burned]);
 
   useEffect(() => {
     if (!done) return;
@@ -107,38 +95,9 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
     callSafe(selected.id, direction);
   };
 
-  // Deep Pockets pays one step further up the ladder
-  const bankValue = (safe: TumblerSafe) =>
-    deepPocketsActive && safe.clicks >= DEEP_POCKETS_MIN_CLICKS
-      ? safe.ladder[Math.min(safe.ladder.length, safe.clicks + 1) - 1]
-      : safeBag(safe);
-
-  const useTool = (id: string) => {
-    if (id === 'spare-pick') {
-      setUnjamming(u => !u);
-      return;
-    }
-    const store = useTumblersStore.getState();
-    const used = id === 'stethoscope' ? store.activateStethoscope() : store.burnCard();
-    if (used) removeItem(id);
-  };
-
-  const unjam = (safeId: number) => {
-    if (!useTumblersStore.getState().unjamSafe(safeId)) return;
-    removeItem('spare-pick');
-    setReopened(safes.find(s => s.id === safeId)?.name ?? null);
-    setUnjamming(false);
-    setSelectedId(safeId);
-  };
-
   const chips: BuffChip[] = [];
-  for (const tool of TOOL_CHIPS) {
-    if (qty(tool.id) === 0) continue;
-    const disabled = done || (tool.id === 'stethoscope' && hint !== null) || (tool.id === 'spare-pick' && !anyJammed);
-    chips.push({ ...tool, isActive: tool.id === 'spare-pick' && unjamming, isPassive: false, isDisabled: disabled, onPress: () => useTool(tool.id) });
-  }
-  if (featherTouchActive) chips.push({ id: 'feather-touch', icon: '🪶', initials: 'FT', isActive: true, isPassive: true, isDisabled: false });
-  if (deepPocketsActive) chips.push({ id: 'deep-pockets', icon: '💼', initials: 'DP', isActive: true, isPassive: true, isDisabled: false });
+  if (featherTouchActive) chips.push(perkChip('feather-touch'));
+  if (sparePickActive) chips.push(perkChip('spare-pick', !sparePickReady));
   for (const crew of CREW_CHIPS) {
     if (!activeHeistCrew.includes(crew.id)) continue;
     const spent = crew.id === 'whisper' && !whisperLeft;
@@ -148,10 +107,7 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
 
   const status = done
     ? `🔓 The cage is done. You walk out with ${tumblersScore(safes).toLocaleString()} gold.`
-    : unjamming ? '🪛 Pick a jammed safe to work open.'
-      : reopened ? `🪛 The ${reopened} is open again, starting from the first tumbler.`
-      : burned ? `${cardLabel(burned.card)} burned. Call against it instead.`
-        : flipMessage(lastFlip, safes);
+    : flipMessage(lastFlip, safes);
 
   return (
     <View style={styles.screen}>
@@ -163,28 +119,26 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
       </View>
 
       <ScrollView contentContainerStyle={styles.content}>
-        {chips.length > 0 && <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} />}
+        {chips.length > 0 && <BuffChipBar chips={chips} onInfoPress={() => setBuffInfoVisible(true)} pulseId={perkPulseId} />}
 
         <View style={styles.table}>
           {current && <PlayingCard card={current.card} width={72} />}
           <Text style={styles.deckText}>{deckCount} cards in the shoe</Text>
-          {hint && <Text style={styles.hint}>🩺 The next card is {hint === 'high' ? 'HIGH (8–K)' : 'LOW (A–7)'}</Text>}
         </View>
 
         <Text style={styles.status}>{status}</Text>
 
         {safes.map(safe => {
           const open = safe.status === 'open';
-          const pickable = unjamming && safe.status === 'jammed';
           const isSelected = selected?.id === safe.id;
           const next = open ? safe.ladder[safe.clicks] : null;
           return (
             <TouchableOpacity
               key={safe.id}
               activeOpacity={0.8}
-              disabled={done || (pickable ? false : !open || unjamming)}
-              onPress={() => (pickable ? unjam(safe.id) : setSelectedId(safe.id))}
-              style={[styles.safe, isSelected && !unjamming && styles.safeSelected, pickable && styles.safePickable, !open && !pickable && styles.safeClosed]}
+              disabled={done || !open}
+              onPress={() => setSelectedId(safe.id)}
+              style={[styles.safe, isSelected && styles.safeSelected, !open && styles.safeClosed]}
             >
               <View style={styles.safeHeader}>
                 <Text style={styles.safeName}>{safe.name}</Text>
@@ -213,20 +167,20 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
 
       <View style={styles.dock}>
         <View style={styles.actionRow}>
-          <TouchableOpacity style={[styles.btnPrimary, (!selected || unjamming) && styles.btnDisabled]} disabled={!selected || unjamming} onPress={() => call('higher')}>
+          <TouchableOpacity style={[styles.btnPrimary, !selected && styles.btnDisabled]} disabled={!selected} onPress={() => call('higher')}>
             <Text style={styles.btnPrimaryText}>▲ Higher</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.btnPrimary, (!selected || unjamming) && styles.btnDisabled]} disabled={!selected || unjamming} onPress={() => call('lower')}>
+          <TouchableOpacity style={[styles.btnPrimary, !selected && styles.btnDisabled]} disabled={!selected} onPress={() => call('lower')}>
             <Text style={styles.btnPrimaryText}>▼ Lower</Text>
           </TouchableOpacity>
         </View>
         <TouchableOpacity
-          style={[styles.btnSecondary, (!selected || unjamming) && styles.btnDisabled]}
-          disabled={!selected || unjamming}
+          style={[styles.btnSecondary, !selected && styles.btnDisabled]}
+          disabled={!selected}
           onPress={() => selected && bankSafe(selected.id)}
         >
           <Text style={styles.btnSecondaryText}>
-            {!selected ? 'Bank' : selected.clicks === 0 ? `Walk away from the ${selected.name}` : `Bank ${bankValue(selected).toLocaleString()} from the ${selected.name}`}
+            {!selected ? 'Bank' : selected.clicks === 0 ? `Walk away from the ${selected.name}` : `Bank ${safeBag(selected).toLocaleString()} from the ${selected.name}`}
           </Text>
         </TouchableOpacity>
       </View>
@@ -248,6 +202,7 @@ export function TumblersScreen({ onGameEnd, showTutorial, onDismissTutorial }: P
           </View>
         </ActTutorialOverlay>
       )}
+      <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
 }
@@ -316,15 +271,6 @@ const baseStyles = StyleSheet.create({
   },
   safeClosed: {
     opacity: 0.6,
-  },
-  safePickable: {
-    borderColor: theme.colors.errorRed,
-    borderWidth: theme.borderWidths.thick,
-  },
-  hint: {
-    color: theme.colors.gold,
-    fontSize: theme.fontSizes.md,
-    fontWeight: theme.fontWeights.bold,
   },
   safeHeader: {
     flexDirection: 'row',

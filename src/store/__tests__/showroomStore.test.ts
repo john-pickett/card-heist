@@ -1,4 +1,4 @@
-import { SHOWROOM_ALARM_LIMIT, SHOWROOM_KNUCKLES_KNOWN, SHOWROOM_PAIRS, SHOWROOM_SOFT_GLOVES_FREE_MISSES, SHOWROOM_TIME_MS } from '../../constants/jewelryBalance';
+import { SHOWROOM_ALARM_LIMIT, SHOWROOM_KNUCKLES_KNOWN, SHOWROOM_PAIRS, SHOWROOM_TIME_MS } from '../../constants/jewelryBalance';
 import { Rank, Suit } from '../../types/card';
 import { ShowroomCard } from '../../types/showroom';
 import { useInventoryStore } from '../inventoryStore';
@@ -18,15 +18,15 @@ function resetStore(overrides = {}) {
     mismatch: false,
     mismatches: 0,
     alarm: 0,
-    softGlovesLeft: 0,
     totalFlips: 0,
     startTime: null,
     endTime: null,
     timeBonusMs: 0,
-    freezeUntilMs: null,
     revealUntilMs: null,
     bonusCutActive: false,
+    penlightActive: false,
     magpieActive: false,
+    mirrorReady: false,
     ...overrides,
   });
 }
@@ -58,14 +58,14 @@ describe('showroomStore', () => {
     expect(new Set(known.map(c => c.card.rank)).size).toBe(SHOWROOM_KNUCKLES_KNOWN);
   });
 
-  test('Soft Gloves and Bonus Cut only apply when selected and owned', () => {
-    useInventoryStore.setState({ items: [{ itemId: 'soft-gloves', quantity: 1 }, { itemId: 'bonus-cut', quantity: 1 }] });
-    s().initGame([], ['soft-gloves']);
-    expect(s().softGlovesLeft).toBe(SHOWROOM_SOFT_GLOVES_FREE_MISSES);
+  test('Penlight and Bonus Cut only apply when selected and owned; Penlight is used up at the deal', () => {
+    useInventoryStore.setState({ items: [{ itemId: 'penlight', quantity: 1 }, { itemId: 'bonus-cut', quantity: 1 }] });
+    s().initGame([], ['penlight']);
+    expect(s().penlightActive).toBe(true);
     expect(s().bonusCutActive).toBe(false);
-    expect(useInventoryStore.getState().items.some(e => e.itemId === 'soft-gloves')).toBe(false);
-    s().initGame([], ['soft-gloves', 'bonus-cut']);
-    expect(s().softGlovesLeft).toBe(0);
+    expect(useInventoryStore.getState().items.some(e => e.itemId === 'penlight')).toBe(false);
+    s().initGame([], ['penlight', 'bonus-cut']);
+    expect(s().penlightActive).toBe(false);
     expect(s().bonusCutActive).toBe(true);
   });
 
@@ -122,15 +122,6 @@ describe('showroomStore', () => {
     expect(s().totalFlips).toBe(2);
   });
 
-  test('Soft Gloves absorbs its free mismatches', () => {
-    resetStore({ softGlovesLeft: 2 });
-    for (let i = 0; i < 3; i++) {
-      s().flipCard('a1');
-      s().flipCard('k1');
-    }
-    expect(s()).toMatchObject({ mismatches: 3, alarm: 1, softGlovesLeft: 0 });
-  });
-
   test('hitting the alarm limit trips the alarm and ends the act', () => {
     resetStore({ alarm: SHOWROOM_ALARM_LIMIT - 1 });
     jest.spyOn(Date, 'now').mockReturnValue(7_000);
@@ -145,35 +136,6 @@ describe('showroomStore', () => {
     resetStore({ phase: 'playing', startTime: 1_000, timeBonusMs: 60_000 });
     s().timeoutGame();
     expect(s()).toMatchObject({ phase: 'timeout', endTime: 1_000 + SHOWROOM_TIME_MS + 60_000 });
-  });
-
-  test('False Alarm adds a minute while active, not after', () => {
-    expect(s().activateFalseAlarm()).toBe(true);
-    expect(s().timeBonusMs).toBe(60_000);
-    resetStore({ phase: 'done' });
-    expect(s().activateFalseAlarm()).toBe(false);
-  });
-
-  test('Time Freeze pauses the clock for 15s and shifts the start on release', () => {
-    resetStore({ phase: 'playing', startTime: 0 });
-    jest.spyOn(Date, 'now').mockReturnValue(10_000);
-    expect(s().activateTimeFreeze()).toBe(true);
-    expect(s().activateTimeFreeze()).toBe(false);
-    expect(showroomRemainingMs(s(), 20_000)).toBe(SHOWROOM_TIME_MS - 10_000);
-    s().endTimeFreeze();
-    expect(s()).toMatchObject({ freezeUntilMs: null, startTime: 15_000 });
-    expect(showroomRemainingMs(s(), 25_000)).toBe(SHOWROOM_TIME_MS - 10_000);
-  });
-
-  test('Time Freeze only works once the clock is running', () => {
-    expect(s().activateTimeFreeze()).toBe(false);
-  });
-
-  test('Penlight reveals for a moment and cannot stack', () => {
-    jest.spyOn(Date, 'now').mockReturnValue(1_000);
-    expect(s().activatePenlight()).toBe(true);
-    expect(s().revealUntilMs).toBeGreaterThan(1_000);
-    expect(s().activatePenlight()).toBe(false);
   });
 
   test('remaining time before the first flip is the full clock', () => {

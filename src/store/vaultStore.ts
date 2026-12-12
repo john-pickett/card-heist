@@ -32,9 +32,9 @@ function isTerminal(vault: Vault): boolean {
   return vault.isBusted || vault.isStood;
 }
 
-function makeVaults(includeOffshore = false, allIn = false): Vault[] {
+function makeVaults(allIn = false): Vault[] {
   const targets: VaultTarget[] = allIn ? [26, 36, 42] : [13, 18, 21];
-  const base = [0, 1, 2].map((i) => ({
+  return [0, 1, 2].map((i) => ({
     id: i as 0 | 1 | 2 | 3,
     target: targets[i],
     cards: [],
@@ -43,9 +43,6 @@ function makeVaults(includeOffshore = false, allIn = false): Vault[] {
     isBusted: false,
     targetRevealed: true,
   }));
-  if (!includeOffshore) return base;
-  const offshoreTarget: VaultTarget = allIn ? 63 : 42;
-  return [...base, { id: 3 as const, target: offshoreTarget, cards: [], sum: 0, isStood: false, isBusted: false, targetRevealed: true }];
 }
 
 let instanceCounter = 0;
@@ -68,12 +65,9 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
   aceOnes: 0,
   aceElevens: 0,
   firstExactVaultId: null,
-  preBuffPhase: null,
-  switchSource: null,
   fuzzyMathActive: false,
   deadlockActive: false,
   wrenchReady: false,
-  offshoreAccountActive: false,
   allInActive: false,
 
   initGame: (selectedPerkIds = []) => {
@@ -84,10 +78,6 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
     const hasFuzzyMath = owns('fuzzy-math') && isSelected('fuzzy-math');
     if (hasFuzzyMath) {
       useInventoryStore.getState().removeItem('fuzzy-math');
-    }
-    const hasOffshore = owns('offshore-account') && isSelected('offshore-account');
-    if (hasOffshore) {
-      useInventoryStore.getState().removeItem('offshore-account');
     }
     const hasAllIn = owns('all-in') && isSelected('all-in');
     if (hasAllIn) {
@@ -105,7 +95,7 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       deck: shuffled,
       currentCard: null,
       currentInstanceId: null,
-      vaults: makeVaults(hasOffshore, hasAllIn),
+      vaults: makeVaults(hasAllIn),
       pendingAce: null,
       finalScore: null,
       exactHits: 0,
@@ -113,12 +103,9 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       aceOnes: 0,
       aceElevens: 0,
       firstExactVaultId: null,
-      preBuffPhase: null,
-      switchSource: null,
       fuzzyMathActive: hasFuzzyMath,
       deadlockActive: hasDeadlock,
       wrenchReady: hasDeadlock && gearActive('tension-wrench', useCrewStore.getState().activeHeistCrew),
-      offshoreAccountActive: hasOffshore,
       allInActive: hasAllIn,
     });
   },
@@ -154,12 +141,9 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       aceOnes: 0,
       aceElevens: 0,
       firstExactVaultId: null,
-      preBuffPhase: null,
-      switchSource: null,
       fuzzyMathActive: false,
       deadlockActive: false,
       wrenchReady: false,
-      offshoreAccountActive: false,
       allInActive: false,
     });
   },
@@ -285,168 +269,6 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
     const newVaults = vaults.map((v) => (v.id === vaultId ? updatedVault : v));
     set({ vaults: newVaults });
 
-    checkGameEnd(get, set, newVaults);
-  },
-
-  activateInsideSwitch: () => {
-    const { phase } = get();
-    if (phase !== 'dealing' && phase !== 'assigning') return;
-    set({ preBuffPhase: phase, phase: 'switch' });
-  },
-
-  cancelInsideSwitch: () => {
-    const { preBuffPhase } = get();
-    set({ phase: preBuffPhase ?? 'dealing', preBuffPhase: null, switchSource: null });
-  },
-
-  completeSwitchMove: (fromVaultId: 0 | 1 | 2 | 3, instanceId: string, toVaultId: 0 | 1 | 2 | 3) => {
-    const { phase, vaults, preBuffPhase, exactHits, busts, fuzzyMathActive, deadlockActive, firstExactVaultId } = get();
-    if (phase !== 'switch') return;
-    if (fromVaultId === toVaultId) return;
-
-    const fromVault = vaults[fromVaultId];
-    const toVault = vaults[toVaultId];
-
-    if (fromVault.isStood) return;
-    if (toVault.isBusted || toVault.isStood) return;
-
-    const movingCardEntry = fromVault.cards.find((vc) => vc.instanceId === instanceId);
-    if (!movingCardEntry) return;
-
-    const newFromCards = fromVault.cards.filter((vc) => vc.instanceId !== instanceId);
-    const newFromSum = computeSum(newFromCards);
-    const fromThreshold = bustThreshold(fromVault.target, fuzzyMathActive);
-    const newFromBusted = newFromSum > fromThreshold;
-    const newFromExactHit = !newFromBusted && isInExactZone(newFromSum, fromVault.target, { fuzzyMathActive, deadlockActive });
-
-    const newToCards = [...toVault.cards, movingCardEntry];
-    const newToSum = computeSum(newToCards);
-    const toThreshold = bustThreshold(toVault.target, fuzzyMathActive);
-    const toIsBusted = newToSum > toThreshold;
-    const toIsExactHit = !toIsBusted && isInExactZone(newToSum, toVault.target, { fuzzyMathActive, deadlockActive });
-
-    const updatedFromVault: Vault = {
-      ...fromVault,
-      cards: newFromCards,
-      sum: newFromSum,
-      isBusted: newFromBusted,
-      isStood: newFromExactHit,
-    };
-
-    const updatedToVault: Vault = {
-      ...toVault,
-      cards: newToCards,
-      sum: newToSum,
-      isBusted: toIsBusted,
-      isStood: toIsExactHit,
-    };
-
-    const newVaults = vaults.map((v) => {
-      if (v.id === fromVaultId) return updatedFromVault;
-      if (v.id === toVaultId) return updatedToVault;
-      return v;
-    });
-
-    set({
-      vaults: newVaults,
-      phase: preBuffPhase ?? 'dealing',
-      preBuffPhase: null,
-      switchSource: null,
-      exactHits: toIsExactHit ? exactHits + 1 : exactHits,
-      busts: toIsBusted ? busts + 1 : busts,
-      firstExactVaultId: toIsExactHit && firstExactVaultId === null ? toVaultId : firstExactVaultId,
-    });
-
-    checkGameEnd(get, set, newVaults);
-  },
-
-  activateBurnEvidence: () => {
-    const { phase } = get();
-    if (phase !== 'dealing' && phase !== 'assigning') return;
-    set({ preBuffPhase: phase, phase: 'burn' });
-  },
-
-  cancelBurnEvidence: () => {
-    const { preBuffPhase } = get();
-    set({ phase: preBuffPhase ?? 'dealing', preBuffPhase: null });
-  },
-
-  burnVaultCard: (vaultId: 0 | 1 | 2 | 3, instanceId: string) => {
-    const { phase, vaults, preBuffPhase, fuzzyMathActive, deadlockActive } = get();
-    if (phase !== 'burn') return;
-
-    const vault = vaults[vaultId];
-    const found = vault.cards.some((vc) => vc.instanceId === instanceId);
-    if (!found) return;
-
-    const newCards = vault.cards.filter((vc) => vc.instanceId !== instanceId);
-    const newSum = computeSum(newCards) - (vault.wrench ?? 0);
-    const threshold = bustThreshold(vault.target, fuzzyMathActive);
-    const newBusted = newSum > threshold;
-    const newExactHit = !newBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
-
-    const updatedVault: Vault = {
-      ...vault,
-      cards: newCards,
-      sum: newSum,
-      isBusted: newBusted,
-      isStood: newExactHit,
-    };
-
-    const newVaults = vaults.map((v) => (v.id === vaultId ? updatedVault : v));
-
-    set({
-      vaults: newVaults,
-      phase: preBuffPhase ?? 'dealing',
-      preBuffPhase: null,
-    });
-
-    checkGameEnd(get, set, newVaults);
-  },
-
-  burnCurrentCard: () => {
-    const { phase, currentCard } = get();
-    if (phase !== 'burn') return;
-    if (currentCard === null) return;
-    set({ currentCard: null, currentInstanceId: null, phase: 'dealing', preBuffPhase: null });
-  },
-
-  activateDoubleAgent: () => {
-    const { phase } = get();
-    if (phase !== 'dealing' && phase !== 'assigning') return;
-    set({ phase: 'double-agent', preBuffPhase: phase });
-  },
-
-  cancelDoubleAgent: () => {
-    const { preBuffPhase } = get();
-    if (!preBuffPhase) return;
-    set({ phase: preBuffPhase, preBuffPhase: null });
-  },
-
-  completeDoubleAgent: (vaultId: 0 | 1 | 2 | 3, instanceId: string) => {
-    const { vaults, preBuffPhase, fuzzyMathActive, deadlockActive } = get();
-    const vault = vaults[vaultId];
-    const cardIdx = vault.cards.findIndex((vc) => vc.instanceId === instanceId);
-    if (cardIdx === -1) return;
-    const vc = vault.cards[cardIdx];
-    if (vc.card.rank !== 'A') return;
-
-    const current = vc.aceValue ?? 11;
-    const next: AceValue = current === 11 ? 1 : 11;
-
-    const newCards = vault.cards.map((c, i) =>
-      i === cardIdx ? { ...c, aceValue: next } : c
-    );
-    const newSum = computeSum(newCards) - (vault.wrench ?? 0);
-    const threshold = bustThreshold(vault.target, fuzzyMathActive);
-    const isBusted = newSum > threshold;
-    const isStood = !isBusted && isInExactZone(newSum, vault.target, { fuzzyMathActive, deadlockActive });
-
-    const newVaults = vaults.map((v) =>
-      v.id === vaultId ? { ...v, cards: newCards, sum: newSum, isBusted, isStood } : v
-    );
-
-    set({ vaults: newVaults, phase: preBuffPhase!, preBuffPhase: null });
     checkGameEnd(get, set, newVaults);
   },
 }));

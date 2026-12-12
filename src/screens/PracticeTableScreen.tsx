@@ -23,7 +23,7 @@ export function PracticeTableScreen({ onBack, onPlay }: Props) {
       <HideoutSubBar title="PRACTICE TABLE" onBack={onBack} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <Text style={styles.intro}>
-          A felt table in the back room and a fresh deck. No gold, no heat, no crew, no tools. Just the cards.
+          A felt table in the back room and a fresh deck. No gold, no heat, no crew, no perks. Just the cards.
         </Text>
 
         {([1, 2, 3] as const).map(act => (

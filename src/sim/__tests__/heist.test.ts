@@ -91,17 +91,13 @@ describe('runHeist', () => {
     expect(r.haul).toBe(Math.round(r.totalScore * 2.5));
   });
 
-  test('Casino bots pick the lanyard line and spend their tools', () => {
-    const tools = ['vip-lanyard', 'time-freeze', 'false-alarm', 'second-look', 'stethoscope', 'burn-evidence', 'spare-pick', 'ex-machina', 'smoke-bomb'];
-    let used = new Set<string>();
-    for (let seed = 1; seed <= 10; seed++) {
-      resetAccount(Object.fromEntries(tools.map(id => [id, 1])));
-      const r = runHeist({ profile: SKILL_PROFILES.expert, crew: [], seed, clock, locationId: 'casino' });
-      used = new Set([...used, ...r.toolsUsed, ...r.perksSelected]);
-      expect(r.record.act1.variant).toBe('disguise');
-    }
-    for (const id of ['vip-lanyard', 'second-look', 'ex-machina', 'smoke-bomb']) expect(used).toContain(id);
-    expect(used.has('stethoscope') || used.has('burn-evidence')).toBe(true);
+  test('Casino bots pick the lanyard line and every packed Casino perk goes to work', () => {
+    const perks = ['vip-lanyard', 'feather-touch', 'spare-pick', 'head-start', 'nitro'];
+    resetAccount(Object.fromEntries(perks.map(id => [id, 1])));
+    const r = runHeist({ profile: SKILL_PROFILES.expert, crew: [], seed: 1, clock, locationId: 'casino' });
+    expect(r.record.act1.variant).toBe('disguise');
+    expect([...r.perksSelected].sort()).toEqual([...perks].sort());
+    expect(useInventoryStore.getState().items).toEqual([]);
   });
 
   test('a Museum heist plays all three Museum games and records them', () => {
@@ -302,7 +298,7 @@ describe('modes', () => {
   test('roi at the Jewelry Store covers its items and specialists, not Bank-only ones', () => {
     const report = runRoi({ profile: SKILL_PROFILES.average, runs: 3, seed: 1, clock, locationId: 'jewelry' });
     const ids = report.entries.map(e => e.id);
-    expect(ids).toEqual(expect.arrayContaining(['penlight', 'paste-swap', 'parkour', 'false-alarm', 'spider', 'morrow', 'magpie']));
+    expect(ids).toEqual(expect.arrayContaining(['penlight', 'paste-swap', 'second-draw', 'fire-escape', 'wild-card', 'bonus-cut', 'spider', 'morrow', 'magpie']));
     expect(ids).not.toContain('all-in');
   });
 

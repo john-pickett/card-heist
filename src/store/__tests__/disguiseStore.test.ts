@@ -1,9 +1,4 @@
-import {
-  DISGUISE_FALSE_ALARM_MS,
-  DISGUISE_REHEARSAL_CARDS,
-  DISGUISE_TIME_FREEZE_MS,
-  DISGUISE_TIME_MS,
-} from '../../constants/casinoBalance';
+import { DISGUISE_TIME_MS } from '../../constants/casinoBalance';
 import { useInventoryStore } from '../inventoryStore';
 import { Rank, Suit } from '../../types/card';
 import { DisguiseCard } from '../../types/disguise';
@@ -27,13 +22,11 @@ function resetStore(overrides = {}) {
     startTime: null,
     endTime: null,
     timeBonusMs: 0,
-    freezeUntilMs: null,
     lines: [],
     score: 0,
     bonusCutActive: false,
     lanyardPending: false,
     lanyard: null,
-    rehearsalLeft: 0,
     knucklesActive: false,
     velvetActive: false,
     ...overrides,
@@ -159,50 +152,6 @@ describe('disguiseStore', () => {
       resetStore({ lanyardPending: true, phase: 'playing' });
       s().chooseLanyardLine({ kind: 'column', index: 2 });
       expect(s().lanyard).toBeNull();
-    });
-
-    test('False Alarm adds time and Time Freeze holds the clock', () => {
-      resetStore({ phase: 'playing', startTime: 0 });
-      expect(s().activateFalseAlarm()).toBe(true);
-      expect(s().timeBonusMs).toBe(DISGUISE_FALSE_ALARM_MS);
-
-      jest.spyOn(Date, 'now').mockReturnValue(10_000);
-      expect(s().activateTimeFreeze()).toBe(true);
-      expect(s().activateTimeFreeze()).toBe(false);
-      const during = disguiseRemainingMs(s(), 20_000);
-      expect(during).toBe(DISGUISE_TIME_MS + DISGUISE_FALSE_ALARM_MS - 10_000);
-      s().endTimeFreeze();
-      expect(s().startTime).toBe(DISGUISE_TIME_FREEZE_MS);
-    });
-
-    test('Second Look throws back the dealt card for the next one', () => {
-      expect(s().activateSecondLook()).toBe(true);
-      expect(s().current?.card.id).toBe('3-hearts');
-      expect(s().deck.map(x => x.card.id)).toEqual(['4-diamonds', '5-clubs']);
-      resetStore({ deck: [] });
-      expect(s().activateSecondLook()).toBe(false);
-    });
-
-    test('Rehearsal shows the next cards and counts down as they are dealt', () => {
-      resetStore({ deck: cards('3h 4d 5c 6s 7s') });
-      expect(s().activateRehearsal()).toBe(true);
-      expect(s().rehearsalLeft).toBe(DISGUISE_REHEARSAL_CARDS);
-      expect(s().activateRehearsal()).toBe(false);
-      s().placeCard(0);
-      expect(s().rehearsalLeft).toBe(DISGUISE_REHEARSAL_CARDS - 1);
-    });
-
-    test('Forged Papers swaps two placed cards and rescores', () => {
-      const grid = new Array(25).fill(null);
-      cards('2h 2d 9c 9h').forEach((x, i) => (grid[i + 1] = x));
-      grid[5] = c('9s');
-      grid[0] = c('Kc');
-      resetStore({ grid, phase: 'playing', startTime: 0 });
-      expect(s().swapCells(0, 5)).toBe(true);
-      expect(s().grid[0]?.card.id).toBe('9-spades');
-      expect(s().score).toBe(25);
-      expect(s().swapCells(0, 10)).toBe(false);
-      expect(s().swapCells(0, 0)).toBe(false);
     });
   });
 });

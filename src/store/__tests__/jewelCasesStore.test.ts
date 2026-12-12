@@ -27,7 +27,6 @@ function resetStore(overrides = {}) {
     deck: cards('Ac Ad Ah 9c 9d 9h 8c 8d 8h 7c 7d 7h 6c 6d 6h'),
     cases: [jcase('Ks Kh 4c 5d Jc'), jcase(''), jcase('')],
     caseIndex: 0,
-    peekCards: null,
     pasteSwapActive: false,
     secondDrawActive: false,
     deadlockActive: false,
@@ -102,7 +101,6 @@ describe('jewelCasesStore', () => {
     const deckBefore = s().deck.length;
     s().draw();
     s().toggleHold(0);
-    expect(s().activateLoupe()).toBe(false);
     expect(s().deck).toHaveLength(deckBefore);
     expect(s().cases[0].held.every(h => !h)).toBe(true);
   });
@@ -128,16 +126,6 @@ describe('jewelCasesStore', () => {
     expect(s().phase).toBe('done');
   });
 
-  test('Loupe shows the next five cards once per draw', () => {
-    expect(s().activateLoupe()).toBe(true);
-    expect(s().peekCards?.map(c => c.card.rank)).toEqual(['A', 'A', 'A', '9', '9']);
-    expect(s().activateLoupe()).toBe(false);
-    s().draw();
-    expect(s().peekCards).toBeNull();
-    s().nextCase();
-    expect(s().activateLoupe()).toBe(true);
-  });
-
   test('Second Draw gives every case two draws', () => {
     useInventoryStore.setState({ items: [{ itemId: 'second-draw', quantity: 1 }] });
     s().initGame(['second-draw']);
@@ -160,7 +148,10 @@ describe('jewelCasesStore', () => {
 
   test('nothing to do once done', () => {
     resetStore({ phase: 'done' });
-    expect(s().activateLoupe()).toBe(false);
+    s().draw();
+    s().toggleHold(0);
+    expect(s().phase).toBe('done');
+    expect(s().cases[0].held.every(h => !h)).toBe(true);
   });
 });
 

@@ -1,11 +1,5 @@
-import {
-  ESCAPE_EXIT_POSITION,
-  ESCAPE_POLICE_ALERT_THRESHOLD,
-  getEscapePoliceAutoMoveChancePct,
-} from '../constants/escapeBalance';
 import { createDeck } from '../data/deck';
 import { useEscapeStore } from '../store/escapeStore';
-import { useInventoryStore } from '../store/inventoryStore';
 import { Card, Rank } from '../types/card';
 import { EscapeCard } from '../types/escape';
 import { Act3Profile } from './profiles';
@@ -17,7 +11,6 @@ export interface Act3BotResult {
   fourCardMelds: number;
   discardTurns: number;
   cardsDiscarded: number;
-  toolsUsed: string[];
   hitTurnLimit: boolean;
 }
 
@@ -28,10 +21,6 @@ const RANK_ORDER: Rank[] = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', '
 const rankIdx = (c: Card) => RANK_ORDER.indexOf(c.rank);
 
 const store = () => useEscapeStore.getState();
-
-function owns(itemId: string): boolean {
-  return useInventoryStore.getState().items.some(e => e.itemId === itemId && e.quantity > 0);
-}
 
 export function meldType(cards: Card[]): 'set' | 'run' | null {
   if (cards.length < 3 || cards.length > 4) return null;
@@ -151,18 +140,6 @@ function chooseMeld(profile: Act3Profile, hand: EscapeCard[]): EscapeCard[] | nu
     .reduce((a, b) => (scoreRemaining(b) > scoreRemaining(a) ? b : a));
 }
 
-// Worst-case projection of whether this action ends in capture.
-export function projectCaught(advance: number, smokeBomb: boolean): boolean {
-  const s = store();
-  const newPlayer = s.playerPosition - advance;
-  if (newPlayer <= ESCAPE_EXIT_POSITION) return false;
-  const alert = Math.min(ESCAPE_POLICE_ALERT_THRESHOLD, s.policeAlertLevel + 1);
-  const police = alert >= ESCAPE_POLICE_ALERT_THRESHOLD ? Math.max(newPlayer, s.policePosition - 1) : s.policePosition;
-  if (police <= newPlayer) return true;
-  const autoMove = !smokeBomb && getEscapePoliceAutoMoveChancePct(s.turnsPlayed + 1) > 0;
-  return autoMove && police - 1 <= newPlayer;
-}
-
 export function playAct3(profile: Act3Profile): Act3BotResult {
   const result: Act3BotResult = {
     won: false,
@@ -171,12 +148,7 @@ export function playAct3(profile: Act3Profile): Act3BotResult {
     fourCardMelds: 0,
     discardTurns: 0,
     cardsDiscarded: 0,
-    toolsUsed: [],
     hitTurnLimit: false,
-  };
-  const consume = (itemId: string) => {
-    useInventoryStore.getState().removeItem(itemId);
-    result.toolsUsed.push(itemId);
   };
 
   let step = 0;
@@ -198,23 +170,6 @@ export function playAct3(profile: Act3Profile): Act3BotResult {
 
     const meld = chooseMeld(profile, s.playerHand);
     const advance = meld ? (meld.length === 4 ? 2 : 1) : 0;
-
-    let smoke = s.smokeBombActive;
-    const toolOrder = ['smoke-bomb', 'false-trail', 'ex-machina'] as const;
-    for (const tool of toolOrder) {
-      if (!projectCaught(advance, smoke)) break;
-      if (!owns(tool)) continue;
-      if (tool === 'smoke-bomb') {
-        store().activateSmokeBomb();
-        smoke = true;
-      } else if (tool === 'false-trail') {
-        store().activateFalseTrail();
-      } else {
-        store().activateExMachina();
-      }
-      consume(tool);
-    }
-    if (store().phase === 'won') break;
 
     const cards = meld ?? chooseDiscard(profile, s.playerHand);
     for (const card of cards) store().toggleSelect(card.instanceId);

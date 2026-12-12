@@ -1,17 +1,14 @@
 import { create } from 'zustand';
 import {
   SEWER_FINGERS_MAX_DEALS,
-  SEWER_FLASHLIGHT_UNDO,
   SEWER_FREE_CELLS,
   SEWER_MOVES_PER_POLICE_SECTION,
   SEWER_RAT_KING_MOVES_PER_SECTION,
   SEWER_SMOKE_BOMB_MOVES,
   SEWER_SOLVER_NODE_LIMIT,
-  SEWER_STORM_DRAIN_CELLS,
 } from '../constants/museumBalance';
 import { SewerBoard, SewerTunnelsActions, SewerTunnelsState } from '../types/sewerTunnels';
 import {
-  autoHome,
   countsForPolice,
   dealSewer,
   hasEscaped,
@@ -44,8 +41,9 @@ const INITIAL_STATE: SewerTunnelsState = {
   movesMade: 0,
   closestGap: 0,
   smokeMovesLeft: 0,
-  history: [],
-  stormDrainActive: false,
+  smokeBombActive: false,
+  ratBaitActive: false,
+  ratBaitReady: false,
   ratKingActive: false,
   fingersActive: false,
 };
@@ -85,24 +83,33 @@ export const useSewerTunnelsStore = create<SewerTunnelsState & SewerTunnelsActio
 
   initGame: (activeCrewIds = [], selectedPerkIds = []) => {
     const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
-    const stormDrainActive = selectedPerkIds.includes('storm-drain-map') && owns('storm-drain-map');
-    if (stormDrainActive) useInventoryStore.getState().removeItem('storm-drain-map');
+    const usePerk = (id: string) => {
+      const active = selectedPerkIds.includes(id) && owns(id);
+      if (active) useInventoryStore.getState().removeItem(id);
+      return active;
+    };
+    const smokeBombActive = usePerk('smoke-bomb');
+    const ratBaitActive = usePerk('rat-bait');
     const ratKingActive = activeCrewIds.includes('rat-king');
     const fingersActive = activeCrewIds.includes('fingers');
-    const cellCount = stormDrainActive ? SEWER_STORM_DRAIN_CELLS : SEWER_FREE_CELLS;
+    const cellCount = SEWER_FREE_CELLS;
     const movesPerSection = ratKingActive ? SEWER_RAT_KING_MOVES_PER_SECTION : SEWER_MOVES_PER_POLICE_SECTION;
     // Flooded Tunnel: the police start with a head start of a few moves
     const policeSteps = modifierActive('flooded-tunnel') ? FLOODED_TUNNEL_POLICE_MOVES : 0;
-    const race: SewerRace = { policeSteps, bonusSections: 0, smokeMovesLeft: 0, movesPerSection };
+    const smokeMovesLeft = smokeBombActive ? SEWER_SMOKE_BOMB_MOVES : 0;
+    const race: SewerRace = { policeSteps, bonusSections: 0, smokeMovesLeft, movesPerSection };
     const board = fingersActive ? fingersDeal(cellCount, race) : dealSewer(cellCount);
     set({
       ...INITIAL_STATE,
       board,
       movesPerSection,
       policeSteps,
+      smokeMovesLeft,
       phase: settle(board, race),
       closestGap: policeGap({ ...race, board }),
-      stormDrainActive,
+      smokeBombActive,
+      ratBaitActive,
+      ratBaitReady: ratBaitActive,
       ratKingActive,
       fingersActive,
     });
@@ -112,81 +119,19 @@ export const useSewerTunnelsStore = create<SewerTunnelsState & SewerTunnelsActio
     const state = get();
     if (state.phase !== 'playing' || !isLegalMove(state.board, move)) return false;
     const board = playMove(state.board, move);
-    const race = stepRace(raceOf(state), move);
-    const snapshot = {
-      board: state.board,
-      policeSteps: state.policeSteps,
-      smokeMovesLeft: state.smokeMovesLeft,
-      movesMade: state.movesMade,
-    };
+    let race = stepRace(raceOf(state), move);
+    // Rat Bait: the first time the police close to within a section, they drop back to their starting distance
+    const baited = state.ratBaitReady && !hasEscaped(board, race.bonusSections) && policeGap({ ...race, board }) <= 1;
+    if (baited) race = { ...race, policeSteps: playerSection(board, race.bonusSections) * race.movesPerSection };
     set({
       board,
       policeSteps: race.policeSteps,
       smokeMovesLeft: race.smokeMovesLeft,
       movesMade: state.movesMade + (countsForPolice(move) ? 1 : 0),
       closestGap: Math.min(state.closestGap, policeGap({ ...race, board })),
-      history: [...state.history, snapshot].slice(-SEWER_FLASHLIGHT_UNDO),
+      ratBaitReady: state.ratBaitReady && !baited,
       phase: settle(board, race),
     });
-    return true;
-  },
-
-  // Undo up to the last three moves, and the police give them back
-  activateFlashlight: () => {
-    const { phase, history } = get();
-    if (phase !== 'playing' || history.length === 0) return false;
-    set({ ...history[0], history: [] });
-    return true;
-  },
-
-  // The police take a wrong turn and drop back to where they started, relative to you
-  activateRatBait: () => {
-    const state = get();
-    if (state.phase !== 'playing') return false;
-    const target = playerSection(state.board, state.bonusSections) * state.movesPerSection;
-    if (state.policeSteps <= target) return false;
-    set({ policeSteps: target });
-    return true;
-  },
-
-  // Pull a buried card out of its column into an empty free cell. Free, and clears the undo history
-  activateCrowbar: instanceId => {
-    const state = get();
-    const cellIndex = state.board.cells.findIndex(c => c === null);
-    if (state.phase !== 'playing' || cellIndex === -1) return false;
-    const columnIndex = state.board.columns.findIndex(c => c.slice(0, -1).some(x => x.instanceId === instanceId));
-    if (columnIndex === -1) return false;
-    const card = state.board.columns[columnIndex].find(x => x.instanceId === instanceId)!;
-    const cells = [...state.board.cells];
-    cells[cellIndex] = card;
-    const board = autoHome({
-      ...state.board,
-      columns: state.board.columns.map((c, i) => (i === columnIndex ? c.filter(x => x !== card) : c)),
-      cells,
-    });
-    set({ board, history: [], phase: settle(board, raceOf(state)) });
-    return true;
-  },
-
-  activateFalseTrail: () => {
-    const { phase, policeSteps, movesPerSection } = get();
-    if (phase !== 'playing' || policeSteps === 0) return false;
-    set({ policeSteps: policeSteps - movesPerSection });
-    return true;
-  },
-
-  activateSmokeBomb: () => {
-    const { phase, smokeMovesLeft } = get();
-    if (phase !== 'playing' || smokeMovesLeft > 0) return false;
-    set({ smokeMovesLeft: SEWER_SMOKE_BOMB_MOVES });
-    return true;
-  },
-
-  activateExMachina: () => {
-    const state = get();
-    if (state.phase !== 'playing') return false;
-    const bonusSections = state.bonusSections + 1;
-    set({ bonusSections, phase: settle(state.board, { ...raceOf(state), bonusSections }) });
     return true;
   },
 }));

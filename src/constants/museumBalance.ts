@@ -14,8 +14,6 @@ export const SEWER_MOVES_PER_POLICE_SECTION = 3;
 export const SEWER_CLEAN_GAP = 2;
 
 // Sewer Tunnels perks and crew
-export const SEWER_STORM_DRAIN_CELLS = 4;
-export const SEWER_FLASHLIGHT_UNDO = 3;
 export const SEWER_SMOKE_BOMB_MOVES = 4;
 // Rat King knows the tunnels: the police need this many moves per section
 export const SEWER_RAT_KING_MOVES_PER_SECTION = 4;
@@ -72,8 +70,6 @@ export const TRIPWIRES_BONUS_TIERS: { minScore: number; bonus: number }[] = [
 ];
 
 // Tripwires perks and crew
-export const TRIPWIRES_FALSE_ALARM_MS = 60_000;
-export const TRIPWIRES_TIME_FREEZE_MS = 15_000;
 // Bypass Loop: a card this many ranks away also clears
 export const TRIPWIRES_BYPASS_REACH = 2;
 // Lacey knows where the gaps are: each sensor is worth this many times its points

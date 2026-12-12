@@ -34,7 +34,8 @@ export interface CrackTheVaultsRecord {
   aceOnes: number;
   aceElevens: number;
   allInActive: boolean;
-  offshoreAccountActive: boolean;
+  // Offshore Account was cut; older records may still carry it
+  offshoreAccountActive?: boolean;
   fuzzyMathActive: boolean;
   deadlockActive: boolean;
   bishopApplied: boolean;
@@ -129,7 +130,7 @@ export interface TumblersRecord {
   deadlockActive: boolean;
   bishopApplied: boolean;
   featherTouchActive?: boolean;
-  deepPocketsActive?: boolean;
+  sparePickActive?: boolean;
 }
 
 export interface ChaseRecord {

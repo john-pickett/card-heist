@@ -33,20 +33,14 @@ export interface ChaseState {
   playerVoids: Suit[];
   // Nitro: a trick won with trump counts twice
   nitroActive: boolean;
+  // Head Start: the Chase opens with one trick already won
+  headStartActive: boolean;
   fingersActive: boolean;
   wheelsActive: boolean;
   // Wheels' Scanner Radio, unused this Chase
   radioReady: boolean;
   // Tricks the route has been held back by the Scanner Radio
   routeDelay: number;
-  // Police cards shown by the Scanner
-  scannedIds: string[];
-  // Smoke Bomb: the next trick the police win doesn't count
-  smokeBombArmed: boolean;
-  // The last trick the police won but Smoke Bomb wiped out
-  lastTrickSmoked: boolean;
-  // Fake Plates: the card that lost the trick can't be played again in the replay
-  replayBannedId: string | null;
 }
 
 export interface ChaseActions {
@@ -54,11 +48,5 @@ export interface ChaseActions {
   playCard: (instanceId: string) => void;
   runPoliceTurn: () => void;
   collectTrick: () => void;
-  activateScanner: () => boolean;
-  activateShortcut: (suit: Suit) => boolean;
-  activateFakePlates: () => boolean;
-  activateFalseTrail: () => boolean;
-  activateSmokeBomb: () => boolean;
-  activateExMachina: () => boolean;
   activateScannerRadio: () => boolean;
 }

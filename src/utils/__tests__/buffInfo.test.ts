@@ -4,9 +4,9 @@ const chip = (id: string, isCrew = false) => ({ id, icon: '•', initials: 'XX',
 
 describe('buffInfoFor', () => {
   test('lists items before crew and labels perks', () => {
-    const list = buffInfoFor([chip('whisper', true), chip('feather-touch'), chip('stethoscope')]);
-    expect(list.map(b => b.name)).toEqual(['Feather Touch', 'Stethoscope', 'Whisper']);
-    expect(list.map(b => b.label)).toEqual(['perk', undefined, 'crew']);
+    const list = buffInfoFor([chip('whisper', true), chip('feather-touch'), chip('spare-pick')]);
+    expect(list.map(b => b.name)).toEqual(['Feather Touch', 'Spare Pick', 'Whisper']);
+    expect(list.map(b => b.label)).toEqual(['perk', 'perk', 'crew']);
   });
 
   test('skips chips that are neither an item nor crew', () => {

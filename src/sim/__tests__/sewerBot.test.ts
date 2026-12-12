@@ -34,15 +34,4 @@ describe('sewerBot', () => {
     };
     expect(escapes(SKILL_PROFILES.expert.sewer)).toBeGreaterThan(escapes(SKILL_PROFILES.novice.sewer));
   });
-
-  test('the bot spends its getaway tools', () => {
-    useInventoryStore.setState({
-      items: [
-        { itemId: 'ex-machina', quantity: 1 },
-        { itemId: 'smoke-bomb', quantity: 1 },
-      ],
-    });
-    const result = play(SKILL_PROFILES.average.sewer, 4);
-    expect(result.toolsUsed).toEqual(expect.arrayContaining(['ex-machina', 'smoke-bomb']));
-  });
 });

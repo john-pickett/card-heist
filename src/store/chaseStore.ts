@@ -2,7 +2,6 @@ import { create } from 'zustand';
 import {
   CHASE_HAND_SIZE,
   CHASE_POLICE_HAND_SIZE,
-  CHASE_SCANNER_CARDS,
   CHASE_TRICKS_PER_ROUTE,
   CHASE_TRICKS_TO_CATCH,
   CHASE_TRICKS_TO_ESCAPE,
@@ -63,15 +62,6 @@ function fingersSwap(hand: ChaseCard[], hidden: ChaseCard[], trump: Suit): { pla
   };
 }
 
-// Cards Fake Plates could replay the lost trick with
-export function fakePlatesOptions(state: Pick<ChaseState, 'phase' | 'trick' | 'playerHand'>): ChaseCard[] {
-  const { phase, trick, playerHand } = state;
-  if (phase !== 'trick_complete' || trick.winner !== 'police' || !trick.playerCard) return [];
-  const hand = [...playerHand, trick.playerCard];
-  const led = trick.leader === 'police' ? trick.policeCard?.card ?? null : null;
-  return legalPlays(hand, led).filter(c => c.instanceId !== trick.playerCard!.instanceId);
-}
-
 const INITIAL_STATE: ChaseState = {
   phase: 'police_turn',
   playerHand: [],
@@ -86,17 +76,12 @@ const INITIAL_STATE: ChaseState = {
   trumpWins: 0,
   playerVoids: [],
   nitroActive: false,
+  headStartActive: false,
   fingersActive: false,
   wheelsActive: false,
   radioReady: false,
   routeDelay: 0,
-  scannedIds: [],
-  smokeBombArmed: false,
-  lastTrickSmoked: false,
-  replayBannedId: null,
 };
-
-const inPlay = (phase: ChaseState['phase']) => phase === 'player_turn' || phase === 'police_turn';
 
 export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
   // Once both cards are down, the trick waits on the table until collectTrick
@@ -113,8 +98,13 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
 
     initGame: (activeCrewIds = [], selectedPerkIds = []) => {
       const owns = (id: string) => useInventoryStore.getState().items.some(e => e.itemId === id && e.quantity > 0);
-      const nitroActive = selectedPerkIds.includes('nitro') && owns('nitro');
-      if (nitroActive) useInventoryStore.getState().removeItem('nitro');
+      const usePerk = (id: string) => {
+        const active = selectedPerkIds.includes(id) && owns(id);
+        if (active) useInventoryStore.getState().removeItem(id);
+        return active;
+      };
+      const nitroActive = usePerk('nitro');
+      const headStartActive = usePerk('head-start');
       const fingersActive = activeCrewIds.includes('fingers');
       const deck = shuffleDeck(createDeck()).map(toInstance);
       const route = shuffleDeck(SUITS);
@@ -128,7 +118,9 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
         policeHand: deck.slice(CHASE_HAND_SIZE, CHASE_HAND_SIZE + policeHandSize),
         hidden,
         route,
+        playerTricks: headStartActive ? 1 : 0,
         nitroActive,
+        headStartActive,
         fingersActive,
         wheelsActive: activeCrewIds.includes('wheels'),
         radioReady: activeCrewIds.includes('wheels') && gearActive('scanner-radio', activeCrewIds),
@@ -137,7 +129,7 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
 
     playCard: instanceId => {
       const state = get();
-      if (state.phase !== 'player_turn' || instanceId === state.replayBannedId) return;
+      if (state.phase !== 'player_turn') return;
       const led = ledCard(state.trick);
       const card = legalPlays(state.playerHand, led).find(c => c.instanceId === instanceId);
       if (!card) return;
@@ -145,7 +137,6 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
       set({
         playerHand: state.playerHand.filter(c => c.instanceId !== instanceId),
         playerVoids: showsVoid ? [...state.playerVoids, led.suit] : state.playerVoids,
-        replayBannedId: null,
       });
       afterPlay({ ...state.trick, playerCard: card }, 'police_turn');
     },
@@ -170,9 +161,8 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
       if (state.phase !== 'trick_complete' || !trick.winner || !trick.playerCard || !trick.policeCard) return;
       const playerWon = trick.winner === 'player';
       const trumpWin = playerWon && trick.playerCard.card.suit === currentTrump(state);
-      const smoked = !playerWon && state.smokeBombArmed;
       const playerTricks = state.playerTricks + (playerWon ? (trumpWin && state.nitroActive ? 2 : 1) : 0);
-      const policeTricks = state.policeTricks + (playerWon || smoked ? 0 : 1);
+      const policeTricks = state.policeTricks + (playerWon ? 0 : 1);
       const outOfCards = state.playerHand.length === 0 || state.policeHand.length === 0;
       const phase =
         playerTricks >= CHASE_TRICKS_TO_ESCAPE
@@ -196,62 +186,7 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
         trumpWins: state.trumpWins + (trumpWin ? 1 : 0),
         trickNumber,
         trick: openTrick(trick.winner),
-        smokeBombArmed: state.smokeBombArmed && !smoked,
-        lastTrickSmoked: smoked,
       });
-    },
-
-    activateScanner: () => {
-      const { phase, policeHand, scannedIds } = get();
-      const unseen = policeHand.filter(c => !scannedIds.includes(c.instanceId));
-      if (phase === 'won' || phase === 'lost' || unseen.length === 0) return false;
-      const picked = shuffleDeck(unseen).slice(0, CHASE_SCANNER_CARDS).map(c => c.instanceId);
-      set({ scannedIds: [...scannedIds, ...picked] });
-      return true;
-    },
-
-    // The chosen suit trades places with whatever was due next on the route
-    activateShortcut: suit => {
-      const state = get();
-      const next = stretchOf(routeTrick(state)) + 1;
-      if (state.phase === 'won' || state.phase === 'lost' || next >= state.route.length) return false;
-      const at = state.route.indexOf(suit);
-      if (at < next) return false;
-      const route = [...state.route];
-      [route[next], route[at]] = [route[at], route[next]];
-      set({ route });
-      return true;
-    },
-
-    // Rewind a lost trick: your card goes back to your hand and you must play another
-    activateFakePlates: () => {
-      const state = get();
-      if (fakePlatesOptions(state).length === 0) return false;
-      const { trick } = state;
-      const playerCard = trick.playerCard!;
-      const policeLed = trick.leader === 'police';
-      set({
-        playerHand: [...state.playerHand, playerCard],
-        policeHand: policeLed ? state.policeHand : [...state.policeHand, trick.policeCard!],
-        trick: policeLed ? { ...trick, playerCard: null, winner: null } : openTrick('player'),
-        phase: 'player_turn',
-        replayBannedId: playerCard.instanceId,
-      });
-      return true;
-    },
-
-    activateFalseTrail: () => {
-      const { phase, policeTricks } = get();
-      if (!inPlay(phase) || policeTricks === 0) return false;
-      set({ policeTricks: policeTricks - 1 });
-      return true;
-    },
-
-    activateSmokeBomb: () => {
-      const { phase, smokeBombArmed } = get();
-      if (!inPlay(phase) || smokeBombArmed) return false;
-      set({ smokeBombArmed: true });
-      return true;
     },
 
     // Wheels' Scanner Radio: the current suit holds for one more trick
@@ -259,14 +194,6 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
       const state = get();
       if (!state.radioReady || state.phase === 'won' || state.phase === 'lost' || !routeChangesNext(state)) return false;
       set({ routeDelay: state.routeDelay + 1, radioReady: false });
-      return true;
-    },
-
-    activateExMachina: () => {
-      const { phase, playerTricks } = get();
-      if (!inPlay(phase)) return false;
-      const next = playerTricks + 1;
-      set({ playerTricks: next, ...(next >= CHASE_TRICKS_TO_ESCAPE ? { phase: 'won' as const } : {}) });
       return true;
     },
   };
