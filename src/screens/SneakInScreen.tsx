@@ -30,6 +30,7 @@ import { useCardSound } from '../hooks/useCardSound';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
+import { useHandSlots } from '../hooks/useHandSlots';
 
 const SUIT_SYMBOL: Record<string, string> = {
   spades: '♠',
@@ -52,6 +53,8 @@ type ActiveDrag = {
 };
 
 const TOTAL_TIME_MS = 120_000;
+const HAND_ROW_SIZE = 5;
+const HAND_SLOTS = 10;
 
 function formatTime(ms: number): string {
   const totalSec = Math.floor(ms / 1000);
@@ -324,7 +327,7 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
   const hasAnyReturnable = areas.some(a => a.isUnlocked && a.cards.length > 0);
 
   const rows = [areas.slice(0, 2), areas.slice(2, 4)];
-  const handRows = [hand.slice(0, 5), hand.slice(5, 10)].filter(row => row.length > 0);
+  const handRows = useHandSlots(hand, HAND_ROW_SIZE, HAND_SLOTS);
   const tutorialParagraph =
     'Drag cards from your hand into unlocked areas and match each target sum to crack every zone. Each zone requires two or three cards (no more and no less!).' +
     ' You can move cards back and forth to fix mistakes, but the timer never stops, so solve all four quickly to lock in the best bonus.';
@@ -574,7 +577,8 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
             <View style={styles.handGrid}>
               {handRows.map((row, rowIndex) => (
                 <View key={`hand-row-${rowIndex}`} style={styles.handRow}>
-                  {row.map(sc => {
+                  {row.map((sc, slot) => {
+                    if (!sc) return <View key={`hand-gap-${slot}`} style={styles.handGap} />;
                     const red = RED_SUITS.has(sc.card.suit);
                     return (
                       <DraggableCard
@@ -952,6 +956,10 @@ const baseStyles = StyleSheet.create({
     shadowOpacity: 0.25,
     shadowRadius: 3,
     elevation: 3,
+  },
+  handGap: {
+    width: 54,
+    height: 68,
   },
   handRank: {
     fontSize: theme.fontSizes.lgPlus,

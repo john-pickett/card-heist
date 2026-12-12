@@ -17,8 +17,10 @@ import { Suit } from '../types/card';
 import { CrewMemberId } from '../types/crew';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
+import { useHandSlots } from '../hooks/useHandSlots';
 
 const POLICE_DELAY_MS = 900;
+const HAND_ROW_SIZE = 7;
 const SUITS: { suit: Suit; symbol: string }[] = [
   { suit: 'spades', symbol: '♠' },
   { suit: 'hearts', symbol: '♥' },
@@ -82,7 +84,8 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   const selected = playerHand.find(c => c.instanceId === selectedId) ?? null;
   const selectedPlayable = !!(selected && top && canPlayOn(selected.card, top, activeSuit));
   const anyPlayable = !!top && playerHand.some(c => canPlayOn(c.card, top, activeSuit));
-  const cardWidth = Math.min(54, Math.floor((width - theme.spacing.md * 2) / Math.max(7, playerHand.length)) - theme.spacing.xs);
+  const cardWidth = Math.min(54, Math.floor((width - theme.spacing.md * 2) / HAND_ROW_SIZE) - theme.spacing.xs);
+  const handRows = useHandSlots(playerHand, HAND_ROW_SIZE);
 
   const play = (chosenSuit?: Suit) => {
     if (!selected) return;
@@ -186,24 +189,29 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
         <Text style={styles.status}>{status}</Text>
 
         <View style={styles.hand}>
-          {playerHand.map(c => {
-            const playable = isPlayerTurn && !!top && canPlayOn(c.card, top, activeSuit);
-            const isSelected = c.instanceId === selectedId;
-            return (
-              <TouchableOpacity
-                key={c.instanceId}
-                disabled={!isPlayerTurn}
-                activeOpacity={0.8}
-                onPress={() => tapCard(c.instanceId)}
-              >
-                <PlayingCard
-                  card={c.card}
-                  width={cardWidth}
-                  style={[!playable && styles.cardDim, isSelected && styles.cardSelected]}
-                />
-              </TouchableOpacity>
-            );
-          })}
+          {handRows.map((row, rowIndex) => (
+            <View key={`hand-row-${rowIndex}`} style={styles.handRow}>
+              {row.map((c, slot) => {
+                if (!c) return <View key={`hand-gap-${slot}`} style={{ width: cardWidth }} />;
+                const playable = isPlayerTurn && !!top && canPlayOn(c.card, top, activeSuit);
+                const isSelected = c.instanceId === selectedId;
+                return (
+                  <TouchableOpacity
+                    key={c.instanceId}
+                    disabled={!isPlayerTurn}
+                    activeOpacity={0.8}
+                    onPress={() => tapCard(c.instanceId)}
+                  >
+                    <PlayingCard
+                      card={c.card}
+                      width={cardWidth}
+                      style={[!playable && styles.cardDim, isSelected && styles.cardSelected]}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ))}
         </View>
       </ScrollView>
 
@@ -373,9 +381,11 @@ const baseStyles = StyleSheet.create({
     minHeight: 40,
   },
   hand: {
+    alignItems: 'center',
+    gap: theme.spacing.sm,
+  },
+  handRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
     gap: theme.spacing.xs,
   },
   cardDim: {
