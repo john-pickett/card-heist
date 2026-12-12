@@ -2,7 +2,7 @@ import { crewMembers } from '../../data/crew';
 import { buildRunConfig, getLocation, LOCATIONS, mintRunConfig } from '../../data/locations';
 import { releaseFullGame, restoreRelease } from '../../constants/release';
 import { CREW_STORIES } from '../../constants/crewStories';
-import { crewByMeetLevel, crewMeetLevel, crewMet, crewOnRoster, crewWorksIn, hideoutOpen, nextCrewIntro } from '../crewRules';
+import { CREW_HIRE_LEVEL, crewByMeetLevel, crewHiringOpen, crewMeetLevel, crewMet, crewOnRoster, crewWorksIn, hideoutOpen } from '../crewRules';
 
 const magpie = crewMembers.find(m => m.id === 'magpie')!;
 const tico = crewMembers.find(m => m.id === 'tico')!;
@@ -37,25 +37,30 @@ describe('crewRules', () => {
     for (const m of crewMembers.filter(c => !c.locationId)) expect(m.variant).toBeUndefined();
   });
 
-  test('regular crew are met at their own Notoriety level', () => {
-    expect(crewMet(bishop, 5)).toBe(false);
-    expect(crewMet(bishop, 6)).toBe(true);
-    expect(crewMet(tico, 6)).toBe(false);
-    expect(crewMet(tico, 7)).toBe(true);
+  test('hiring opens at level 8', () => {
+    expect(CREW_HIRE_LEVEL).toBe(8);
+    expect(crewHiringOpen(7)).toBe(false);
+    expect(crewHiringOpen(8)).toBe(true);
   });
 
-  test('specialists are met once their location is scouted', () => {
-    expect(crewMeetLevel(magpie)).toBe(4);
-    expect(crewMet(magpie, 3)).toBe(false);
-    expect(crewMet(magpie, 4)).toBe(true);
-  });
-
-  test('every regular crew member has a level, and none shares a location unlock level', () => {
-    const locationLevels = LOCATIONS.map(l => l.notorietyLevel);
+  test('every regular crew member is for hire from the Notary\'s letter on', () => {
     for (const m of crewMembers.filter(c => !c.locationId)) {
-      expect(m.notorietyLevel).toBeGreaterThan(1);
-      expect(locationLevels).not.toContain(m.notorietyLevel);
+      expect(crewMet(m, CREW_HIRE_LEVEL - 1)).toBe(false);
+      expect(crewMet(m, CREW_HIRE_LEVEL)).toBe(true);
     }
+  });
+
+  test('specialists wait for the letter even when their location opened earlier', () => {
+    expect(getLocation('jewelry').notorietyLevel).toBeLessThan(CREW_HIRE_LEVEL);
+    expect(crewMeetLevel(magpie)).toBe(CREW_HIRE_LEVEL);
+    expect(crewMet(magpie, 7)).toBe(false);
+    expect(crewMet(magpie, 8)).toBe(true);
+  });
+
+  test('specialists from a later location wait for it to be scouted', () => {
+    const velvet = crewMembers.find(m => m.id === 'velvet')!;
+    expect(crewMeetLevel(velvet)).toBe(getLocation('casino').notorietyLevel);
+    for (const l of LOCATIONS) expect(l.notorietyLevel === 1 || l.notorietyLevel !== CREW_HIRE_LEVEL).toBe(true);
   });
 
   test('every specialist without art still has a nickname for its placeholder', () => {
@@ -66,9 +71,11 @@ describe('crewRules', () => {
     for (const m of crewMembers) expect(CREW_STORIES[m.id] !== undefined).toBe(!m.locationId);
   });
 
-  test('crew are listed in the order the ladder meets them', () => {
-    const levels = crewByMeetLevel().map(crewMeetLevel);
+  test('crew are listed in the order the ladder meets them, cheapest first within a level', () => {
+    const list = crewByMeetLevel();
+    const levels = list.map(crewMeetLevel);
     expect(levels).toEqual([...levels].sort((a, b) => a - b));
+    expect(list.slice(0, 3).map(m => m.id)).toEqual(['bishop', 'magpie', 'tico']);
   });
 });
 
@@ -83,28 +90,6 @@ describe('hideoutOpen', () => {
   });
 });
 
-describe('nextCrewIntro', () => {
-  const hasStory = (id: string) => CREW_STORIES[id as keyof typeof CREW_STORIES] !== undefined;
-
-  test('nobody is waiting before the first crew level', () => {
-    expect(nextCrewIntro(5, [], [], hasStory)).toBeNull();
-  });
-
-  test('the earliest met crew member whose story is unseen comes first', () => {
-    expect(nextCrewIntro(12, [], [], hasStory)!.id).toBe('bishop');
-    expect(nextCrewIntro(12, ['bishop'], [], hasStory)!.id).toBe('tico');
-  });
-
-  test('crew already hired on an old save are skipped', () => {
-    expect(nextCrewIntro(7, [], ['bishop'], hasStory)!.id).toBe('tico');
-    expect(nextCrewIntro(7, [], ['bishop', 'tico'], hasStory)).toBeNull();
-  });
-
-  test('specialists never queue a crew story', () => {
-    expect(nextCrewIntro(4, [], [], () => true)).toBeNull();
-  });
-});
-
 describe('crewMet with held-back locations', () => {
   const velvet = crewMembers.find(m => m.id === 'velvet')!;
 
@@ -112,14 +97,14 @@ describe('crewMet with held-back locations', () => {
 
   test('specialists from a held-back location are never met', () => {
     expect(crewMet(velvet, 30)).toBe(false);
-    expect(crewMet(magpie, 4)).toBe(true);
-    expect(crewMet(bishop, 6)).toBe(true);
+    expect(crewMet(magpie, 8)).toBe(true);
+    expect(crewMet(bishop, 8)).toBe(true);
   });
 
   test('they are met at their location\'s level once it is released', () => {
     releaseFullGame();
-    expect(crewMet(velvet, 7)).toBe(false);
-    expect(crewMet(velvet, 8)).toBe(true);
+    expect(crewMet(velvet, 11)).toBe(false);
+    expect(crewMet(velvet, 12)).toBe(true);
   });
 });
 

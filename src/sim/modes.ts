@@ -99,6 +99,7 @@ export function resetAccount(inventory: Record<string, number> = {}, obols = 0):
   useSettingsStore.setState({
     blackMarketIntroSeen: false,
     hideoutIntroSeen: false,
+    crewLetterSeen: false,
   });
 }
 
@@ -333,7 +334,7 @@ export interface CampaignResult {
   idleCore: boolean[];
 }
 
-// Notoriety levels that unlock a location, e.g. { level: 4, label: 'L4 jewelry' }
+// Notoriety levels that unlock a location, e.g. { level: 5, label: 'L5 jewelry' }
 export const UNLOCK_LEVELS = LOCATIONS.filter(l => l.notorietyLevel > 1).map(l => ({
   level: l.notorietyLevel,
   label: `L${l.notorietyLevel} ${l.id}`,

@@ -1,11 +1,10 @@
 import { CHASE_CLEAN_POLICE_TRICKS, DISGUISE_PASS_SCORE, DISGUISE_SHARP_OVER } from '../constants/casinoBalance';
 import { SHOWROOM_FAST_MS } from '../constants/jewelryBalance';
 import { BANKROLL_XP_BONUS } from '../constants/bankrollBalance';
-import { crewMembers } from '../data/crew';
 import { LOCATIONS } from '../data/locations';
 import { isLocationReleased } from '../constants/release';
 import { BLACK_MARKET_LEVEL, MARKET_TIER_IDS, MARKET_TIER_LEVELS } from '../data/marketItems';
-import { HIDEOUT_LEVEL } from './crewRules';
+import { CREW_HIRE_LEVEL, HIDEOUT_LEVEL } from './crewRules';
 import { HeistRecord } from '../types/history';
 import { LocationId } from '../types/location';
 import { handRankIndex } from './pokerHands';
@@ -37,10 +36,10 @@ const LEVEL_CURVE_EXPONENT = 1.75;
 
 const RANKS: { level: number; title: string }[] = [
   { level: 1, title: 'Nobody' },
-  { level: 4, title: 'Small-Timer' },
+  { level: 5, title: 'Small-Timer' },
   { level: 8, title: 'Known Face' },
-  { level: 13, title: 'Made' },
-  { level: 20, title: 'Legend' },
+  { level: 12, title: 'Made' },
+  { level: 18, title: 'Legend' },
 ];
 
 export type NotorietyInput = Pick<HeistRecord, 'locationId' | 'won' | 'act1' | 'act2' | 'act3' | 'luckyCoinApplied' | 'bankroll'>;
@@ -144,6 +143,18 @@ export function rankTitle(level: number): string {
   return title;
 }
 
+// Where locations opened before the ladder was reworked (2026-12)
+const PRE_REWORK_LOCATION_LEVELS: Record<LocationId, number> = { bank: 1, jewelry: 4, casino: 8, museum: 13, mint: 20 };
+
+// A save that already had a released location open is lifted to its new level, so nothing it had closes
+export function reworkCatchUpLevel(level: number): number {
+  return LOCATIONS.reduce((best, l) => (
+    isLocationReleased(l.id) && level >= PRE_REWORK_LOCATION_LEVELS[l.id] && level < l.notorietyLevel
+      ? Math.max(best, l.notorietyLevel)
+      : best
+  ), level);
+}
+
 export function locationsUnlockedAt(level: number): LocationId[] {
   return LOCATIONS.filter(l => l.notorietyLevel === level && l.notorietyLevel > 1).map(l => l.id);
 }
@@ -153,7 +164,7 @@ export function rewardsForLevels(fromLevel: number, toLevel: number): LevelUpRew
   const unlockedLocationIds: LocationId[] = [];
   for (let level = fromLevel + 1; level <= toLevel; level++) {
     const unlocks = locationsUnlockedAt(level);
-    obols += unlocks.length > 0 ? OBOLS_PER_UNLOCK_LEVEL : OBOLS_PER_LEVEL;
+    obols += unlocks.length > 0 || level === CREW_HIRE_LEVEL ? OBOLS_PER_UNLOCK_LEVEL : OBOLS_PER_LEVEL;
     unlockedLocationIds.push(...unlocks);
   }
   return { fromLevel, toLevel, obols, unlockedLocationIds };
@@ -173,9 +184,7 @@ export function otherUnlocksAt(level: number): Omit<LadderMilestone, 'revealed'>
       out.push({ kind: 'market', label: 'Better offers from the Notary' });
     }
   });
-  for (const m of crewMembers) {
-    if (!m.locationId && m.notorietyLevel === level) out.push({ kind: 'crew', label: m.fullName });
-  }
+  if (level === CREW_HIRE_LEVEL) out.push({ kind: 'crew', label: 'Hire a crew' });
   return out;
 }
 

@@ -34,6 +34,4 @@ export interface CrewMember {
   locationId?: LocationId;
   // Specialists: the one game their ability works in; at the Mint they join only when it is rolled
   variant?: GameVariantId;
-  // Notoriety level at which regular crew are met; specialists use their location's level
-  notorietyLevel?: number;
 }

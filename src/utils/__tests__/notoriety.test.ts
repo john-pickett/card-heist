@@ -32,6 +32,7 @@ import {
   PERFECT_HIT_XP,
   previewNotorietyGain,
   rankTitle,
+  reworkCatchUpLevel,
   rewardsForLevels,
   xpForLevel,
 } from '../notoriety';
@@ -333,41 +334,43 @@ describe('levels', () => {
     expect(p.fraction).toBeCloseTo(50 / (xpForLevel(3) - 100));
   });
 
-  test('rank titles by level, with numbered Legends past 20', () => {
+  test('rank titles by level, with numbered Legends past 18', () => {
     expect(rankTitle(1)).toBe('Nobody');
-    expect(rankTitle(3)).toBe('Nobody');
-    expect(rankTitle(4)).toBe('Small-Timer');
+    expect(rankTitle(4)).toBe('Nobody');
+    expect(rankTitle(5)).toBe('Small-Timer');
     expect(rankTitle(8)).toBe('Known Face');
-    expect(rankTitle(13)).toBe('Made');
-    expect(rankTitle(20)).toBe('Legend');
-    expect(rankTitle(21)).toBe('Legend II');
-    expect(rankTitle(24)).toBe('Legend V');
+    expect(rankTitle(12)).toBe('Made');
+    expect(rankTitle(18)).toBe('Legend');
+    expect(rankTitle(19)).toBe('Legend II');
+    expect(rankTitle(22)).toBe('Legend V');
   });
 });
 
 describe('rewards', () => {
-  test('locations unlock at 4, 8, 13 and 20; never the Bank', () => {
+  test('locations unlock at 5, 12, 18 and 25; never the Bank', () => {
     expect(locationsUnlockedAt(1)).toEqual([]);
-    expect(locationsUnlockedAt(4)).toEqual(['jewelry']);
-    expect(locationsUnlockedAt(8)).toEqual(['casino']);
-    expect(locationsUnlockedAt(13)).toEqual(['museum']);
-    expect(locationsUnlockedAt(20)).toEqual(['mint']);
-    expect(locationsUnlockedAt(5)).toEqual([]);
+    expect(locationsUnlockedAt(5)).toEqual(['jewelry']);
+    expect(locationsUnlockedAt(12)).toEqual(['casino']);
+    expect(locationsUnlockedAt(18)).toEqual(['museum']);
+    expect(locationsUnlockedAt(25)).toEqual(['mint']);
+    expect(locationsUnlockedAt(4)).toEqual([]);
+    expect(locationsUnlockedAt(8)).toEqual([]);
   });
 
-  test('one Obol per level, two on unlock levels', () => {
+  test('one Obol per level, two on unlock levels and when crew can be hired', () => {
     expect(rewardsForLevels(1, 2).obols).toBe(OBOLS_PER_LEVEL);
-    expect(rewardsForLevels(3, 4)).toEqual({ fromLevel: 3, toLevel: 4, obols: OBOLS_PER_UNLOCK_LEVEL, unlockedLocationIds: ['jewelry'] });
+    expect(rewardsForLevels(4, 5)).toEqual({ fromLevel: 4, toLevel: 5, obols: OBOLS_PER_UNLOCK_LEVEL, unlockedLocationIds: ['jewelry'] });
+    expect(rewardsForLevels(7, 8)).toEqual({ fromLevel: 7, toLevel: 8, obols: OBOLS_PER_UNLOCK_LEVEL, unlockedLocationIds: [] });
   });
 
   test('multi-level jumps add up every level crossed', () => {
-    const r = rewardsForLevels(1, 8);
-    expect(r.obols).toBe(5 * OBOLS_PER_LEVEL + 2 * OBOLS_PER_UNLOCK_LEVEL);
+    const r = rewardsForLevels(1, 12);
+    expect(r.obols).toBe(8 * OBOLS_PER_LEVEL + 3 * OBOLS_PER_UNLOCK_LEVEL);
     expect(r.unlockedLocationIds).toEqual(['jewelry', 'casino']);
   });
 
-  test('about 23 Obols by level 20', () => {
-    expect(rewardsForLevels(1, 20).obols).toBe(23);
+  test('29 Obols by the Mint at level 25', () => {
+    expect(rewardsForLevels(1, 25).obols).toBe(29);
   });
 
   test('no level change, no reward', () => {
@@ -375,35 +378,36 @@ describe('rewards', () => {
   });
 
   test('previewNotorietyGain works from raw XP', () => {
-    expect(previewNotorietyGain(600, 100)).toEqual({ fromLevel: 3, toLevel: 4, obols: 2, unlockedLocationIds: ['jewelry'] });
+    expect(previewNotorietyGain(xpForLevel(5) - 50, 100)).toEqual({ fromLevel: 4, toLevel: 5, obols: 2, unlockedLocationIds: ['jewelry'] });
     expect(previewNotorietyGain(0, 50).toLevel).toBe(1);
   });
 });
 
 describe('notorietyLadder', () => {
-  test('runs to level 20 for a new player, one rung per level', () => {
+  test('runs to level 25 for a new player, one rung per level', () => {
     const ladder = notorietyLadder(1);
-    expect(ladder.map(r => r.level)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
+    expect(ladder.map(r => r.level)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
     expect(ladder[0]).toMatchObject({ reached: true, current: true, milestones: [] });
   });
 
-  test('extends one level past the current level beyond 20', () => {
-    expect(notorietyLadder(23).at(-1)!.level).toBe(24);
+  test('extends one level past the current level beyond 25', () => {
+    expect(notorietyLadder(27).at(-1)!.level).toBe(28);
   });
 
   test('hides milestones until the level is reached', () => {
-    const level4 = notorietyLadder(3)[3];
-    expect(level4.reached).toBe(false);
-    expect(level4.milestones).toEqual([
+    const level5 = notorietyLadder(3)[4];
+    expect(level5.reached).toBe(false);
+    expect(level5.milestones).toEqual([
       { kind: 'rank', revealed: false, label: null },
       { kind: 'location', revealed: false, label: null },
+      { kind: 'market', revealed: false, label: null },
     ]);
   });
 
   test('reveals rank and location once reached', () => {
-    const level8 = notorietyLadder(9)[7];
-    expect(level8.milestones).toEqual([
-      { kind: 'rank', revealed: true, label: 'Known Face' },
+    const level12 = notorietyLadder(13)[11];
+    expect(level12.milestones).toEqual([
+      { kind: 'rank', revealed: true, label: 'Made' },
       { kind: 'location', revealed: true, label: 'The Golden Meridian' },
     ]);
   });
@@ -412,23 +416,26 @@ describe('notorietyLadder', () => {
     expect(notorietyLadder(1)[13].milestones).toEqual([]);
   });
 
-  test('shows the market, premium stock and new crew on their levels', () => {
+  test('shows the market, premium stock and crew hiring on their levels', () => {
     const ladder = notorietyLadder(20);
     expect(ladder[2].milestones).toEqual([{ kind: 'market', revealed: true, label: "The Notary's offers" }]);
-    expect(ladder[4].milestones).toEqual([{ kind: 'market', revealed: true, label: 'Better offers from the Notary' }]);
-    expect(ladder[5].milestones).toEqual([{ kind: 'crew', revealed: true, label: 'The Bishop' }]);
+    expect(ladder[4].milestones).toContainEqual({ kind: 'market', revealed: true, label: 'Better offers from the Notary' });
+    expect(ladder[7].milestones).toEqual([
+      { kind: 'rank', revealed: true, label: 'Known Face' },
+      { kind: 'crew', revealed: true, label: 'Hire a crew' },
+    ]);
   });
 });
 
 describe('otherUnlocksAt', () => {
-  test('meets each regular crew member on its own level', () => {
-    const crewLevels = Array.from({ length: 20 }, (_, i) => i + 1)
+  test('crew hiring is one milestone at level 8; no crew member has a level of their own', () => {
+    const crewLevels = Array.from({ length: 25 }, (_, i) => i + 1)
       .flatMap(level => otherUnlocksAt(level).filter(m => m.kind === 'crew').map(() => level));
-    expect(crewLevels).toEqual([6, 7, 9, 10, 11, 12]);
+    expect(crewLevels).toEqual([8]);
   });
 
   test('specialists are not listed: they arrive with their location', () => {
-    expect(otherUnlocksAt(4)).toEqual([]);
+    expect(otherUnlocksAt(12)).toEqual([]);
   });
 
   test('the Hideout opens at level 2', () => {
@@ -442,9 +449,9 @@ describe('otherUnlocksAt', () => {
 
 describe('otherUnlocksBetween', () => {
   test('lists every unlock in the levels gained, in order', () => {
-    expect(otherUnlocksBetween(4, 6)).toEqual([
+    expect(otherUnlocksBetween(4, 8)).toEqual([
       { kind: 'market', label: 'Better offers from the Notary' },
-      { kind: 'crew', label: 'The Bishop' },
+      { kind: 'crew', label: 'Hire a crew' },
     ]);
   });
 
@@ -476,12 +483,29 @@ describe('notorietyLadder with held-back locations', () => {
   beforeEach(restoreRelease);
 
   test('marks a reached location that is held back as coming soon', () => {
-    const ladder = notorietyLadder(9);
-    expect(ladder[7].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'The Golden Meridian', comingSoon: true });
-    expect(ladder[3].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'Ashgrove Fine Jewelers' });
+    const ladder = notorietyLadder(13);
+    expect(ladder[11].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'The Golden Meridian', comingSoon: true });
+    expect(ladder[4].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'Ashgrove Fine Jewelers' });
   });
 
   test('level rewards still pay for held-back location levels', () => {
-    expect(rewardsForLevels(7, 8)).toEqual({ fromLevel: 7, toLevel: 8, obols: 2, unlockedLocationIds: ['casino'] });
+    expect(rewardsForLevels(11, 12)).toEqual({ fromLevel: 11, toLevel: 12, obols: 2, unlockedLocationIds: ['casino'] });
+  });
+});
+
+describe('reworkCatchUpLevel', () => {
+  beforeEach(restoreRelease);
+
+  test('a save that had the Jewelers open at level 4 is lifted to level 5', () => {
+    expect(reworkCatchUpLevel(4)).toBe(5);
+  });
+
+  test('saves below the old level, or already past the new one, stay where they are', () => {
+    expect(reworkCatchUpLevel(3)).toBe(3);
+    expect(reworkCatchUpLevel(6)).toBe(6);
+  });
+
+  test('held-back locations never lift a save', () => {
+    expect(reworkCatchUpLevel(9)).toBe(9);
   });
 });

@@ -11,21 +11,25 @@ import { useCrewStore, isCrewAvailable } from '../store/crewStore';
 import { useHideoutStore } from '../store/hideoutStore';
 import { crewShift } from '../utils/hideoutRules';
 import { useHistoryStore } from '../store/historyStore';
-import { CrewMember, CrewMemberId } from '../types/crew';
+import { CrewMember } from '../types/crew';
 import { HideoutSubBar } from '../components/HideoutSubBar';
 import { CrewPortrait } from '../components/CrewPortrait';
 import { getLocation } from '../data/locations';
 import { isLocationReleased } from '../constants/release';
 import { useNotorietyStore } from '../store/notorietyStore';
-import { crewByMeetLevel, crewMeetLevel, crewOnRoster } from '../utils/crewRules';
+import { CREW_HIRE_LEVEL, crewByMeetLevel, crewMeetLevel, crewOnRoster } from '../utils/crewRules';
 import { levelForXp } from '../utils/notoriety';
+import { CREW_STORIES } from '../constants/crewStories';
+import { CrewIntroScreen } from './CrewIntroScreen';
 import theme from '../theme';
 
 interface Props {
-  onBack: () => void;
+  // hire: the Crew tab, where crew are hired for the first time. roster: the Hideout's view of the crew already hired
+  mode: 'hire' | 'roster';
+  onBack?: () => void;
 }
 
-export function HideoutCrewScreen({ onBack }: Props) {
+export function CrewScreen({ mode, onBack }: Props) {
   const unlockedIds = useCrewStore(s => s.unlockedIds);
   const consecutiveHeists = useCrewStore(s => s.consecutiveHeists);
   const restHeistsRemaining = useCrewStore(s => s.restHeistsRemaining);
@@ -37,13 +41,45 @@ export function HideoutCrewScreen({ onBack }: Props) {
   const notorietyLevel = useNotorietyStore(s => levelForXp(s.xp));
   const [selectedMember, setSelectedMember] = useState<CrewMember | null>(null);
   const [infoVisible, setInfoVisible] = useState(false);
+  const introsSeen = useCrewStore(s => s.introsSeen);
+  const markIntroSeen = useCrewStore(s => s.markIntroSeen);
+  const [storyMember, setStoryMember] = useState<CrewMember | null>(null);
 
   const availableGold = lifetimeGold - spentGold;
 
-  function handleHire(id: CrewMemberId, cost: number) {
-    purchaseCrew(id);
-    spendGold(cost);
+  const storyWaiting = (member: CrewMember) => !!CREW_STORIES[member.id] && !introsSeen.includes(member.id);
+
+  function handleHire(member: CrewMember) {
+    purchaseCrew(member.id);
+    spendGold(member.cost);
+    if (storyWaiting(member)) setStoryMember(member);
   }
+
+  // A crew member's story plays the first time their card is opened, or right after they're hired
+  function openCard(member: CrewMember) {
+    if (mode === 'hire' && storyWaiting(member)) setStoryMember(member);
+    else setSelectedMember(member);
+  }
+
+  if (storyMember) {
+    return (
+      <CrewIntroScreen
+        member={storyMember}
+        story={CREW_STORIES[storyMember.id]!}
+        onContinue={() => {
+          markIntroSeen(storyMember.id);
+          setStoryMember(null);
+        }}
+      />
+    );
+  }
+
+  const shown = crewByMeetLevel().filter(m => (mode === 'hire' ? true : unlockedIds.includes(m.id)));
+  const infoButton = (
+    <TouchableOpacity onPress={() => setInfoVisible(true)} hitSlop={12} activeOpacity={0.7}>
+      <Text style={styles.infoIcon}>ⓘ</Text>
+    </TouchableOpacity>
+  );
 
   function getStatusLabel(member: CrewMember): string {
     const streak   = consecutiveHeists[member.id]     ?? 0;
@@ -57,22 +93,31 @@ export function HideoutCrewScreen({ onBack }: Props) {
 
   return (
     <View style={styles.screen}>
-      <HideoutSubBar
-        title="CREW"
-        onBack={onBack}
-        rightElement={
-          <TouchableOpacity onPress={() => setInfoVisible(true)} hitSlop={12} activeOpacity={0.7}>
-            <Text style={styles.infoIcon}>ⓘ</Text>
-          </TouchableOpacity>
-        }
-      />
+      {mode === 'roster' && onBack ? (
+        <HideoutSubBar title="CREW" onBack={onBack} rightElement={infoButton} />
+      ) : (
+        <View style={styles.tabHeader}>
+          <Text style={styles.tabTitle}>CREW</Text>
+          <View style={styles.tabHeaderRight}>{infoButton}</View>
+        </View>
+      )}
 
       <ScrollView
         style={styles.list}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
-        {crewByMeetLevel().map((member) => {
+        {mode === 'roster' && shown.length === 0 && (
+          <View style={[styles.card, styles.emptyChair]}>
+            <Text style={styles.emptyChairTitle}>No one on the crew yet</Text>
+            <Text style={styles.emptyChairText}>
+              {notorietyLevel >= CREW_HIRE_LEVEL
+                ? 'Hire crew from the Crew tab. Once they sign on, you can check on them here.'
+                : `The Notary will send word at Notoriety L${CREW_HIRE_LEVEL}.`}
+            </Text>
+          </View>
+        )}
+        {shown.map((member) => {
           if (!crewOnRoster(member, notorietyLevel, unlockedIds)) {
             return (
               <View key={member.id} style={[styles.card, styles.emptyChair]}>
@@ -96,7 +141,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
               key={member.id}
               style={styles.card}
               activeOpacity={0.9}
-              onPress={() => setSelectedMember(member)}
+              onPress={() => openCard(member)}
             >
               <View style={styles.cardHeader}>
                 <View style={styles.headerMain}>
@@ -113,7 +158,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
                 ) : (
                   <TouchableOpacity
                     style={[styles.hireBtn, !canAfford && styles.hireBtnDisabled]}
-                    onPress={() => handleHire(member.id, member.cost)}
+                    onPress={() => handleHire(member)}
                     disabled={!canAfford}
                     activeOpacity={0.75}
                   >
@@ -147,10 +192,12 @@ export function HideoutCrewScreen({ onBack }: Props) {
           );
         })}
 
-        <View style={styles.goldRow}>
-          <Text style={styles.goldLabel}>Your gold: </Text>
-          <Text style={styles.goldAmount}>◆ {availableGold.toLocaleString()}</Text>
-        </View>
+        {mode === 'hire' && (
+          <View style={styles.goldRow}>
+            <Text style={styles.goldLabel}>Your gold: </Text>
+            <Text style={styles.goldAmount}>◆ {availableGold.toLocaleString()}</Text>
+          </View>
+        )}
       </ScrollView>
 
       {/* Crew info modal */}
@@ -201,7 +248,7 @@ export function HideoutCrewScreen({ onBack }: Props) {
               <View style={styles.infoSection}>
                 <Text style={styles.infoSectionTitle}>Hiring New Crew</Text>
                 <Text style={styles.infoSectionBody}>
-                  You meet new crew as your Notoriety grows; an empty chair shows the level. Once you've met someone, hire them here with gold earned from heists. Tap any card to read their full dossier before you commit.
+                  The Notary sends word at Notoriety level {CREW_HIRE_LEVEL}, and from then on you can hire crew on the Crew tab with gold earned from heists. Specialists join once you've scouted their location; an empty chair shows when. Tap any card to read their dossier before you commit. Once hired, they're yours for good, and the Hideout keeps track of who's ready and who's resting.
                 </Text>
               </View>
             </ScrollView>
@@ -386,6 +433,23 @@ const styles = StyleSheet.create({
   },
   statusResting: {
     color: theme.colors.textSoft,
+  },
+  tabHeader: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: theme.spacing.xl,
+  },
+  tabTitle: {
+    color: theme.colors.textPrimary,
+    fontSize: theme.fontSizes.xl,
+    fontWeight: theme.fontWeights.black,
+    letterSpacing: 3,
+    textAlign: 'center',
+  },
+  tabHeaderRight: {
+    position: 'absolute',
+    right: 0,
   },
   emptyChair: {
     borderStyle: 'dashed',

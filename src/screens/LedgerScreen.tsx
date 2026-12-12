@@ -13,6 +13,7 @@ import { useObolStore } from '../store/obolStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { ChapterRef, seenChapters } from '../utils/chapters';
 import { mintEscapes } from '../utils/mintJob';
+import { CrewLetterScreen } from './CrewLetterScreen';
 import { BlackMarketIntroScreen } from './BlackMarketIntroScreen';
 import { CallingCardScreen } from './CallingCardScreen';
 import { CrewIntroScreen } from './CrewIntroScreen';
@@ -68,6 +69,8 @@ function ChapterReplay({ chapter, onClose }: { chapter: ChapterRef; onClose: () 
       );
     case 'last-page':
       return <LastPageScreen onContinue={onClose} continueLabel="Close" />;
+    case 'crew-letter':
+      return <CrewLetterScreen onContinue={onClose} continueLabel="Close" />;
     case 'crew':
       return (
         <CrewIntroScreen
@@ -91,6 +94,7 @@ export function LedgerScreen({ onBack }: Props) {
   const lastPageSeen = useNotorietyStore(s => s.lastPageSeen);
   const hideoutIntroSeen = useSettingsStore(s => s.hideoutIntroSeen);
   const blackMarketIntroSeen = useSettingsStore(s => s.blackMarketIntroSeen);
+  const crewLetterSeen = useSettingsStore(s => s.crewLetterSeen);
   const crewIntrosSeen = useCrewStore(s => s.introsSeen);
 
   const home = () => setView({ kind: 'home' });
@@ -99,7 +103,7 @@ export function LedgerScreen({ onBack }: Props) {
 
   const escapes = records.filter(r => r.won).length;
   const marks = mintEscapes(records);
-  const chapters = seenChapters({ callingCardSeen, hideoutIntroSeen, blackMarketIntroSeen, locationIntrosSeen, lastPageSeen, crewIntrosSeen });
+  const chapters = seenChapters({ callingCardSeen, hideoutIntroSeen, blackMarketIntroSeen, locationIntrosSeen, lastPageSeen, crewLetterSeen, crewIntrosSeen });
 
   return (
     <View style={styles.screen}>

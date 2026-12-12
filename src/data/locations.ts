@@ -60,7 +60,7 @@ export const LOCATIONS: HeistLocation[] = [
   {
     id: 'jewelry',
     name: 'Ashgrove Fine Jewelers',
-    notorietyLevel: 4,
+    notorietyLevel: 5,
     entryFee: 300,
     payoutMultiplier: 1.6,
     riskStars: 2,
@@ -70,7 +70,7 @@ export const LOCATIONS: HeistLocation[] = [
   {
     id: 'casino',
     name: 'The Golden Meridian',
-    notorietyLevel: 8,
+    notorietyLevel: 12,
     entryFee: 1_000,
     payoutMultiplier: 2.5,
     riskStars: 3,
@@ -80,7 +80,7 @@ export const LOCATIONS: HeistLocation[] = [
   {
     id: 'museum',
     name: 'The Halloway Museum of Art',
-    notorietyLevel: 13,
+    notorietyLevel: 18,
     entryFee: 2_500,
     payoutMultiplier: 4,
     riskStars: 4,
@@ -90,7 +90,7 @@ export const LOCATIONS: HeistLocation[] = [
   {
     id: 'mint',
     name: 'The Mint',
-    notorietyLevel: 20,
+    notorietyLevel: 25,
     entryFee: 4_000,
     payoutMultiplier: 6,
     riskStars: 5,

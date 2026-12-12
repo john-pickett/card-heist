@@ -8,6 +8,7 @@ import {
   CALLING_CARD_OBOLS,
   levelForXp,
   RETURNING_PLAYER_LEVEL,
+  reworkCatchUpLevel,
   rewardsForLevels,
   xpForLevel,
 } from '../utils/notoriety';
@@ -18,6 +19,8 @@ interface NotorietyStore {
   // Highest level whose Obols were paid out; guards against paying a level twice
   rewardedLevel: number;
   backfilled: boolean;
+  // The 2026-12 ladder rework has been applied to this save
+  ladderReworked: boolean;
   // Had heists on record when the ladder arrived; sees the returning-player Calling Card
   returningPlayer: boolean;
   callingCardSeen: boolean;
@@ -26,6 +29,7 @@ interface NotorietyStore {
   locationIntrosSeen: LocationId[];
   awardXp: (amount: number) => LevelUpReward;
   backfillFromHistory: (records: HeistRecord[]) => void;
+  applyLadderRework: () => void;
   claimCallingCard: () => void;
   markLocationIntroSeen: (id: LocationId) => void;
   markLastPageSeen: () => void;
@@ -38,6 +42,7 @@ export const useNotorietyStore = create<NotorietyStore>()(
       xp: 0,
       rewardedLevel: 1,
       backfilled: false,
+      ladderReworked: false,
       returningPlayer: false,
       callingCardSeen: false,
       lastPageSeen: false,
@@ -60,6 +65,14 @@ export const useNotorietyStore = create<NotorietyStore>()(
         set({ returningPlayer: true });
         get().awardXp(Math.max(0, xpForLevel(RETURNING_PLAYER_LEVEL) - get().xp));
       },
+      // Runs once per save after the backfill: locations moved up the ladder stay open for saves that had them
+      applyLadderRework: () => {
+        if (get().ladderReworked) return;
+        set({ ladderReworked: true });
+        const level = levelForXp(get().xp);
+        const target = reworkCatchUpLevel(level);
+        if (target > level) get().awardXp(xpForLevel(target) - get().xp);
+      },
       claimCallingCard: () => {
         if (get().callingCardSeen) return;
         set({ callingCardSeen: true });
@@ -71,7 +84,7 @@ export const useNotorietyStore = create<NotorietyStore>()(
       },
       markLastPageSeen: () => set({ lastPageSeen: true }),
       resetNotoriety: () =>
-        set({ xp: 0, rewardedLevel: 1, backfilled: true, returningPlayer: false, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [] }),
+        set({ xp: 0, rewardedLevel: 1, backfilled: true, ladderReworked: true, returningPlayer: false, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [] }),
     }),
     { name: 'card-heist:notoriety-v1', storage: createJSONStorage(() => AsyncStorage) },
   ),

@@ -64,8 +64,8 @@ describe('marketRules', () => {
     expect(itemForSale(item('fuzzy-math'), 1)).toBe(true);
     expect(itemForSale(item('all-in'), 4)).toBe(false);
     expect(itemForSale(item('all-in'), 5)).toBe(true);
-    expect(itemForSale(item('penlight'), 3)).toBe(false);
-    expect(itemForSale(item('penlight'), 4)).toBe(true);
+    expect(itemForSale(item('penlight'), 4)).toBe(false);
+    expect(itemForSale(item('penlight'), 5)).toBe(true);
   });
 
   describe('heistShopItems', () => {

@@ -10,7 +10,7 @@ describe('practiceGames', () => {
   });
 
   test('scouting the Jewelry Store adds its games', () => {
-    expect(practiceGames(4).map(g => g.variant)).toEqual([
+    expect(practiceGames(5).map(g => g.variant)).toEqual([
       'sneak-in', 'showroom', 'crack-the-vaults', 'jewel-cases', 'escape', 'rooftop-run',
     ]);
   });
@@ -19,18 +19,18 @@ describe('practiceGames', () => {
     const variants = practiceGames(30).map(g => g.variant);
     expect(new Set(variants).size).toBe(variants.length);
     expect(variants).toHaveLength(12);
-    expect(practiceGames(12).map(g => g.variant)).not.toContain('combination');
-    expect(practiceGames(13).map(g => g.variant)).toContain('combination');
+    expect(practiceGames(17).map(g => g.variant)).not.toContain('combination');
+    expect(practiceGames(18).map(g => g.variant)).toContain('combination');
   });
 
   test('each game carries its display name', () => {
-    expect(practiceGames(4).find(g => g.variant === 'rooftop-run')!.name).toBe('Rooftop Run');
+    expect(practiceGames(5).find(g => g.variant === 'rooftop-run')!.name).toBe('Rooftop Run');
   });
 });
 
 describe('practiceRunConfig', () => {
   test("puts the chosen game in its act at the game's own location", () => {
-    const rooftop = practiceGames(4).find(g => g.variant === 'rooftop-run')!;
+    const rooftop = practiceGames(5).find(g => g.variant === 'rooftop-run')!;
     expect(practiceRunConfig(rooftop)).toMatchObject({ locationId: 'jewelry', act3: 'rooftop-run' });
   });
 });

@@ -15,7 +15,7 @@ const MILESTONE_COPY: Record<LadderMilestone['kind'], { kicker: string; icon: st
   location: { kicker: 'NEW TARGET', icon: '📍', hiddenIcon: '🔒' },
   hideout: { kicker: 'SAFEHOUSE', icon: '🗝️', hiddenIcon: '🔒' },
   market: { kicker: 'BLACK MARKET', icon: '🛒', hiddenIcon: '🔒' },
-  crew: { kicker: 'NEW FACE', icon: '🤝', hiddenIcon: '🔒' },
+  crew: { kicker: 'THE CREW', icon: '🤝', hiddenIcon: '🔒' },
 };
 
 function Milestone({ milestone }: { milestone: LadderMilestone }) {

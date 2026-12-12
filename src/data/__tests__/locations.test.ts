@@ -63,9 +63,9 @@ describe('locations', () => {
     expect(LOCATION_IDS.filter(isLocationPlayable)).toEqual(['bank', 'jewelry', 'casino', 'museum', 'mint']);
   });
 
-  test('the Mint opens at L20 and rolls a job with heat', () => {
-    expect(locationStatus('mint', 19)).toBe('locked');
-    expect(locationStatus('mint', 20)).toBe('open');
+  test('the Mint opens at L25 and rolls a job with heat', () => {
+    expect(locationStatus('mint', 24)).toBe('locked');
+    expect(locationStatus('mint', 25)).toBe('open');
     expect(buildRunConfig('mint', () => 0)).toEqual({
       locationId: 'mint',
       act1: 'sneak-in',
@@ -127,24 +127,24 @@ describe('locations', () => {
 
   test('locationStatus: locked below the level, coming soon until built, else open', () => {
     expect(locationStatus('bank', 1)).toBe('open');
-    expect(locationStatus('jewelry', 3)).toBe('locked');
-    expect(locationStatus('jewelry', 4)).toBe('open');
-    expect(locationStatus('casino', 7)).toBe('locked');
-    expect(locationStatus('casino', 8)).toBe('open');
-    expect(locationStatus('museum', 12)).toBe('locked');
-    expect(locationStatus('museum', 13)).toBe('open');
-    expect(locationStatus('mint', 19)).toBe('locked');
+    expect(locationStatus('jewelry', 4)).toBe('locked');
+    expect(locationStatus('jewelry', 5)).toBe('open');
+    expect(locationStatus('casino', 11)).toBe('locked');
+    expect(locationStatus('casino', 12)).toBe('open');
+    expect(locationStatus('museum', 17)).toBe('locked');
+    expect(locationStatus('museum', 18)).toBe('open');
+    expect(locationStatus('mint', 24)).toBe('locked');
     expect(locationStatus('mint', 25)).toBe('open');
   });
 
   test('openLocations lists what the player can run', () => {
     expect(openLocations(1)).toEqual(['bank']);
-    expect(openLocations(3)).toEqual(['bank']);
-    expect(openLocations(4)).toEqual(['bank', 'jewelry']);
-    expect(openLocations(8)).toEqual(['bank', 'jewelry', 'casino']);
-    expect(openLocations(13)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
-    expect(openLocations(19)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
-    expect(openLocations(20)).toEqual(['bank', 'jewelry', 'casino', 'museum', 'mint']);
+    expect(openLocations(4)).toEqual(['bank']);
+    expect(openLocations(5)).toEqual(['bank', 'jewelry']);
+    expect(openLocations(12)).toEqual(['bank', 'jewelry', 'casino']);
+    expect(openLocations(18)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
+    expect(openLocations(24)).toEqual(['bank', 'jewelry', 'casino', 'museum']);
+    expect(openLocations(25)).toEqual(['bank', 'jewelry', 'casino', 'museum', 'mint']);
   });
 
   test('risk stars rise with the ladder', () => {
@@ -179,11 +179,11 @@ describe('release gate', () => {
   });
 
   test('held-back locations stay locked below their level, then show as coming soon', () => {
-    expect(locationStatus('casino', 7)).toBe('locked');
-    expect(locationStatus('casino', 8)).toBe('coming-soon');
-    expect(locationStatus('museum', 13)).toBe('coming-soon');
-    expect(locationStatus('mint', 20)).toBe('coming-soon');
-    expect(locationStatus('jewelry', 4)).toBe('open');
+    expect(locationStatus('casino', 11)).toBe('locked');
+    expect(locationStatus('casino', 12)).toBe('coming-soon');
+    expect(locationStatus('museum', 18)).toBe('coming-soon');
+    expect(locationStatus('mint', 25)).toBe('coming-soon');
+    expect(locationStatus('jewelry', 5)).toBe('open');
   });
 
   test('held-back locations are still built and playable for the sim', () => {
@@ -193,8 +193,8 @@ describe('release gate', () => {
 
   test('the full game opens every location, and restoring goes back to the release', () => {
     releaseFullGame();
-    expect(locationStatus('mint', 20)).toBe('open');
+    expect(locationStatus('mint', 25)).toBe('open');
     restoreRelease();
-    expect(locationStatus('mint', 20)).toBe('coming-soon');
+    expect(locationStatus('mint', 25)).toBe('coming-soon');
   });
 });

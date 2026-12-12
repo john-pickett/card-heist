@@ -18,16 +18,16 @@ describe('tipStore', () => {
 
   test('afterHeist rolls an upcoming tip once the gap has passed, live after the next heist', () => {
     resetStore({ heistsSinceTip: 5 });
-    useTipStore.getState().afterHeist(4, [], () => 0);
+    useTipStore.getState().afterHeist(5, [], () => 0);
     expect(useTipStore.getState().upcoming).toEqual({ locationId: 'bank', bonus: 1_500 });
     expect(useTipStore.getState().tip).toBeNull();
-    useTipStore.getState().afterHeist(4, [], () => 0);
+    useTipStore.getState().afterHeist(5, [], () => 0);
     expect(useTipStore.getState().tip).toEqual({ locationId: 'bank', bonus: 1_500 });
   });
 
   test('afterHeist expires an active tip', () => {
     resetStore({ tip: { locationId: 'bank', bonus: 1_500 }, heistsSinceTip: 4 });
-    useTipStore.getState().afterHeist(4, [], () => 0);
+    useTipStore.getState().afterHeist(5, [], () => 0);
     expect(useTipStore.getState()).toMatchObject({ tip: null, heistsSinceTip: 0 });
   });
 

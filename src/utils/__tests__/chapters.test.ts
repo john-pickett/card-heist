@@ -6,6 +6,7 @@ const NONE: StoriesSeen = {
   blackMarketIntroSeen: false,
   locationIntrosSeen: [],
   lastPageSeen: false,
+  crewLetterSeen: false,
   crewIntrosSeen: [],
 };
 
@@ -26,6 +27,7 @@ describe('seenChapters', () => {
       blackMarketIntroSeen: true,
       locationIntrosSeen: ['casino', 'jewelry'],
       lastPageSeen: false,
+      crewLetterSeen: true,
       crewIntrosSeen: ['tico', 'bishop'],
     });
     expect(chapters.map(c => c.key)).toEqual([
@@ -33,8 +35,9 @@ describe('seenChapters', () => {
       'hideout',
       'black-market',
       'location:jewelry',
-      'crew:bishop',
+      'crew-letter',
       'crew:tico',
+      'crew:bishop',
       'location:casino',
     ]);
   });

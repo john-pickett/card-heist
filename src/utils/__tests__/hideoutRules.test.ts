@@ -34,8 +34,8 @@ describe('hideoutRules', () => {
   test('rooms open at their Notoriety level', () => {
     expect(roomOpen('workshop', 2)).toBe(false);
     expect(roomOpen('workshop', 3)).toBe(true);
-    expect(roomOpen('bunk-room', 5)).toBe(false);
-    expect(roomOpen('bunk-room', 6)).toBe(true);
+    expect(roomOpen('bunk-room', 7)).toBe(false);
+    expect(roomOpen('bunk-room', 8)).toBe(true);
   });
 
   test('tiers are bought in order and run out', () => {

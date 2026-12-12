@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import theme from '../theme';
 import { featureReleased, ReleaseFeatures } from '../constants/release';
-import { HideoutCrewScreen } from './HideoutCrewScreen';
+import { CrewScreen } from './CrewScreen';
 import { HideoutRoomsScreen } from './HideoutRoomsScreen';
 import { LedgerScreen } from './LedgerScreen';
 import { PracticeTableScreen } from './PracticeTableScreen';
@@ -13,7 +13,7 @@ export type HideoutView = 'home' | 'crew' | 'rooms' | 'trophies' | 'ledger' | 'p
 
 // Each room shows only when its feature is in the release
 const BUTTONS: { id: HideoutView; label: string; subtitle: string; feature?: keyof ReleaseFeatures }[] = [
-  { id: 'crew', label: 'Crew', subtitle: 'Hire and manage your crew' },
+  { id: 'crew', label: 'Crew', subtitle: "Who's ready for the next job, and who's resting" },
   { id: 'rooms', label: 'Rooms', subtitle: 'Build out the Workshop, the Planning Room, the Bunk Room and the Armory', feature: 'hideoutRooms' },
   { id: 'trophies', label: 'The Trophy Room', subtitle: 'Your best scores on the shelf, and a deck worth dealing', feature: 'trophyRoom' },
   { id: 'practice', label: 'The Practice Table', subtitle: 'Play any game you know, with nothing on the line', feature: 'practiceTable' },
@@ -28,7 +28,7 @@ interface Props {
 export function HideoutScreen({ initialView = 'home', onStartPractice }: Props) {
   const [view, setView] = useState<HideoutView>(initialView);
 
-  if (view === 'crew') return <HideoutCrewScreen onBack={() => setView('home')} />;
+  if (view === 'crew') return <CrewScreen mode="roster" onBack={() => setView('home')} />;
   if (view === 'rooms') return <HideoutRoomsScreen onBack={() => setView('home')} />;
   if (view === 'trophies') return <TrophyRoomScreen onBack={() => setView('home')} />;
   if (view === 'ledger') return <LedgerScreen onBack={() => setView('home')} />;

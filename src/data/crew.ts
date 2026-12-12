@@ -3,7 +3,6 @@ import { CrewMember } from '../types/crew';
 export const crewMembers: CrewMember[] = [
     {
         id: 'knuckles',
-        notorietyLevel: 9,
         fullName: 'Knuckles Moran',
         nickname: 'Knuckles',
         flavorText: 'Inside information is the best kind.',
@@ -15,7 +14,6 @@ export const crewMembers: CrewMember[] = [
     },
     {
         id: 'tico',
-        notorietyLevel: 7,
         fullName: 'Two-Tap Tico',
         nickname: 'Tico',
         flavorText: 'In and out before they know what hit them.',
@@ -27,7 +25,6 @@ export const crewMembers: CrewMember[] = [
     },
     {
         id: 'bishop',
-        notorietyLevel: 6,
         fullName: 'The Bishop',
         nickname: 'Bishop',
         flavorText: 'Every move counts. Make the big one matter.',
@@ -39,7 +36,6 @@ export const crewMembers: CrewMember[] = [
     },
     {
         id: 'deadlock',
-        notorietyLevel: 11,
         fullName: 'Deadlock Danny',
         nickname: 'Deadlock',
         flavorText: 'He doesn\'t beat the lock. He convinces it.',
@@ -51,7 +47,6 @@ export const crewMembers: CrewMember[] = [
     },
     {
         id: 'fingers',
-        notorietyLevel: 12,
         fullName: 'Fingers McGee',
         nickname: 'Fingers',
         flavorText: 'Luck isn\'t random if you know how to find it.',
@@ -63,7 +58,6 @@ export const crewMembers: CrewMember[] = [
     },
     {
         id: 'jinx',
-        notorietyLevel: 10,
         fullName: 'Jinx',
         nickname: 'Jinx',
         flavorText: 'Getting caught was always part of the plan.',

@@ -11,9 +11,10 @@ import { HeistRecord } from '../../types/history';
 import { CALLING_CARD_OBOLS, computeHeistNotoriety, levelForXp, OBOLS_PER_LEVEL, RETURNING_PLAYER_LEVEL, xpForLevel } from '../../utils/notoriety';
 import { useNotorietyStore } from '../notorietyStore';
 import { useObolStore } from '../obolStore';
+import { restoreRelease } from '../../constants/release';
 
 function resetStore(overrides = {}) {
-  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: false, returningPlayer: false, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [], ...overrides });
+  useNotorietyStore.setState({ xp: 0, rewardedLevel: 1, backfilled: false, ladderReworked: false, returningPlayer: false, callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [], ...overrides });
   useObolStore.setState({ balance: 0, earnedTotal: 0, purchasedTotal: 0, spentTotal: 0 });
 }
 
@@ -43,16 +44,16 @@ describe('notorietyStore', () => {
   });
 
   test('awardXp pays Obols for each level crossed', () => {
-    const reward = useNotorietyStore.getState().awardXp(xpForLevel(4));
-    expect(reward).toEqual({ fromLevel: 1, toLevel: 4, obols: 4, unlockedLocationIds: ['jewelry'] });
-    expect(useNotorietyStore.getState().rewardedLevel).toBe(4);
-    expect(useObolStore.getState()).toMatchObject({ balance: 4, earnedTotal: 4 });
+    const reward = useNotorietyStore.getState().awardXp(xpForLevel(5));
+    expect(reward).toEqual({ fromLevel: 1, toLevel: 5, obols: 5, unlockedLocationIds: ['jewelry'] });
+    expect(useNotorietyStore.getState().rewardedLevel).toBe(5);
+    expect(useObolStore.getState()).toMatchObject({ balance: 5, earnedTotal: 5 });
   });
 
   test('a level already rewarded is never paid twice', () => {
-    resetStore({ xp: 0, rewardedLevel: 4 });
-    const reward = useNotorietyStore.getState().awardXp(xpForLevel(5));
-    expect(reward.fromLevel).toBe(4);
+    resetStore({ xp: 0, rewardedLevel: 6 });
+    const reward = useNotorietyStore.getState().awardXp(xpForLevel(7));
+    expect(reward.fromLevel).toBe(6);
     expect(reward.obols).toBe(1);
     expect(useObolStore.getState().balance).toBe(1);
   });
@@ -115,5 +116,33 @@ describe('notorietyStore', () => {
     expect(useNotorietyStore.getState().lastPageSeen).toBe(true);
     useNotorietyStore.getState().resetNotoriety();
     expect(useNotorietyStore.getState().lastPageSeen).toBe(false);
+  });
+});
+
+describe('applyLadderRework', () => {
+  beforeEach(() => {
+    restoreRelease();
+    resetStore();
+  });
+
+  test('a save at level 4 that had the Jewelers open is lifted to level 5 and paid for it', () => {
+    resetStore({ xp: xpForLevel(4), rewardedLevel: 4 });
+    useNotorietyStore.getState().applyLadderRework();
+    expect(levelForXp(useNotorietyStore.getState().xp)).toBe(5);
+    expect(useObolStore.getState().balance).toBe(2);
+    expect(useNotorietyStore.getState().ladderReworked).toBe(true);
+  });
+
+  test('runs once per save', () => {
+    resetStore({ xp: xpForLevel(4), rewardedLevel: 4, ladderReworked: true });
+    useNotorietyStore.getState().applyLadderRework();
+    expect(levelForXp(useNotorietyStore.getState().xp)).toBe(4);
+  });
+
+  test('a save below the old Jewelers level is left alone', () => {
+    resetStore({ xp: xpForLevel(3), rewardedLevel: 3 });
+    useNotorietyStore.getState().applyLadderRework();
+    expect(levelForXp(useNotorietyStore.getState().xp)).toBe(3);
+    expect(useObolStore.getState().balance).toBe(0);
   });
 });

@@ -74,9 +74,9 @@ import { useReckoningStore } from './src/store/vaultStore';
 import { useSneakInStore } from './src/store/sneakInStore';
 import { useSettingsStore } from './src/store/settingsStore';
 import { MARKET_ACT_ORDER, MARKET_ITEMS, NOTARY_OFFER_SLOTS } from './src/data/marketItems';
-import { CrewIntroScreen } from './src/screens/CrewIntroScreen';
-import { CREW_STORIES } from './src/constants/crewStories';
-import { HIDEOUT_LEVEL, hideoutOpen, hideoutPrice, nextCrewIntro } from './src/utils/crewRules';
+import { CrewScreen } from './src/screens/CrewScreen';
+import { CrewLetterScreen } from './src/screens/CrewLetterScreen';
+import { crewHiringOpen, HIDEOUT_LEVEL, hideoutOpen, hideoutPrice } from './src/utils/crewRules';
 import { featureReleased } from './src/constants/release';
 import { LedgerScreen } from './src/screens/LedgerScreen';
 import { MarketAct, MarketItemDefinition } from './src/types/market';
@@ -126,7 +126,7 @@ import { recentPayouts, tipPayout } from './src/utils/tips';
 import { bankrollRun, bankrollStake } from './src/utils/bankroll';
 import theme from './src/theme';
 
-type Tab = 'home' | 'hideout' | 'settings';
+type Tab = 'home' | 'crew' | 'hideout' | 'settings';
 type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro' | 'gear-up' | 'practice-result';
 type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
 type UsedBuff = {
@@ -342,6 +342,7 @@ export default function App() {
       if (!stores.every(store => store.persist.hasHydrated())) return;
       // Existing players start at RETURNING_PLAYER_LEVEL, however many heists they've pulled
       useNotorietyStore.getState().backfillFromHistory(useHistoryStore.getState().records);
+      useNotorietyStore.getState().applyLadderRework();
       setProgressStoresHydrated(true);
     };
     const unsubscribes = stores.map(store => store.persist.onFinishHydration(onHydrated));
@@ -355,13 +356,10 @@ export default function App() {
   const setBlackMarketIntroSeen = useSettingsStore(s => s.setBlackMarketIntroSeen);
   const hideoutIntroSeen = useSettingsStore(s => s.hideoutIntroSeen);
   const setHideoutIntroSeen = useSettingsStore(s => s.setHideoutIntroSeen);
-  const crewIntrosSeen = useCrewStore(s => s.introsSeen);
-  const markCrewIntroSeen = useCrewStore(s => s.markIntroSeen);
-  const hiredCrewIds = useCrewStore(s => s.unlockedIds);
-  // One crew story per Hideout visit, so a backlog never plays as a wall of screens
-  const [crewIntroShownThisVisit, setCrewIntroShownThisVisit] = useState(false);
+  const crewLetterSeen = useSettingsStore(s => s.crewLetterSeen);
+  const setCrewLetterSeen = useSettingsStore(s => s.setCrewLetterSeen);
+  const crewTabOpen = crewHiringOpen(levelForXp(notorietyXp));
   useEffect(() => {
-    if (activeTab !== 'hideout') setCrewIntroShownThisVisit(false);
     if (activeTab !== 'hideout') setHideoutReturnView('home');
   }, [activeTab]);
   const crewUnlockedIds = useCrewStore(s => s.unlockedIds);
@@ -464,6 +462,7 @@ export default function App() {
     useMintStore.getState().resetMint();
     useCrewStore.setState({ introsSeen: [] });
     useSettingsStore.getState().setHideoutIntroSeen(false);
+    useSettingsStore.getState().setCrewLetterSeen(false);
     useSneakInStore.getState().initGame();
     useReckoningStore.getState().initGame();
     useEscapeStore.getState().initGame();
@@ -1439,6 +1438,16 @@ export default function App() {
         if (progressStoresHydrated && (returningPlayer || hasEscapedBefore) && !callingCardSeen) {
           return <CallingCardScreen returning={returningPlayer} onContinue={claimCallingCard} />;
         }
+        if (progressStoresHydrated && crewTabOpen && !crewLetterSeen) {
+          return (
+            <CrewLetterScreen
+              onContinue={() => {
+                setCrewLetterSeen(true);
+                setActiveTab('crew');
+              }}
+            />
+          );
+        }
         if (progressStoresHydrated && hasEscapedMint && !lastPageSeen) {
           return <LastPageScreen onContinue={markLastPageSeen} />;
         }
@@ -1469,6 +1478,7 @@ export default function App() {
         />
       );
     }
+    if (activeTab === 'crew') return <CrewScreen mode="hire" />;
     if (activeTab === 'hideout') {
       const level = levelForXp(notorietyXp);
       if (!hideoutOpen(level, hideoutIntroSeen) || !hideoutIntroSeen) {
@@ -1484,21 +1494,6 @@ export default function App() {
               if (availableGold < price) return;
               if (price > 0) spendGold(price);
               setHideoutIntroSeen(true);
-            }}
-          />
-        );
-      }
-      const waiting = crewIntroShownThisVisit
-        ? null
-        : nextCrewIntro(level, crewIntrosSeen, hiredCrewIds, id => CREW_STORIES[id] !== undefined);
-      if (waiting) {
-        return (
-          <CrewIntroScreen
-            member={waiting}
-            story={CREW_STORIES[waiting.id]!}
-            onContinue={() => {
-              markCrewIntroSeen(waiting.id);
-              setCrewIntroShownThisVisit(true);
             }}
           />
         );
@@ -1556,6 +1551,16 @@ export default function App() {
                 Home
               </Text>
             </TouchableOpacity>
+            {crewTabOpen && (
+              <TouchableOpacity
+                style={[styles.tabItem, activeTab === 'crew' && styles.tabItemActive]}
+                onPress={() => setActiveTab('crew')}
+              >
+                <Text style={[styles.tabLabel, activeTab === 'crew' && styles.tabLabelActive]}>
+                  Crew
+                </Text>
+              </TouchableOpacity>
+            )}
             <TouchableOpacity
               style={[styles.tabItem, activeTab === 'hideout' && styles.tabItemActive]}
               onPress={() => setActiveTab('hideout')}

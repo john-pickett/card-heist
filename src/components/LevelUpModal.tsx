@@ -18,7 +18,7 @@ const UNLOCK_KICKERS: Record<LadderMilestone['kind'], string> = {
   location: 'TARGET SCOUTED',
   hideout: 'A KEY FROM N.',
   market: 'BLACK MARKET',
-  crew: 'A NEW FACE AT THE HIDEOUT',
+  crew: 'A LETTER FROM N.',
 };
 
 export function LevelUpModal({ reward, onClose }: Props) {

@@ -16,7 +16,7 @@ export const HIDEOUT_ROOMS: HideoutRoom[] = [
     id: 'bunk-room',
     name: 'The Bunk Room',
     flavor: 'Real beds. A crew that sleeps is a crew that shows up.',
-    notorietyLevel: 6,
+    notorietyLevel: 8,
     tiers: [
       { name: 'Cots', effect: 'Crew rest 1 heist after a streak instead of 2.', cost: __DEV__ ? 1 : 6_000 },
       { name: 'Rotation', effect: 'Crew can work 3 heists in a row before resting.', cost: __DEV__ ? 1 : 20_000 },
