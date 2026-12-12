@@ -6,6 +6,7 @@ import { CombinationVault } from '../../types/combination';
 import { TumblerSafe } from '../../types/tumblers';
 import { Vault } from '../../types/vault';
 import {
+  heistTake,
   computeAct1Payout,
   computeAct2Payout,
   computeCombinationPayout,
@@ -452,5 +453,32 @@ describe('computeCombinationPayout', () => {
 
   test('Bishop does nothing when no vault is cracked within par', () => {
     expect(computeCombinationPayout([vault('A', 300, true, 5)], true).bishopApplied).toBe(false);
+  });
+});
+
+describe('heistTake', () => {
+  const base = { act1Gold: 400, act2Gold: 600, entryFee: 250, bankroll: 0, rerollGold: 0 };
+
+  test('a won heist drops nothing and takes home the payout less the fee', () => {
+    expect(heistTake({ ...base, haul: 1600, payoutGold: 1600, won: true })).toEqual({
+      subtotal: 1000,
+      caughtDeduction: 0,
+      takeHome: 1350,
+    });
+  });
+
+  test('a caught heist shows the bags dropped', () => {
+    const take = heistTake({ ...base, haul: 1600, payoutGold: 528, won: false });
+    expect(take.caughtDeduction).toBe(1072);
+    expect(take.takeHome).toBe(278);
+  });
+
+  test('a tip on a win is not counted as a deduction', () => {
+    expect(heistTake({ ...base, haul: 1600, payoutGold: 2100, won: true }).caughtDeduction).toBe(0);
+  });
+
+  test('the stake and rework gold come out of the take home and can push it below zero', () => {
+    const take = heistTake({ ...base, bankroll: 500, rerollGold: 500, haul: 1600, payoutGold: 528, won: false });
+    expect(take.takeHome).toBe(-722);
   });
 });

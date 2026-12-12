@@ -307,3 +307,22 @@ export function computeHeistPayout(params: {
   const rate = jinxApplied ? JINX_LOSS_PAYOUT_RATE : LOSS_PAYOUT_RATE;
   return { payoutGold: Math.round(totalScore * rate), jinxApplied };
 }
+
+// Game Over's take: on a loss nothing else touches the haul (no tip, no bankroll cut), so the gap is the bags dropped
+export function heistTake(params: {
+  act1Gold: number;
+  act2Gold: number;
+  haul: number;
+  payoutGold: number;
+  won: boolean;
+  entryFee: number;
+  bankroll: number;
+  rerollGold: number;
+}): { subtotal: number; caughtDeduction: number; takeHome: number } {
+  const { act1Gold, act2Gold, haul, payoutGold, won, entryFee, bankroll, rerollGold } = params;
+  return {
+    subtotal: act1Gold + act2Gold,
+    caughtDeduction: won ? 0 : Math.max(0, haul - payoutGold),
+    takeHome: payoutGold - entryFee - bankroll - rerollGold,
+  };
+}

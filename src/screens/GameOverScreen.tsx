@@ -4,7 +4,7 @@ import { Act1Record, Act2Record } from '../types/history';
 import { VARIANT_NAMES } from '../data/locations';
 import { getJobModifier } from '../data/jobModifiers';
 import { JobModifierId } from '../types/jobModifier';
-import { MintRates } from '../utils/heistPayout';
+import { heistTake, MintRates } from '../utils/heistPayout';
 import { ActVariants } from '../types/location';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import { MarketAct } from '../types/market';
@@ -141,6 +141,9 @@ export function GameOverScreen({
     return sum + (item?.cost ?? 0) * buff.quantity;
   }, 0);
   const netResult = totalGoldWon - totalBuffInvestment;
+  const { subtotal: runSubtotal, caughtDeduction, takeHome } = heistTake({
+    act1Gold, act2Gold, haul: totalScore, payoutGold: totalGoldWon, won, entryFee, bankroll, rerollGold,
+  });
 
   const solvedAllAreas = act1Record ? !act1Record.timedOut : false;
   const act1Time = act1Record ? formatElapsed(act1Record.elapsedMs) : '—';
@@ -240,8 +243,26 @@ export function GameOverScreen({
             </View>
           </View>
         )}
-        {(payoutMultiplier !== 1 || entryFee > 0 || modifiers.length > 0 || bankroll > 0) && (
-          <View style={styles.section}>
+        <View style={styles.section}>
+            <Text style={styles.sectionTitle}>🧾 The Take</Text>
+            {modifiers.map(getJobModifier).map(m => (
+              <View key={m.id} style={styles.statRow}>
+                <Text style={styles.statLabel}>🔥 {m.name} ({VARIANT_NAMES[m.variant]})</Text>
+                <Text style={[styles.statValue, styles.statValueWrap]}>{m.effect}</Text>
+              </View>
+            ))}
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Act One: {VARIANT_NAMES[variants.act1]}</Text>
+              <Text style={styles.statValue}>+{act1Gold} gold</Text>
+            </View>
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Act Two: {VARIANT_NAMES[variants.act2]}</Text>
+              <Text style={styles.statValue}>+{act2Gold} gold</Text>
+            </View>
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Run subtotal</Text>
+              <Text style={styles.statGold}>{runSubtotal} gold</Text>
+            </View>
             {mintRates && (
               <>
                 <View style={styles.statRow}>
@@ -254,18 +275,10 @@ export function GameOverScreen({
                 </View>
               </>
             )}
-            {modifiers.map(getJobModifier).map(m => (
-              <View key={m.id} style={styles.statRow}>
-                <Text style={styles.statLabel}>🔥 {m.name} ({VARIANT_NAMES[m.variant]})</Text>
-                <Text style={[styles.statValue, styles.statValueWrap]}>{m.effect}</Text>
-              </View>
-            ))}
-            {payoutMultiplier !== 1 && (
-              <View style={styles.statRow}>
-                <Text style={styles.statLabel}>Location payout</Text>
-                <Text style={styles.statValue}>×{payoutMultiplier}</Text>
-              </View>
-            )}
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Location payout</Text>
+              <Text style={styles.statValue}>×{payoutMultiplier}</Text>
+            </View>
             {entryFee > 0 && (
               <View style={styles.statRow}>
                 <Text style={styles.statLabel}>Notary's fee (paid up front)</Text>
@@ -290,8 +303,26 @@ export function GameOverScreen({
                 <Text style={styles.statValue}>−{rerollGold} gold</Text>
               </View>
             )}
+            {caughtDeduction > 0 && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>Caught: dropped bags ({jinxApplied ? '80%' : '33%'} kept)</Text>
+                <Text style={styles.statValue}>−{caughtDeduction} gold</Text>
+              </View>
+            )}
+            {won && tip && (
+              <View style={styles.statRow}>
+                <Text style={styles.statLabel}>💼 Tip</Text>
+                <Text style={styles.statValue}>+{tip.bonus} gold</Text>
+              </View>
+            )}
+            <View style={styles.divider} />
+            <View style={styles.statRow}>
+              <Text style={styles.statLabel}>Taking home</Text>
+              <Text style={[styles.netValue, takeHome >= 0 ? styles.statGold : styles.netNegative]}>
+                {takeHome >= 0 ? '' : '−'}{Math.abs(takeHome)} gold
+              </Text>
+            </View>
           </View>
-        )}
         <TouchableOpacity style={styles.copyButton} onPress={shareResults}>
           <Text style={styles.copyButtonText}>Share Results</Text>
         </TouchableOpacity>
