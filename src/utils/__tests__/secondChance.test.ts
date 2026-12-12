@@ -5,6 +5,7 @@ import {
   heistEscaped,
   NO_SECOND_CHANCE,
   RETRY_OBOL_COST,
+  retryPerkIds,
   secondChanceOptions,
   shouldOfferSecondChance,
 } from '../secondChance';
@@ -58,5 +59,11 @@ describe('secondChance', () => {
     expect(heistEscaped(false, NO_SECOND_CHANCE)).toBe(false);
     expect(heistEscaped(false, applyBuyout(NO_SECOND_CHANCE))).toBe(true);
     expect(heistEscaped(false, applyRetry(NO_SECOND_CHANCE))).toBe(false);
+  });
+
+  test('a retry hands back only the perks the caught escape used up', () => {
+    expect(retryPerkIds({ 'false-trail': 2, 'ex-machina': 1, 'quick-fingers': 1 }, { 'false-trail': 1, 'quick-fingers': 1 }))
+      .toEqual(['false-trail', 'ex-machina']);
+    expect(retryPerkIds({ 'false-trail': 1 }, { 'false-trail': 1 })).toEqual([]);
   });
 });

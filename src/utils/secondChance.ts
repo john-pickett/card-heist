@@ -1,4 +1,5 @@
 import { SecondChanceOptions, SecondChanceState } from '../types/secondChance';
+import { itemsUsed } from './hideoutRules';
 
 export const RETRY_OBOL_COST = 2;
 export const BUYOUT_OBOL_COST = 5;
@@ -23,6 +24,11 @@ export function shouldOfferSecondChance(state: SecondChanceState, obolBalance: n
 
 export function applyRetry(state: SecondChanceState): SecondChanceState {
   return { ...state, retried: true, obolsSpent: state.obolsSpent + RETRY_OBOL_COST };
+}
+
+// Slipping the cuffs hands back every perk the caught escape used up, so the replay deals with them on
+export function retryPerkIds(inventoryBefore: Record<string, number>, inventoryAfter: Record<string, number>): string[] {
+  return Object.keys(itemsUsed(inventoryBefore, inventoryAfter));
 }
 
 export function applyBuyout(state: SecondChanceState): SecondChanceState {

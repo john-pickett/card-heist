@@ -46,6 +46,7 @@ import {
 import {
   applyBuyout,
   applyRetry,
+  retryPerkIds,
   BUYOUT_OBOL_COST,
   heistEscaped,
   NO_SECOND_CHANCE,
@@ -98,6 +99,10 @@ export interface HeistResult {
   jinxApplied: boolean;
   won: boolean;
   record: HeistRecord;
+}
+
+function inventoryCounts(): Record<string, number> {
+  return Object.fromEntries(useInventoryStore.getState().items.map(e => [e.itemId, e.quantity]));
 }
 
 function ownedPerks(act: MarketAct, variant: GameVariantId): string[] {
@@ -546,17 +551,21 @@ export function runHeist(params: {
   const act2 = withSeed(deriveSeed(seed, 2), () => playAct2Variant(run.act2, profile, crew, act2Perks));
 
   const act3Perks = ownedPerks('Act Three', run.act3);
+  const inventoryBeforeAct3 = inventoryCounts();
   const act3Bot = withSeed(deriveSeed(seed, 3), () => playAct3Variant(run.act3, profile, crew, act3Perks));
   const totalScore = act1.result.gold + act2.result.gold;
   const haul = locationHaul(runScore(act1.result.gold, act2.result.gold, run), run.locationId);
 
+  const inventoryAfterAct3 = inventoryCounts();
   let secondChance = NO_SECOND_CHANCE;
   let retryAct3: Act3BotResult | null = null;
   const obols = () => useObolStore.getState().balance;
   if (!act3Bot.won && obolPolicy.retry && secondChanceOptions(secondChance, obols()).canRetry) {
     useObolStore.getState().spendObols(RETRY_OBOL_COST);
     secondChance = applyRetry(secondChance);
-    retryAct3 = withSeed(deriveSeed(seed, 4), () => playAct3Variant(run.act3, profile, crew, []));
+    const retryPerks = retryPerkIds(inventoryBeforeAct3, inventoryAfterAct3);
+    retryPerks.forEach(id => useInventoryStore.getState().addItem(id));
+    retryAct3 = withSeed(deriveSeed(seed, 4), () => playAct3Variant(run.act3, profile, crew, retryPerks));
   }
   const escapeWon = retryAct3 ? retryAct3.won : act3Bot.won;
   if (

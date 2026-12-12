@@ -11,6 +11,7 @@ import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../../utils/secondChance';
 import { useNotorietyStore } from '../../store/notorietyStore';
 import { useObolStore } from '../../store/obolStore';
 import { useTipStore } from '../../store/tipStore';
+import { useEscapeStore } from '../../store/escapeStore';
 
 let clock: SimClock;
 
@@ -107,6 +108,20 @@ describe('runHeist', () => {
     expect(r.record.act2.variant).toBe('combination');
     expect(r.record.act3?.variant).toBe('sewer-tunnels');
     expect(r.payoutGold).toBe(r.record.totalGold - r.tipGold);
+  });
+
+  test('a retry hands back the Act 3 perks the caught escape used, on for the replay and spent once', () => {
+    let retried = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      resetAccount({ 'false-trail': 1 }, RETRY_OBOL_COST);
+      const r = runHeist({ profile: SKILL_PROFILES.novice, crew: [], seed, clock, obolPolicy: { retry: true, buyoutMinScore: null } });
+      if (!r.retryAct3) continue;
+      retried++;
+      expect(useEscapeStore.getState().falseTrailActive).toBe(true);
+      expect(useEscapeStore.getState().pathLength).toBe(8);
+      expect(useInventoryStore.getState().items.find(e => e.itemId === 'false-trail')?.quantity ?? 0).toBe(0);
+    }
+    expect(retried).toBeGreaterThan(0);
   });
 
   test('without an Obol policy, Obols are never spent', () => {

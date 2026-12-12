@@ -157,7 +157,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 ### Second Chance (Act 3)
 
 - When the escape is lost and the player can afford an option, App shows `SecondChanceScreen` (`act3-second-chance` flow) before Game Over
-- Slip the cuffs (2 Obols, once per heist) replays Act 3 from a fresh deal (no perks: they were used on the first try) and keeps the Act 1 and 2 loot. Pay the ferryman (5 Obols) counts as escaped and pays 100%
+- Slip the cuffs (2 Obols, once per heist) replays Act 3 from a fresh deal with the Act 3 perks the first try used handed back and on again (`retryPerkIds`; App and the sim diff the inventory around the first deal), so each is still spent once, and keeps the Act 1 and 2 loot. Pay the ferryman (5 Obols) counts as escaped and pays 100%
 - Rules live in `src/utils/secondChance.ts`, shared by App and the sim. The heist's `won` = escaped or bought out; `act3.won` is the escape game itself
 - A bought escape earns full base Notoriety but never the clean-escape bonus
 - Players with too few Obols skip straight to Game Over until the Obol store exists

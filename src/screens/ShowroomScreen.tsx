@@ -65,16 +65,18 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
   const { width } = useWindowDimensions();
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
   const [now, setNow] = useState(Date.now());
-  // Magpie cases the room and the Penlight sweeps it: every card shows before the first flip
-  const [previewing, setPreviewing] = useState(magpieActive || penlightActive);
+  // Magpie cases the room and the Penlight sweeps it: the deal waits face down until Begin, then every card shows before the first flip
+  const [preview, setPreview] = useState<'ready' | 'showing' | 'done'>(magpieActive || penlightActive ? 'ready' : 'done');
+  const awaitingBegin = preview === 'ready';
+  const previewing = preview === 'showing';
   const dealPerkIds = [bonusCutActive && 'bonus-cut', penlightActive && 'penlight'].filter((id): id is string => !!id);
-  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds, { holdDeal: previewing });
+  const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(dealPerkIds, { holdDeal: preview !== 'done' });
 
   useEffect(() => {
-    if (!previewing || showTutorial) return;
-    const timer = setTimeout(() => setPreviewing(false), magpieActive ? SHOWROOM_MAGPIE_PREVIEW_MS : SHOWROOM_PENLIGHT_MS);
+    if (!previewing) return;
+    const timer = setTimeout(() => setPreview('done'), magpieActive ? SHOWROOM_MAGPIE_PREVIEW_MS : SHOWROOM_PENLIGHT_MS);
     return () => clearTimeout(timer);
-  }, [previewing, showTutorial, magpieActive]);
+  }, [previewing, magpieActive]);
 
   const running = phase === 'idle' || phase === 'playing';
 
@@ -162,7 +164,7 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
             <TouchableOpacity
               key={c.instanceId}
               activeOpacity={0.8}
-              disabled={!running || c.matched || previewing}
+              disabled={!running || c.matched || previewing || awaitingBegin}
               onPress={() => {
                 playTap();
                 flipCard(c.instanceId);
@@ -190,7 +192,8 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
             : phase === 'timeout' ? "⏰ Time's up."
               : phase === 'done' ? '💎 Every case is open.'
                 : mismatch ? 'No match. The guard glances over…'
-                  : previewing ? '🐦 Magpie is casing the trays. Remember what you can…'
+                  : awaitingBegin ? `${magpieActive ? '🐦 Magpie' : '🔦 The Penlight'} will show you every tray for ${(magpieActive ? SHOWROOM_MAGPIE_PREVIEW_MS : SHOWROOM_PENLIGHT_MS) / 1000} seconds. Tap Begin when you're ready.`
+                  : previewing ? `${magpieActive ? '🐦 Magpie is casing' : '🔦 The Penlight sweeps'} the trays. Remember what you can…`
                   : phase === 'idle' ? 'Flip two cards. Match every pair before the guard looks up.'
                     : 'Find the matching pairs.'}
         </Text>
@@ -198,6 +201,11 @@ export function ShowroomScreen({ onGameEnd, onCancelHeist, showTutorial, onDismi
 
       {phase === 'idle' && (
         <View style={styles.footer}>
+          {awaitingBegin && (
+            <TouchableOpacity style={styles.beginBtn} onPress={() => setPreview('showing')}>
+              <Text style={styles.beginBtnText}>BEGIN</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity style={styles.cancelBtn} onPress={onCancelHeist}>
             <Text style={styles.cancelBtnText}>Cancel Heist</Text>
           </TouchableOpacity>
@@ -345,6 +353,20 @@ const baseStyles = StyleSheet.create({
     marginTop: 'auto',
     padding: theme.spacing.md,
     alignItems: 'center',
+    gap: theme.spacing.md,
+  },
+  beginBtn: {
+    minWidth: 180,
+    alignItems: 'center',
+    paddingVertical: theme.spacing.md,
+    borderRadius: theme.radii.r12,
+    backgroundColor: theme.colors.gold,
+  },
+  beginBtnText: {
+    color: theme.colors.cardText,
+    fontSize: theme.fontSizes.base,
+    fontWeight: theme.fontWeights.black,
+    letterSpacing: 1,
   },
   cancelBtn: {
     paddingHorizontal: theme.spacing.lg,

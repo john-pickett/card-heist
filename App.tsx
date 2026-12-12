@@ -1,8 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Modal,
-  Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -114,6 +111,7 @@ import { computeHeistNotoriety, levelForXp, previewNotorietyGain, xpForLevel } f
 import {
   applyBuyout,
   applyRetry,
+  retryPerkIds,
   BUYOUT_OBOL_COST,
   heistEscaped,
   NO_SECOND_CHANCE,
@@ -289,6 +287,8 @@ export default function App() {
   // The act stores read tonight's modifiers from the job store, so it always follows the run
   // Act 2 is dealt from this seed so the Planning Room's Blueprints can show it before Gear Up
   const act2SeedRef = useRef(randomSeed());
+  // Perks the first escape used up, handed back if the player slips the cuffs
+  const act3PerksUsedRef = useRef<string[]>([]);
   const setRun = (config: RunConfig) => {
     runConfigRef.current = config;
     act2SeedRef.current = randomSeed();
@@ -302,7 +302,6 @@ export default function App() {
   const [act2Record, setAct2Record] = useState<Act2Record | null>(null);
   const [tutorialsSeen, setTutorialsSeen] = useState<TutorialSeen>(DEFAULT_TUTORIALS);
   const [tutorialsReady, setTutorialsReady] = useState(false);
-  const [inventoryVisible, setInventoryVisible] = useState(false);
   const [devLaunchAct, setDevLaunchAct] = useState<DevLaunchTarget>(null);
   const [devSummaryData, setDevSummaryData] = useState<DevSummaryData | null>(null);
   const [act3Won, setAct3Won] = useState<boolean | null>(null);
@@ -372,33 +371,6 @@ export default function App() {
   const totalScore = act1Bonus + act2Score;
   const rates = mintRates(runConfigRef.current);
   const heistHaul = locationHaul(runScore(act1Bonus, act2Score, runConfigRef.current), runConfigRef.current.locationId);
-  const totalInventoryCount = inventoryItems.reduce((sum, entry) => sum + entry.quantity, 0);
-
-  const inventoryRows = inventoryItems
-    .map(entry => {
-      const item = MARKET_ITEMS.find(candidate => candidate.id === entry.itemId);
-      return item ? { item, quantity: entry.quantity } : null;
-    })
-    .filter((row): row is { item: (typeof MARKET_ITEMS)[number]; quantity: number } => row !== null)
-    .sort((a, b) => {
-      const actSort = MARKET_ACT_ORDER.indexOf(a.item.act) - MARKET_ACT_ORDER.indexOf(b.item.act);
-      if (actSort !== 0) return actSort;
-      return a.item.title.localeCompare(b.item.title);
-    });
-
-  const activeAct: MarketAct | null =
-    gameFlow === 'act1' ? 'Act One' :
-    gameFlow === 'act2' ? 'Act Two' :
-    gameFlow === 'act3' ? 'Act Three' :
-    null;
-
-  const activeInventoryRows = activeAct
-    ? inventoryRows.filter(row => row.item.act === activeAct)
-    : [];
-  const otherInventoryRows = activeAct
-    ? inventoryRows.filter(row => row.item.act !== activeAct)
-    : inventoryRows;
-
   const usedBuffs: UsedBuff[] = (() => {
     if (!heistStartInventory) return [];
     const currentCounts = toInventoryCounts(inventoryItems);
@@ -637,6 +609,7 @@ export default function App() {
 
   const startAct3 = (perkIds: string[] = []) => {
     const variant = runConfigRef.current.act3;
+    const inventoryBefore = toInventoryCounts(useInventoryStore.getState().items);
     switch (variant) {
       case 'escape':
         useEscapeStore.getState().initGame(perkIds);
@@ -653,6 +626,7 @@ export default function App() {
       default:
         throw new Error(`Act 3 variant not built: ${variant}`);
     }
+    act3PerksUsedRef.current = retryPerkIds(inventoryBefore, toInventoryCounts(useInventoryStore.getState().items));
     setGameFlow('act3');
   };
 
@@ -1041,8 +1015,9 @@ export default function App() {
     if (!useObolStore.getState().spendObols(RETRY_OBOL_COST)) return;
     setSecondChance(applyRetry(secondChance));
     setAct3Won(null);
-    // The retry is a fresh deal with nothing packed: perks were spent on the first run
-    startAct3([]);
+    const perkIds = act3PerksUsedRef.current;
+    perkIds.forEach(id => useInventoryStore.getState().addItem(id));
+    startAct3(perkIds);
   };
 
   const handlePayTheFerryman = () => {
@@ -1550,15 +1525,6 @@ export default function App() {
               </View>
             </View>
 
-            <TouchableOpacity
-              style={styles.bagButton}
-              onPress={() => setInventoryVisible(true)}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.bagIcon}>👜</Text>
-              <Text style={styles.bagCount}>{totalInventoryCount}</Text>
-            </TouchableOpacity>
-
             {practice && gameFlow !== 'practice-result' && (
               <TouchableOpacity style={styles.devBackButton} onPress={leavePractice} activeOpacity={0.85}>
                 <Text style={styles.devBackButtonText}>Leave Practice</Text>
@@ -1620,74 +1586,6 @@ export default function App() {
             onApply={handleCrewModalApply}
           />
 
-          <Modal
-            visible={inventoryVisible}
-            transparent
-            animationType="slide"
-            onRequestClose={() => setInventoryVisible(false)}
-          >
-            <View style={styles.inventoryOverlay}>
-              <Pressable
-                style={styles.inventoryBackdrop}
-                onPress={() => setInventoryVisible(false)}
-              />
-              <View style={styles.inventorySheet}>
-                <View style={styles.inventoryHandle} />
-                <Text style={styles.inventoryTitle}>Inventory</Text>
-                <Text style={styles.inventorySubtitle}>
-                  Items on hand for your next heist.
-                </Text>
-
-                {inventoryRows.length === 0 ? (
-                  <View style={styles.emptyInventoryCard}>
-                    <Text style={styles.emptyInventoryIcon}>🧳</Text>
-                    <Text style={styles.emptyInventoryTitle}>No items yet</Text>
-                    <Text style={styles.emptyInventoryText}>
-                      Perks the Notary offers before a heist will appear here.
-                    </Text>
-                  </View>
-                ) : (
-                  <ScrollView
-                    style={styles.inventoryList}
-                    contentContainerStyle={styles.inventoryListContent}
-                    showsVerticalScrollIndicator={false}
-                  >
-                    {activeInventoryRows.length > 0 && (
-                      <View style={styles.activeSection}>
-                        <Text style={styles.activeSectionLabel}>Active</Text>
-                        {activeInventoryRows.map(({ item, quantity }) => (
-                          <View key={item.id} style={styles.inventoryItemCard}>
-                            <View style={styles.inventoryItemHeader}>
-                              <Text style={styles.inventoryItemIcon}>{item.icon}</Text>
-                              <View style={styles.inventoryItemMain}>
-                                <Text style={styles.inventoryItemTitle}>{item.title}</Text>
-                                <Text style={styles.inventoryItemAct}>{item.act}</Text>
-                              </View>
-                              <Text style={styles.inventoryItemQuantity}>x{quantity}</Text>
-                            </View>
-                            <Text style={styles.inventoryItemEffect}>{item.effect}</Text>
-                          </View>
-                        ))}
-                      </View>
-                    )}
-                    {otherInventoryRows.map(({ item, quantity }) => (
-                      <View key={item.id} style={styles.inventoryItemCard}>
-                        <View style={styles.inventoryItemHeader}>
-                          <Text style={styles.inventoryItemIcon}>{item.icon}</Text>
-                          <View style={styles.inventoryItemMain}>
-                            <Text style={styles.inventoryItemTitle}>{item.title}</Text>
-                            <Text style={styles.inventoryItemAct}>{item.act}</Text>
-                          </View>
-                          <Text style={styles.inventoryItemQuantity}>x{quantity}</Text>
-                        </View>
-                        <Text style={styles.inventoryItemEffect}>{item.effect}</Text>
-                      </View>
-                    ))}
-                  </ScrollView>
-                )}
-              </View>
-            </View>
-          </Modal>
         </SafeAreaView>
       </SafeAreaProvider>
     </PaperProvider>
@@ -1740,28 +1638,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.fontWeights.black,
     fontVariant: ['tabular-nums'],
   },
-  bagButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    borderRadius: theme.radii.xl,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderFaint,
-    backgroundColor: theme.colors.bgOverlaySoft,
-    paddingVertical: theme.spacing.seven,
-    paddingHorizontal: theme.spacing.md,
-  },
-  bagIcon: {
-    fontSize: theme.fontSizes.title,
-  },
-  bagCount: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSizes.base,
-    fontWeight: theme.fontWeights.heavy,
-    minWidth: 22,
-    textAlign: 'right',
-    fontVariant: ['tabular-nums'],
-  },
   devBackButton: {
     borderRadius: theme.radii.r8,
     borderWidth: theme.borderWidths.thin,
@@ -1806,132 +1682,5 @@ const styles = StyleSheet.create({
   tabLabelActive: {
     color: theme.colors.textPrimary,
     fontWeight: theme.fontWeights.black,
-  },
-  inventoryOverlay: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: theme.colors.overlayModal,
-  },
-  inventoryBackdrop: {
-    flex: 1,
-  },
-  inventorySheet: {
-    backgroundColor: theme.colors.bgPanel,
-    borderTopLeftRadius: theme.radii.xxl,
-    borderTopRightRadius: theme.radii.xxl,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderLight,
-    paddingTop: theme.spacing.md,
-    paddingBottom: theme.spacing.twentyEight,
-    paddingHorizontal: theme.spacing.xl,
-    height: '65%',
-  },
-  inventoryHandle: {
-    alignSelf: 'center',
-    width: 44,
-    height: 4,
-    borderRadius: theme.radii.xs,
-    backgroundColor: theme.colors.borderStrong,
-    marginBottom: theme.spacing.lg,
-  },
-  inventoryTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSizes.h1,
-    fontWeight: theme.fontWeights.black,
-    marginBottom: theme.spacing.two,
-  },
-  inventorySubtitle: {
-    color: theme.colors.textSoft,
-    fontSize: theme.fontSizes.m,
-    marginBottom: theme.spacing.lg,
-  },
-  emptyInventoryCard: {
-    marginTop: theme.spacing.md,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderSubtle,
-    borderRadius: theme.radii.lg,
-    backgroundColor: theme.colors.bgOverlaySoft,
-    paddingVertical: theme.spacing.xxl,
-    paddingHorizontal: theme.spacing.xl,
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  emptyInventoryIcon: {
-    fontSize: theme.fontSizes.hero2,
-  },
-  emptyInventoryTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSizes.basePlus,
-    fontWeight: theme.fontWeights.heavy,
-  },
-  emptyInventoryText: {
-    color: theme.colors.textDim,
-    fontSize: theme.fontSizes.m,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  inventoryList: {
-    flex: 1,
-  },
-  inventoryListContent: {
-    paddingBottom: theme.spacing.xl,
-    gap: theme.spacing.sm,
-  },
-  inventoryItemCard: {
-    borderRadius: theme.radii.lg,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderSubtle,
-    backgroundColor: theme.colors.bgOverlaySoft,
-    paddingVertical: theme.spacing.md,
-    paddingHorizontal: theme.spacing.md,
-    gap: theme.spacing.seven,
-  },
-  inventoryItemHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-  },
-  inventoryItemIcon: {
-    fontSize: theme.fontSizes.xxl,
-  },
-  inventoryItemMain: {
-    flex: 1,
-    gap: theme.spacing.two,
-  },
-  inventoryItemTitle: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSizes.base,
-    fontWeight: theme.fontWeights.heavy,
-  },
-  inventoryItemAct: {
-    color: theme.colors.textDim,
-    fontSize: theme.fontSizes.sm,
-    letterSpacing: 0.3,
-    textTransform: 'uppercase',
-  },
-  inventoryItemQuantity: {
-    color: theme.colors.gold,
-    fontSize: theme.fontSizes.basePlus,
-    fontWeight: theme.fontWeights.black,
-    fontVariant: ['tabular-nums'],
-  },
-  inventoryItemEffect: {
-    color: theme.colors.text78,
-    fontSize: theme.fontSizes.m,
-    lineHeight: 19,
-  },
-  activeSection: {
-    borderWidth: 1.5,
-    borderColor: theme.colors.gold,
-    borderRadius: theme.radii.lg,
-    padding: theme.spacing.md,
-    gap: theme.spacing.sm,
-  },
-  activeSectionLabel: {
-    color: theme.colors.gold,
-    fontSize: theme.fontSizes.sm,
-    fontWeight: theme.fontWeights.black,
-    textTransform: 'uppercase',
-    letterSpacing: 1.1,
   },
 });
