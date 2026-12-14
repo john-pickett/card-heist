@@ -4,7 +4,7 @@ import { Card, Rank } from '../types/card';
 import { columnCells, rowCells, scoreLine } from '../utils/disguiseRules';
 import { SimClock } from './clock';
 import { DisguiseProfile } from './profiles';
-import { jitter } from './rng';
+import { botRandom, jitter } from './rng';
 
 export interface DisguiseBotResult {
   completed: boolean;
@@ -84,9 +84,9 @@ function bestCell(): { cell: number; gain: number } {
 }
 
 function chooseCell(profile: DisguiseProfile): number {
-  if (profile.strategy === 'random' || Math.random() < profile.mistakeChance) {
+  if (profile.strategy === 'random' || botRandom() < profile.mistakeChance) {
     const empty = store().grid.flatMap((c, i) => (c === null ? [i] : []));
-    return empty[Math.floor(Math.random() * empty.length)];
+    return empty[Math.floor(botRandom() * empty.length)];
   }
   return bestCell().cell;
 }

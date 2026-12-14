@@ -73,6 +73,7 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
           isDeadlockCracked ? styles.columnDeadlock : isExact && styles.columnExact,
           isTerminal && !isExact && !isDeadlockCracked && styles.columnTerminal,
         ]}
+        testID={`vault-${vault.id}`}
         onPress={isAssignable ? onAssign : undefined}
         activeOpacity={isAssignable ? 0.75 : 1}
       >
@@ -121,6 +122,7 @@ export const VaultColumn = React.forwardRef<View, VaultColumnProps>(
         {!isTerminal && (
           <TouchableOpacity
             style={styles.standBtn}
+            testID={`stand-${vault.id}`}
             onPress={onStand}
             hitSlop={4}
           >

@@ -31,6 +31,7 @@ import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
 import { useHandSlots } from '../hooks/useHandSlots';
+import { cardLabel } from '../utils/cardLabel';
 
 const SUIT_SYMBOL: Record<string, string> = {
   spades: '♠',
@@ -141,6 +142,7 @@ function DraggableCard({
   return (
     <Animated.View
       ref={cardRef}
+      testID={cardLabel(card.card)}
       {...panResponder.panHandlers}
       style={[style, isDragging && { opacity: 0 }]}
     >
@@ -407,6 +409,7 @@ export function SneakInScreen({ onGameEnd, onCancelHeist, showTutorial, onDismis
               return (
                 <View
                   key={area.id}
+                  testID={`area-${area.id}`}
                   ref={node => {
                     areaRefs.current[area.id] = node;
                   }}

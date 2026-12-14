@@ -12,7 +12,7 @@ import {
 } from '../utils/tripwiresRules';
 import { SimClock } from './clock';
 import { TripwiresProfile } from './profiles';
-import { jitter } from './rng';
+import { botRandom, jitter } from './rng';
 
 export interface TripwiresBotResult {
   completed: boolean;
@@ -83,7 +83,7 @@ function planPick(board: Board, options: number[]): number {
 
 function chooseClear(profile: TripwiresProfile, options: number[]): number {
   const s = store();
-  if (profile.strategy === 'random') return options[Math.floor(Math.random() * options.length)];
+  if (profile.strategy === 'random') return options[Math.floor(botRandom() * options.length)];
   if (profile.strategy === 'greedy') return greedyPick(s, options);
   return planPick(s, options);
 }
@@ -96,7 +96,7 @@ export function playTripwires(profile: TripwiresProfile, clock: SimClock): Tripw
       break;
     }
     const options = playableSlots(store());
-    const missed = options.length > 0 && store().stock.length > 0 && Math.random() < profile.missChance;
+    const missed = options.length > 0 && store().stock.length > 0 && botRandom() < profile.missChance;
     if (options.length > 0 && !missed) {
       store().clearCard(chooseClear(profile, options));
       continue;

@@ -1,3 +1,4 @@
+import { botRandom } from './rng';
 import { clueRules, useCombinationStore } from '../store/combinationStore';
 import { Rank } from '../types/card';
 import { CombinationVault } from '../types/combination';
@@ -24,7 +25,7 @@ export interface CombinationBotResult {
 }
 
 const store = () => useCombinationStore.getState();
-const pick = <T,>(items: T[]): T => items[Math.floor(Math.random() * items.length)];
+const pick = <T,>(items: T[]): T => items[Math.floor(botRandom() * items.length)];
 
 // Guess candidates scored against at most this many possible codes
 const SCORE_SAMPLE = 600;
@@ -93,7 +94,7 @@ function bestVault(open: CombinationVault[], rules: ClueRules): CombinationVault
 }
 
 function chooseGuess(profile: CombinationProfile, vault: CombinationVault, rules: ClueRules): Rank[] {
-  const careless = profile.strategy === 'greens-only' || Math.random() < profile.slipChance;
+  const careless = profile.strategy === 'greens-only' || botRandom() < profile.slipChance;
   if (careless) return pick(greensOnly(vault));
   const remaining = remainingCodes(vault, rules);
   if (profile.strategy === 'consistent') return pick(remaining);

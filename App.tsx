@@ -60,6 +60,7 @@ import { useCrewStore } from './src/store/crewStore';
 import { gearActive, useHideoutStore } from './src/store/hideoutStore';
 import { blueprintsOpen, itemsUsed, workshopReturns } from './src/utils/hideoutRules';
 import { randomSeed, withSeededRandom } from './src/utils/seededRandom';
+import { clipActSeed, clipRunRandom, seedClipAct } from './src/utils/clipMode';
 import { act2Blueprint } from './src/utils/blueprints';
 import { Act2Blueprint } from './src/types/blueprint';
 import { useMintStore } from './src/store/mintStore';
@@ -293,7 +294,7 @@ export default function App() {
   const act3PerksUsedRef = useRef<string[]>([]);
   const setRun = (config: RunConfig) => {
     runConfigRef.current = config;
-    act2SeedRef.current = randomSeed();
+    act2SeedRef.current = clipActSeed(2) ?? randomSeed();
     useJobStore.getState().setModifiers(config.modifiers ?? []);
   };
   const [gearBlueprint, setGearBlueprint] = useState<Act2Blueprint | null>(null);
@@ -514,7 +515,7 @@ export default function App() {
       config = buildRunConfig(locationId, Math.random, job);
     } else {
       setRerollGoldPaid(0);
-      config = buildRunConfig(locationId);
+      config = buildRunConfig(locationId, clipRunRandom() ?? Math.random);
     }
     setRun(bankrolled ? bankrollRun(config, stake) : config);
     const hasUnseenIntro =
@@ -568,6 +569,7 @@ export default function App() {
 
   const startAct1 = (perkIds: string[]) => {
     const variant = runConfigRef.current.act1;
+    seedClipAct(1);
     switch (variant) {
       case 'sneak-in':
         useSneakInStore.getState().initGame(useCrewStore.getState().activeHeistCrew, perkIds);
@@ -613,6 +615,7 @@ export default function App() {
   const startAct3 = (perkIds: string[] = []) => {
     const variant = runConfigRef.current.act3;
     const inventoryBefore = toInventoryCounts(useInventoryStore.getState().items);
+    seedClipAct(3);
     switch (variant) {
       case 'escape':
         useEscapeStore.getState().initGame(perkIds);

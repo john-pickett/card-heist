@@ -50,12 +50,14 @@ export function AceModal() {
           <View style={styles.buttons}>
             <TouchableOpacity
               style={[styles.btn, styles.btnOne]}
+              testID="ace-1"
               onPress={() => chooseAceValue(1)}
             >
               <Text style={styles.btnText}>1</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[styles.btn, styles.btnEleven]}
+              testID="ace-11"
               onPress={() => chooseAceValue(11)}
             >
               <Text style={styles.btnText}>11</Text>

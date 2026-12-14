@@ -9,6 +9,10 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
+export function deriveSeed(baseSeed: number, index: number): number {
+  return (Math.imul(baseSeed ^ 0x9e3779b9, 2654435761) + Math.imul(index + 1, 40503)) >>> 0;
+}
+
 // Stores call Math.random directly, so seeding means swapping the global.
 export function seedGlobalRandom(seed: number): () => void {
   const original = Math.random;

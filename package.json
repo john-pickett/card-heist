@@ -18,7 +18,8 @@
     "build:ios:cloud": "npm run bump && eas build --platform ios",
     "build:android:cloud": "eas build --platform android",
     "commit:version": "git add package.json app.json && git commit -m \"chore: bump to $(node -p \"require('./package.json').version\")\"",
-    "prepare": "husky"
+    "prepare": "husky",
+    "highlights": "ts-node -P tsconfig.sim.json scripts/sim/highlights.ts"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",

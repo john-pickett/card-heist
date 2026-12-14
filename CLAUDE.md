@@ -324,6 +324,12 @@ export default function MyScreen({ onComplete }: Props) {
 - Campaigns buy from the Notary's offer each heist (`buyNotaryOffer` in `modes.ts`, its own RNG stream): the bot takes offered perks in its `itemPriority` order (default `DEFAULT_ITEM_PRIORITY`) within `consumableBudgetFraction` of banked gold, counted as `spend.consumables` and `campaign.offers`. `perkUseRate` reports packed perks per heist
 - `--location` pins fresh and roi runs (default `bank`); progression campaigns pick locations themselves unless it is given
 - Output JSON goes to `sim-results/` (gitignored)
+- Bots draw from `botRandom()` (`src/sim/rng.ts`), never `Math.random`: `withActSeed` gives each act a game stream (Math.random, read by the stores) and a separate bot stream, so a deal and every store draw depend on the seed alone
+
+### Video clips
+- `npm run highlights` (`scripts/sim/highlights.ts`) tags Bank heists that tell a story and logs every bot move (`src/sim/actionLog.ts`, cards named by `cardLabel`). Clips are made in `~/code/marketing/card-heist-videos/`
+- The web dev build opened with `?clip=<seed>` deals what the sim dealt (`src/utils/clipMode.ts`: the run from `deriveSeed(seed, 0)`, act N from `deriveSeed(seed, N)`) and exposes the act stores on `window.__clip`
+- The recorder finds the Bank's cards, areas, vaults, Stand and Ace buttons by `testID` (the card's `cardLabel`, `area-<id>`, `vault-<id>`, `stand-<id>`, `ace-1`/`ace-11`); keep them when changing those screens. `src/sim/__tests__/actionLog.test.ts` checks each act replays from its seed alone
 
 ## Persistence
 

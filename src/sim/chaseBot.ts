@@ -1,3 +1,4 @@
+import { botRandom } from './rng';
 import { CHASE_TRICKS_TO_CATCH, CHASE_TRICKS_TO_ESCAPE } from '../constants/casinoBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { currentTrump, ledCard, nextTrump, routeChangesNext, routeTrick, useChaseStore } from '../store/chaseStore';
@@ -131,7 +132,7 @@ function chooseCard(profile: ChaseProfile, policeVoids: Suit[]): ChaseCard {
   const legal = legalPlays(s.playerHand, led);
   switch (profile.strategy) {
     case 'random':
-      return legal[Math.floor(Math.random() * legal.length)];
+      return legal[Math.floor(botRandom() * legal.length)];
     case 'basic': {
       // Sensible trick play with no memory of what has gone
       const pick = policeChoice({ hand: s.playerHand, led, trump: currentTrump(s), played: [], playerVoids: [] });

@@ -1,3 +1,4 @@
+import { botRandom } from './rng';
 import { createDeck } from '../data/deck';
 import { useEscapeStore } from '../store/escapeStore';
 import { Card, Rank } from '../types/card';
@@ -72,7 +73,7 @@ function byUsefulness(hand: EscapeCard[]): EscapeCard[] {
 function sample<T>(pool: T[], k: number): T[] {
   const copy = [...pool];
   for (let i = 0; i < k && i < copy.length; i++) {
-    const j = i + Math.floor(Math.random() * (copy.length - i));
+    const j = i + Math.floor(botRandom() * (copy.length - i));
     [copy[i], copy[j]] = [copy[j], copy[i]];
   }
   return copy.slice(0, k);
@@ -92,7 +93,7 @@ function chooseDiscard(profile: Act3Profile, hand: EscapeCard[]): EscapeCard[] {
   const cards = hand.map(h => h.card);
 
   if (profile.discardPolicy === 'random') {
-    const k = 1 + Math.floor(Math.random() * 3);
+    const k = 1 + Math.floor(botRandom() * 3);
     return sample(sorted.slice(0, 4), k);
   }
 
@@ -121,8 +122,8 @@ function chooseDiscard(profile: Act3Profile, hand: EscapeCard[]): EscapeCard[] {
 }
 
 function chooseMeld(profile: Act3Profile, hand: EscapeCard[]): EscapeCard[] | null {
-  const hideRuns = Math.random() < profile.missRunChance;
-  const hideFours = Math.random() < profile.missFourChance;
+  const hideRuns = botRandom() < profile.missRunChance;
+  const hideFours = botRandom() < profile.missFourChance;
   const visible = findMelds(hand).filter(m => {
     if (hideFours && m.length === 4) return false;
     if (hideRuns && meldType(m.map(x => x.card)) === 'run') return false;

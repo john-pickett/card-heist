@@ -1,7 +1,7 @@
 import { showroomRemainingMs, useShowroomStore } from '../store/showroomStore';
 import { Rank } from '../types/card';
 import { SimClock } from './clock';
-import { jitter } from './rng';
+import { botRandom, jitter } from './rng';
 import { ShowroomProfile } from './profiles';
 
 export interface ShowroomBotResult {
@@ -23,7 +23,7 @@ export function playShowroom(profile: ShowroomProfile, clock: SimClock): Showroo
   // What the player believes sits under each face-down card
   const memory = new Map<string, Rank>();
   const remember = (id: string, rank: Rank) => {
-    if (Math.random() < profile.memory) memory.set(id, rank);
+    if (botRandom() < profile.memory) memory.set(id, rank);
   };
   for (const c of store().cards) {
     if (c.known) memory.set(c.instanceId, c.card.rank);
@@ -41,7 +41,7 @@ export function playShowroom(profile: ShowroomProfile, clock: SimClock): Showroo
   const pickUnknown = (exclude: string[]) => {
     const pool = unmatched().filter(c => !memory.has(c.instanceId) && !exclude.includes(c.instanceId));
     const from = pool.length > 0 ? pool : unmatched().filter(c => !exclude.includes(c.instanceId));
-    return from[Math.floor(Math.random() * from.length)]?.instanceId ?? null;
+    return from[Math.floor(botRandom() * from.length)]?.instanceId ?? null;
   };
   const knownTwin = (rank: Rank, except: string) =>
     unmatched().find(c => c.instanceId !== except && memory.get(c.instanceId) === rank)?.instanceId ?? null;

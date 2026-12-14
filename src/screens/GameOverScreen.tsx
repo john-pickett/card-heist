@@ -157,7 +157,7 @@ export function GameOverScreen({
 
   const shareResults = async () => {
     const payload = [
-      '🏦 Bank Heist',
+      '🏦 Card Heist',
       `Run #${runNumber}`,
       `Total Gold Won: ${totalGoldWon}`,
       `Escaped Police: ${won ? 'Yes ✅' : 'No 🚨'}`,

@@ -1,3 +1,4 @@
+import { botRandom } from './rng';
 import { useReckoningStore } from '../store/vaultStore';
 import { Vault } from '../types/vault';
 import { bustThreshold, isInExactZone } from '../utils/vaultRules';
@@ -90,8 +91,8 @@ function heuristicTurn(profile: Act2Profile, result: Act2BotResult): void {
   const safe = options.filter(o => !o.bust);
 
   let chosen = options.reduce((a, b) => (b.score > a.score ? b : a));
-  if (safe.length > 0 && Math.random() < profile.randomMoveChance) {
-    chosen = safe[Math.floor(Math.random() * safe.length)];
+  if (safe.length > 0 && botRandom() < profile.randomMoveChance) {
+    chosen = safe[Math.floor(botRandom() * safe.length)];
   }
   if (chosen.bust) result.forcedBusts++;
   place(chosen.placement);

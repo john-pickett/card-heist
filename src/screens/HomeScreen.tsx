@@ -14,7 +14,7 @@ export function HomeScreen({ onStartGame }: Props) {
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
     >
-      <Text style={styles.title}>BANK HEIST</Text>
+      <Text style={styles.title}>CARD HEIST</Text>
 
       <NotorietyBar />
 

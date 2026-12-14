@@ -1,3 +1,4 @@
+import { botRandom } from './rng';
 import { createDeck } from '../data/deck';
 import { useTumblersStore } from '../store/tumblersStore';
 import { Card } from '../types/card';
@@ -95,7 +96,7 @@ function chooseMove(open: TumblerSafe[], profile: TumblersProfile, odds: CallOdd
     case 'naive': {
       const ready = open.find(s => s.clicks >= profile.bankAt);
       if (ready) return { kind: 'bank', safe: ready };
-      return { kind: 'call', safe: open[Math.floor(Math.random() * open.length)] };
+      return { kind: 'call', safe: open[Math.floor(botRandom() * open.length)] };
     }
     case 'one-step': {
       const ready = open.find(s => s.clicks > 0 && chance * s.ladder[s.clicks] < safeBag(s));

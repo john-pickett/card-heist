@@ -1,3 +1,4 @@
+import { botRandom } from './rng';
 import { policeGap, raceOf, useSewerTunnelsStore } from '../store/sewerTunnelsStore';
 import { SewerBoard, SewerMove } from '../types/sewerTunnels';
 import {
@@ -39,7 +40,7 @@ function lookaheadMove(board: SewerBoard, seen: Set<string>, mistakeChance: numb
   if (moves.length === 0) return null;
   const fresh = moves.filter(m => !seen.has(boardKey(playMove(board, m))));
   const pool = fresh.length > 0 ? fresh : moves;
-  if (Math.random() < mistakeChance) return pool[Math.floor(Math.random() * pool.length)];
+  if (botRandom() < mistakeChance) return pool[Math.floor(botRandom() * pool.length)];
   let best = pool[0];
   let bestScore = -Infinity;
   for (const move of pool) {

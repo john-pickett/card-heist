@@ -29,6 +29,7 @@ import { getGear } from '../data/crewGear';
 import { gearChipInitials, gearInfo, perkChip, perkInfo } from '../utils/buffInfo';
 import theme from '../theme';
 import { useTableStyles } from '../hooks/useTableStyles';
+import { cardLabel } from '../utils/cardLabel';
 
 const SUIT_SYMBOL: Record<string, string> = {
   spades: '♠',
@@ -453,6 +454,7 @@ export function EscapeScreen({
             return (
               <TouchableOpacity
                 key={ec.instanceId}
+                testID={cardLabel(ec.card)}
                 onPress={() => (phase === 'marked_return' ? returnMarkedCard(ec.instanceId) : toggleSelect(ec.instanceId))}
                 disabled={buttonsDisabled && phase !== 'marked_return'}
                 activeOpacity={0.75}

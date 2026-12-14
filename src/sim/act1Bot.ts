@@ -2,7 +2,7 @@ import { useSneakInStore } from '../store/sneakInStore';
 import { AreaId, SneakInCard } from '../types/sneakin';
 import { ACT1_TIME_LIMIT_MS } from '../utils/heistPayout';
 import { SimClock } from './clock';
-import { jitter } from './rng';
+import { botRandom, jitter } from './rng';
 import { Act1Profile } from './profiles';
 
 export interface Act1BotResult {
@@ -68,7 +68,7 @@ export function canSolve(values: number[], targets: number[]): boolean {
 
 function shuffleInPlace<T>(items: T[]): void {
   for (let i = items.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(botRandom() * (i + 1));
     [items[i], items[j]] = [items[j], items[i]];
   }
 }
@@ -145,7 +145,7 @@ export function playAct1(profile: Act1Profile, clock: SimClock): Act1BotResult {
     const found: SneakInCard[][] = [];
     const missed: SneakInCard[][] = [];
     for (const c of candidates) {
-      if (!hint && Math.random() < profile.missChance) missed.push(c);
+      if (!hint && botRandom() < profile.missChance) missed.push(c);
       else found.push(c);
     }
 

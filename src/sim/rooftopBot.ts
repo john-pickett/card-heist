@@ -1,3 +1,4 @@
+import { botRandom } from './rng';
 import { canPlayOn, mostHeldSuit, useRooftopStore } from '../store/rooftopStore';
 import { RooftopCard } from '../types/rooftop';
 import { RooftopProfile } from './profiles';
@@ -14,7 +15,7 @@ const MAX_TURNS = 300;
 const store = () => useRooftopStore.getState();
 
 function pickCard(playable: RooftopCard[], strategy: RooftopProfile['strategy']): RooftopCard {
-  if (strategy === 'random') return playable[Math.floor(Math.random() * playable.length)];
+  if (strategy === 'random') return playable[Math.floor(botRandom() * playable.length)];
   const { discard, activeSuit, playerHand, spiderActive } = store();
   const top = discard[discard.length - 1].card;
   const nonEights = playable.filter(c => c.card.rank !== '8');
@@ -43,7 +44,7 @@ export function playRooftop(profile: RooftopProfile): RooftopBotResult {
     const { playerHand, discard, activeSuit } = store();
 
     const top = discard[discard.length - 1].card;
-    const spotted = Math.random() >= profile.missChance;
+    const spotted = botRandom() >= profile.missChance;
     const playable = spotted ? playerHand.filter(c => canPlayOn(c.card, top, activeSuit)) : [];
 
     if (playable.length > 0) {
