@@ -8,10 +8,13 @@ interface SettingsStore {
   hideoutIntroSeen: boolean;
   // The Notary's letter at CREW_HIRE_LEVEL: crew can be hired
   crewLetterSeen: boolean;
+  // The last release whose What's New screen was shown
+  whatsNewSeenVersion: string | null;
   setSoundEnabled: (enabled: boolean) => void;
   setBlackMarketIntroSeen: (seen: boolean) => void;
   setHideoutIntroSeen: (seen: boolean) => void;
   setCrewLetterSeen: (seen: boolean) => void;
+  setWhatsNewSeenVersion: (version: string) => void;
 }
 
 export const useSettingsStore = create(
@@ -21,10 +24,12 @@ export const useSettingsStore = create(
       blackMarketIntroSeen: false,
       hideoutIntroSeen: false,
       crewLetterSeen: false,
+      whatsNewSeenVersion: null,
       setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
       setBlackMarketIntroSeen: (seen) => set({ blackMarketIntroSeen: seen }),
       setHideoutIntroSeen: (seen) => set({ hideoutIntroSeen: seen }),
       setCrewLetterSeen: (seen) => set({ crewLetterSeen: seen }),
+      setWhatsNewSeenVersion: (version) => set({ whatsNewSeenVersion: version }),
     }),
     {
       name: 'solitaire:settings-v1',

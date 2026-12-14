@@ -76,6 +76,8 @@ import { useSettingsStore } from './src/store/settingsStore';
 import { MARKET_ACT_ORDER, MARKET_ITEMS, NOTARY_OFFER_SLOTS } from './src/data/marketItems';
 import { CrewScreen } from './src/screens/CrewScreen';
 import { CrewLetterScreen } from './src/screens/CrewLetterScreen';
+import { WhatsNewScreen } from './src/screens/WhatsNewScreen';
+import { WHATS_NEW } from './src/constants/whatsNew';
 import { crewHiringOpen, HIDEOUT_LEVEL, hideoutOpen, hideoutPrice } from './src/utils/crewRules';
 import { featureReleased } from './src/constants/release';
 import { LedgerScreen } from './src/screens/LedgerScreen';
@@ -337,7 +339,7 @@ export default function App() {
   const [progressStoresHydrated, setProgressStoresHydrated] = useState(false);
 
   useEffect(() => {
-    const stores = [useHistoryStore, useNotorietyStore, useObolStore];
+    const stores = [useHistoryStore, useNotorietyStore, useObolStore, useSettingsStore];
     const onHydrated = () => {
       if (!stores.every(store => store.persist.hasHydrated())) return;
       // Existing players start at RETURNING_PLAYER_LEVEL, however many heists they've pulled
@@ -358,6 +360,8 @@ export default function App() {
   const setHideoutIntroSeen = useSettingsStore(s => s.setHideoutIntroSeen);
   const crewLetterSeen = useSettingsStore(s => s.crewLetterSeen);
   const setCrewLetterSeen = useSettingsStore(s => s.setCrewLetterSeen);
+  const whatsNewSeenVersion = useSettingsStore(s => s.whatsNewSeenVersion);
+  const setWhatsNewSeenVersion = useSettingsStore(s => s.setWhatsNewSeenVersion);
   const crewTabOpen = crewHiringOpen(levelForXp(notorietyXp));
   useEffect(() => {
     if (activeTab !== 'hideout') setHideoutReturnView('home');
@@ -1434,6 +1438,9 @@ export default function App() {
           />
         );
       default:
+        if (progressStoresHydrated && returningPlayer && whatsNewSeenVersion !== WHATS_NEW.version) {
+          return <WhatsNewScreen onContinue={() => setWhatsNewSeenVersion(WHATS_NEW.version)} />;
+        }
         // Returning players get their own Calling Card on first load; new players get it after their first escape
         if (progressStoresHydrated && (returningPlayer || hasEscapedBefore) && !callingCardSeen) {
           return <CallingCardScreen returning={returningPlayer} onContinue={claimCallingCard} />;

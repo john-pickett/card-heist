@@ -11,7 +11,7 @@ import { useSettingsStore } from '../settingsStore';
 
 describe('settingsStore', () => {
   beforeEach(() => {
-    useSettingsStore.setState({ soundEnabled: true });
+    useSettingsStore.setState({ soundEnabled: true, whatsNewSeenVersion: null });
   });
 
   test('defaults soundEnabled to true', () => {
@@ -27,6 +27,11 @@ describe('settingsStore', () => {
     expect(useSettingsStore.getState().soundEnabled).toBe(true);
   });
 
+  test('records the release whose What\'s New was seen', () => {
+    useSettingsStore.getState().setWhatsNewSeenVersion('1.1');
+    expect(useSettingsStore.getState().whatsNewSeenVersion).toBe('1.1');
+  });
+
   describe('merge from saved state', () => {
     const merge = (saved: unknown) =>
       useSettingsStore.persist.getOptions().merge!(saved, useSettingsStore.getState()) as ReturnType<typeof useSettingsStore.getState>;
@@ -40,6 +45,10 @@ describe('settingsStore', () => {
     test('a save that never bought the Hideout has not seen the intro', () => {
       expect(merge({ hideoutPurchased: false }).hideoutIntroSeen).toBe(false);
       expect(merge(undefined).hideoutIntroSeen).toBe(false);
+    });
+
+    test('a save from before What\'s New has not seen it', () => {
+      expect(merge({ hideoutIntroSeen: true }).whatsNewSeenVersion).toBeNull();
     });
 
     test('a newer save keeps its own intro flag', () => {

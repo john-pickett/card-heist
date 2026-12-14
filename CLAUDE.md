@@ -72,7 +72,7 @@ export const useMyStore = create<StoreState>()(
 - `inventoryStore` — Packed perks (itemId + quantity), persisted. Version 1 migrates old saves through `keepPerks`: legacy tools and job items are dropped without a refund
 - `historyStore` — Heist records, lifetime and spent gold, legacy gold-bought tier unlocks (`unlockedPremiumTiers`, read-only now), persisted
 - `crewStore` — Unlocked crew, streak tracking, active heist crew, persisted
-- `settingsStore` — Sound and story flags (the Notary's first-offer intro `blackMarketIntroSeen`, `hideoutIntroSeen`, the crew letter `crewLetterSeen`), persisted
+- `settingsStore` — Sound and story flags (the Notary's first-offer intro `blackMarketIntroSeen`, `hideoutIntroSeen`, the crew letter `crewLetterSeen`, `whatsNewSeenVersion`), persisted
 - `notorietyStore` — Notoriety XP, rewarded level, calling-card and Last Page flags, the one-time `ladderReworked` catch-up, persisted
 - `obolStore` — Obol balance plus earned/purchased/spent totals, persisted
 - `tipStore` — The active tonight-only tip and heists since the last one, persisted
@@ -177,6 +177,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `PracticeTableScreen` / `PracticeResultScreen` — Replay any built game from an open location with no stakes (see Practice Table)
 - `LedgerScreen` — Notoriety bar, lifetime stats (Mint escapes as "Marks in the Ledger", `mintEscapes`), Heist History and replay of every story chapter seen (`src/utils/chapters.ts`)
 - `LastPageScreen` — Chapter Six (`src/constants/lastPage.ts`), shown once on Home after the first Mint escape (`notorietyStore.lastPageSeen`). Points toward Retirement; it is not the ending
+- `WhatsNewScreen` — What's new in this release (`src/constants/whatsNew.ts`), shown once on Home, before the Calling Card, to returning players (`returningPlayer`) until `whatsNewSeenVersion` matches `WHATS_NEW.version`. A new release bumps the version and rewrites the items
 - `CrewIntroScreen` — A crew member's story, shown on the Crew tab the first time their card is opened or right after they're hired
 - `CrewLetterScreen` — The Notary's letter (`src/constants/crewLetter.ts`), shown once on Home at `CREW_HIRE_LEVEL`; opens the Crew tab. Replayable in the Ledger
 - `GearUpScreen` — The Notary's offer before each heist: "The Notary's Picks" (`notaryOffer` in `marketRules.ts`: up to `NOTARY_OFFER_SLOTS` (2) perks for tonight's games, one per act while another act has one, never one already packed; App rolls it in `offerGearOrLaunch`) and "Already Packed" (owned perks that work tonight). Shown when the offer is non-empty or a packed perk works tonight; the first offer shows the Notary's `BlackMarketIntroScreen` first. Tier 2 perks join the offer at L5
