@@ -66,7 +66,6 @@ export function EscapeScreen({
     turnLog,
     outOfPlay,
     infoMessage,
-    initGame,
     toggleSelect,
     layMeld,
     discard,
@@ -146,9 +145,6 @@ export function EscapeScreen({
   const [trackWidth, setTrackWidth] = useState(0);
   const playerAnim = useRef(new Animated.Value(playerPosition)).current;
   const policeAnim  = useRef(new Animated.Value(policePosition)).current;
-
-  // Initialize on mount
-  useEffect(() => { initGame(); }, []);
 
   // Reset Act 3 state and silence any lingering audio when leaving the screen.
   useEffect(() => {
