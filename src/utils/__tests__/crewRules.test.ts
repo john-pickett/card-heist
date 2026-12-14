@@ -75,7 +75,7 @@ describe('crewRules', () => {
     const list = crewByMeetLevel();
     const levels = list.map(crewMeetLevel);
     expect(levels).toEqual([...levels].sort((a, b) => a - b));
-    expect(list.slice(0, 3).map(m => m.id)).toEqual(['bishop', 'magpie', 'tico']);
+    expect(list.slice(0, 3).map(m => m.id)).toEqual(['knuckles', 'tico', 'magpie']);
   });
 });
 

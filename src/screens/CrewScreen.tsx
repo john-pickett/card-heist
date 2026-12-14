@@ -248,7 +248,7 @@ export function CrewScreen({ mode, onBack }: Props) {
               <View style={styles.infoSection}>
                 <Text style={styles.infoSectionTitle}>Hiring New Crew</Text>
                 <Text style={styles.infoSectionBody}>
-                  The Notary sends word at Notoriety level {CREW_HIRE_LEVEL}, and from then on you can hire crew on the Crew tab with gold earned from heists. Specialists join once you've scouted their location; an empty chair shows when. Tap any card to read their dossier before you commit. Once hired, they're yours for good, and the Hideout keeps track of who's ready and who's resting.
+                  The Notary sends word at Notoriety level {CREW_HIRE_LEVEL}, and from then on you can hire crew on the Crew tab with gold earned from heists. Specialists join once you've scouted their location; an empty chair shows when. Tap any card to read their dossier before you commit. Once hired, they're yours for good. No Hideout needed: this tab shows who's ready and who's resting.
                 </Text>
               </View>
             </ScrollView>

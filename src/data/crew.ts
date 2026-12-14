@@ -9,7 +9,7 @@ export const crewMembers: CrewMember[] = [
         bio: 'An old-school enforcer who spent twenty years as a vault door installer before switching sides. Nobody reads a lock like a man who built them.',
         effect: 'He always seems to notice what others miss before the job even starts.',
         summary: 'Helps identify security combinations',
-        cost: __DEV__ ? 1 : 7500,
+        cost: __DEV__ ? 1 : 3500,
         imageSource: require('../../assets/images/crew/knuckles.png')
     },
     {
@@ -20,7 +20,7 @@ export const crewMembers: CrewMember[] = [
         bio: 'A former courier for a Lisbon crime syndicate, Tico developed a reputation for delivering — and disappearing — twice as fast as anyone expected. Nobody knows her real name. Nobody\'s asked twice.',
         effect: 'When Tico is on the crew, the payoff tends to be bigger than expected.',
         summary: 'Increases the bonus pay of Act One',
-        cost: __DEV__ ? 1 : 6000,
+        cost: __DEV__ ? 1 : 5000,
         imageSource: require('../../assets/images/crew/tico.png')
     },
     {
@@ -31,7 +31,7 @@ export const crewMembers: CrewMember[] = [
         bio: 'Rumored to be a disgraced chess grandmaster turned safecracker, The Bishop never wastes a move. His real name appears in no database, but three unsolved jobs across Vienna all share one signature: a single bishop chess piece left on the empty vault floor.',
         effect: 'When the biggest vault cracks clean, Bishop turns it into a fortune.',
         summary: 'Biggest perfect vault crack pays 6x (does not stack)',
-        cost: __DEV__ ? 1 : 4500,
+        cost: __DEV__ ? 1 : 11250,
         imageSource: require('../../assets/images/crew/bishop.png')
     },
     {

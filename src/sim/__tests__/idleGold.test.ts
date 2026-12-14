@@ -33,7 +33,7 @@ describe('idle gold', () => {
 
   test('offers crew met but not hired, open room tiers and buyable gear', () => {
     const prices = purchasePricesOnOffer(account({ level: 8, cardBacks: ['pinstripe', 'bank-note', 'houndstooth', 'gilded', 'black-velvet'] }));
-    expect(prices).toEqual(expect.arrayContaining([4_500, 6_000, 5_000]));
+    expect(prices).toEqual(expect.arrayContaining([11_250, 6_000, 5_000]));
     const withArmory = purchasePricesOnOffer(account({ level: 8, hiredCrew: ['bishop'], roomTiers: { armory: 1 } }));
     expect(withArmory).toContain(CREW_GEAR.find(g => g.id === 'signet-ring')!.cost);
   });

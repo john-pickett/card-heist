@@ -28,7 +28,7 @@ import { SkillProfile } from './profiles';
 import { deriveSeed, mulberry32 } from './rng';
 import { computeHeistNotoriety, levelForXp } from '../utils/notoriety';
 import { dist, Dist, rate } from './stats';
-import { crewMet, crewWorksIn, hideoutOpen, hideoutOwned, hideoutPrice } from '../utils/crewRules';
+import { crewHiringOpen, crewMet, crewWorksIn, hideoutOpen, hideoutOwned, hideoutPrice } from '../utils/crewRules';
 import { featureReleased } from '../constants/release';
 import { blackMarketOpen, heistShopItems, marketTierOpen, notaryOffer, perkPrice } from '../utils/marketRules';
 import { GameVariantId } from '../types/market';
@@ -372,7 +372,7 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
   const owned = hideoutOwned(level, useSettingsStore.getState().hideoutIntroSeen);
   if (owned) hit('hideout');
 
-  if (owned) {
+  if (crewHiringOpen(level)) {
     for (const id of policy.crewPriority) {
       const crew = useCrewStore.getState();
       if (crew.unlockedIds.includes(id)) continue;
