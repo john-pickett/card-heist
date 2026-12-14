@@ -78,6 +78,7 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 5250,
         locationId: 'jewelry',
         variant: 'showroom',
+        imageSource: require('../../assets/images/crew/ines.png'),
     },
     {
         id: 'morrow',
@@ -90,6 +91,7 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 6750,
         locationId: 'jewelry',
         variant: 'jewel-cases',
+        imageSource: require('../../assets/images/crew/morrow.png'),
     },
     {
         id: 'spider',
@@ -102,6 +104,7 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 6750,
         locationId: 'jewelry',
         variant: 'rooftop-run',
+        imageSource: require('../../assets/images/crew/spider.png'),
     },
     {
         id: 'velvet',
