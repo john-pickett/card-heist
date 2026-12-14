@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { getLocation } from '../data/locations';
-import { featureReleased, isLocationReleased } from '../constants/release';
+import { isLocationReleased } from '../constants/release';
 import { LevelUpReward } from '../types/notoriety';
 import { otherUnlocksBetween, rankTitle } from '../utils/notoriety';
 import { LadderMilestone } from '../types/notoriety';
@@ -16,7 +16,7 @@ interface Props {
 const UNLOCK_KICKERS: Record<LadderMilestone['kind'], string> = {
   rank: 'NEW RANK',
   location: 'TARGET SCOUTED',
-  hideout: 'A KEY FROM N.',
+  hideout: 'AN OFFER FROM N.',
   market: 'BLACK MARKET',
   crew: 'A LETTER FROM N.',
 };
@@ -49,7 +49,7 @@ export function LevelUpModal({ reward, onClose }: Props) {
           {otherUnlocks.map(unlock => (
             <View key={unlock.label ?? unlock.kind} style={styles.unlock}>
               <Text style={styles.unlockKicker}>
-                {unlock.kind === 'hideout' && !featureReleased('freeHideout') ? 'AN OFFER FROM N.' : UNLOCK_KICKERS[unlock.kind]}
+                {UNLOCK_KICKERS[unlock.kind]}
               </Text>
               <Text style={styles.unlockName}>{unlock.label}</Text>
             </View>

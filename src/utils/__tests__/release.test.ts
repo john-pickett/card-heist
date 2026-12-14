@@ -26,20 +26,15 @@ describe('this release', () => {
       expect(HIDEOUT_PRICE).toBe(20_000);
     });
 
-    test('is owned only once the key is paid for, even past its level', () => {
-      expect(hideoutOwned(5, false)).toBe(false);
-      expect(hideoutOwned(5, true)).toBe(true);
+    test('is owned only once the key is paid for', () => {
+      expect(hideoutOwned(false)).toBe(false);
+      expect(hideoutOwned(true)).toBe(true);
     });
 
-    test('saves that bought it before the ladder keep it below L2', () => {
-      expect(hideoutOwned(1, true)).toBe(true);
-    });
-
-    test('is free and owned at L2 in the full game', () => {
+    test('costs 20,000 gold in the full game too', () => {
       releaseFullGame();
-      expect(hideoutPrice()).toBe(0);
-      expect(hideoutOwned(2, false)).toBe(true);
-      expect(hideoutOwned(1, false)).toBe(false);
+      expect(hideoutPrice()).toBe(HIDEOUT_PRICE);
+      expect(hideoutOwned(false)).toBe(false);
     });
   });
 
@@ -95,10 +90,10 @@ describe('this release', () => {
 describe('the Hideout chapter', () => {
   beforeEach(restoreRelease);
 
-  test('reads as an offer in this release and a gift in the full game', () => {
+  test('reads as an offer in every release', () => {
     const seen = { callingCardSeen: false, hideoutIntroSeen: true, blackMarketIntroSeen: false, locationIntrosSeen: [], lastPageSeen: false, crewLetterSeen: false, crewIntrosSeen: [] };
     expect(seenChapters(seen).find(c => c.key === 'hideout')?.subtitle).toBe('An offer from N.');
     releaseFullGame();
-    expect(seenChapters(seen).find(c => c.key === 'hideout')?.subtitle).toBe('A key from N.');
+    expect(seenChapters(seen).find(c => c.key === 'hideout')?.subtitle).toBe('An offer from N.');
   });
 });

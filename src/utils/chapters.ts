@@ -7,7 +7,7 @@ import { LOCATION_STORIES } from '../constants/locationStories';
 import { CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
 import { CREW_LETTER } from '../constants/crewLetter';
-import { CREW_HIRE_LEVEL, crewMeetLevel, HIDEOUT_LEVEL, hideoutPrice } from './crewRules';
+import { CREW_HIRE_LEVEL, crewMeetLevel, HIDEOUT_LEVEL } from './crewRules';
 
 export type ChapterRef =
   | { kind: 'calling-card' }
@@ -42,7 +42,7 @@ export function seenChapters(seen: StoriesSeen): ChapterEntry[] {
     out.push({ key: 'calling-card', title: 'The Calling Card', subtitle: 'Chapter One', ref: { kind: 'calling-card' }, level: 1, order: 0 });
   }
   if (seen.hideoutIntroSeen) {
-    out.push({ key: 'hideout', title: 'The Hideout', subtitle: hideoutSubtitle(hideoutPrice() > 0), ref: { kind: 'hideout' }, level: HIDEOUT_LEVEL, order: 0 });
+    out.push({ key: 'hideout', title: 'The Hideout', subtitle: hideoutSubtitle(), ref: { kind: 'hideout' }, level: HIDEOUT_LEVEL, order: 0 });
   }
   if (seen.blackMarketIntroSeen) {
     out.push({ key: 'black-market', title: 'The Black Market', subtitle: 'Invitation received', ref: { kind: 'black-market' }, level: BLACK_MARKET_LEVEL, order: 0 });
@@ -72,6 +72,6 @@ export function seenChapters(seen: StoriesSeen): ChapterEntry[] {
 }
 
 // The Notary hands the key over free in the full game; this release sells it
-export function hideoutSubtitle(paid: boolean): string {
-  return paid ? 'An offer from N.' : 'A key from N.';
+export function hideoutSubtitle(): string {
+  return 'An offer from N.';
 }

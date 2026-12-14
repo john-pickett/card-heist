@@ -9,7 +9,6 @@ interface Props {
   xpToGo: number;
   onContinue: () => void;
   continueLabel?: string;
-  // The key's price; 0 when the Notary hands it over free
   price?: number;
   availableGold?: number;
   // A Ledger replay: the story only, never the offer
@@ -26,8 +25,7 @@ export function HideoutIntroScreen({
   availableGold = 0,
   replay = false,
 }: Props) {
-  const paid = price > 0;
-  const offer = paid && !replay;
+  const offer = !replay;
   const canAfford = availableGold >= price;
 
   if (locked) {
@@ -52,41 +50,24 @@ export function HideoutIntroScreen({
     <View style={styles.screen}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>THE HIDEOUT</Text>
-        <Text style={styles.subtitle}>{hideoutSubtitle(paid)}</Text>
+        <Text style={styles.subtitle}>{hideoutSubtitle()}</Text>
 
-        {paid ? (
-          <View style={styles.storyCard}>
-            <Text style={styles.storyLead}>The second envelope is lighter than the first.</Text>
-            <Text style={styles.storyText}>
-              Inside: an address on a dead-end block and a photograph of a brass key. A disused print
-              shop, no deed under any name you'd recognize, its back rooms long since turned into
-              something quieter.
-            </Text>
-            <Text style={styles.storyText}>
-              A place to count the take, sleep off the bad nights, and meet people who'd rather not be
-              met anywhere else. On the back of the photograph, one line.
-            </Text>
-            <Text style={styles.storyText}>
-              "Every crew needs a back room. {price.toLocaleString()} gold and the key is yours. Nobody
-              else gets one. — N."
-            </Text>
-          </View>
-        ) : (
-          <View style={styles.storyCard}>
-            <Text style={styles.storyLead}>The second envelope is heavier than the first.</Text>
-            <Text style={styles.storyText}>
-              Inside: a brass key and an address on a dead-end block. A disused print shop, no deed
-              under any name you'd recognize, its back rooms long since turned into something quieter.
-            </Text>
-            <Text style={styles.storyText}>
-              A place to count the take, sleep off the bad nights, and meet people who'd rather not be
-              met anywhere else. The card with the key has one line on it.
-            </Text>
-            <Text style={styles.storyText}>
-              "Every crew needs a back room. Somebody will be along to see you. — N."
-            </Text>
-          </View>
-        )}
+        <View style={styles.storyCard}>
+          <Text style={styles.storyLead}>The second envelope is lighter than the first.</Text>
+          <Text style={styles.storyText}>
+            Inside: an address on a dead-end block and a photograph of a brass key. A disused print
+            shop, no deed under any name you'd recognize, its back rooms long since turned into
+            something quieter.
+          </Text>
+          <Text style={styles.storyText}>
+            A place to count the take, sleep off the bad nights, and meet people who'd rather not be
+            met anywhere else. On the back of the photograph, one line.
+          </Text>
+          <Text style={styles.storyText}>
+            "Every crew needs a back room. {price.toLocaleString()} gold and the key is yours. Nobody
+            else gets one. — N."
+          </Text>
+        </View>
 
         {offer && (
           <View style={styles.hintCard}>

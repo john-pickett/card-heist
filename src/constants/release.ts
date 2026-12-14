@@ -11,8 +11,6 @@ export interface ReleaseFeatures {
   practiceTable: boolean;
   // Perks priced by the item's location; off = every perk at its base price
   locationPerkPrices: boolean;
-  // The Hideout is handed over free at its level; off = it costs HIDEOUT_PRICE once its level is reached
-  freeHideout: boolean;
   // The Ledger as a Hideout room; off = it opens from Settings
   ledgerInHideout: boolean;
 }
@@ -23,7 +21,6 @@ export const RELEASE_FEATURES: ReleaseFeatures = {
   bankroll: false,
   practiceTable: true,
   locationPerkPrices: false,
-  freeHideout: false,
   ledgerInHideout: true,
 };
 
@@ -33,7 +30,6 @@ const FULL_GAME_FEATURES: ReleaseFeatures = {
   bankroll: true,
   practiceTable: true,
   locationPerkPrices: true,
-  freeHideout: true,
   ledgerInHideout: true,
 };
 

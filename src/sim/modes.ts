@@ -369,7 +369,7 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
     }
     settings.setHideoutIntroSeen(true);
   }
-  const owned = hideoutOwned(level, useSettingsStore.getState().hideoutIntroSeen);
+  const owned = hideoutOwned(useSettingsStore.getState().hideoutIntroSeen);
   if (owned) hit('hideout');
 
   if (crewHiringOpen(level)) {
@@ -461,7 +461,7 @@ function accountSnapshot(): AccountSnapshot {
   return {
     level,
     bankedGold: availableGold(),
-    hideoutOwned: hideoutOwned(level, useSettingsStore.getState().hideoutIntroSeen),
+    hideoutOwned: hideoutOwned(useSettingsStore.getState().hideoutIntroSeen),
     hiredCrew: useCrewStore.getState().unlockedIds,
     roomTiers: hideout.roomTiers,
     ownedGear: hideout.ownedGear,

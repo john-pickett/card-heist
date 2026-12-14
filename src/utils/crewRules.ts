@@ -1,5 +1,5 @@
 import { getLocation } from '../data/locations';
-import { featureReleased, isLocationReleased } from '../constants/release';
+import { isLocationReleased } from '../constants/release';
 import { crewMembers } from '../data/crew';
 import { CrewMember, CrewMemberId } from '../types/crew';
 import { LocationId, RunConfig } from '../types/location';
@@ -14,14 +14,13 @@ export function hideoutOpen(notorietyLevel: number, legacyIntroSeen = false): bo
   return legacyIntroSeen || notorietyLevel >= HIDEOUT_LEVEL;
 }
 
-// What the Notary asks for the key: nothing when the release hands the Hideout over free
 export function hideoutPrice(): number {
-  return featureReleased('freeHideout') ? 0 : HIDEOUT_PRICE;
+  return HIDEOUT_PRICE;
 }
 
-// `taken` is settingsStore.hideoutIntroSeen: the key was taken (and paid for, when it has a price)
-export function hideoutOwned(notorietyLevel: number, taken: boolean): boolean {
-  return featureReleased('freeHideout') ? hideoutOpen(notorietyLevel, taken) : taken;
+// `taken` is settingsStore.hideoutIntroSeen: the key was paid for
+export function hideoutOwned(taken: boolean): boolean {
+  return taken;
 }
 
 // Regular crew work everywhere; specialists at their own location, and at the Mint when their game is rolled

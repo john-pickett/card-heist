@@ -243,7 +243,7 @@ Players are told when perks work (`usePerkCallout` in `src/hooks/usePerkCallout.
 - Spend on perks (single-use, bought from the Notary's offer in Gear Up) and crew (permanent unlocks)
 - The Notary's offers start at Notoriety L3 (Tier 1 with them) and Tier 2 perks join at L5 (`BLACK_MARKET_LEVEL`, `MARKET_TIER_LEVELS` in `marketItems.ts`). Saves that paid the old entry fee or unlocked a tier with gold keep it (`src/utils/marketRules.ts`)
 - Crew are hired with gold on the Crew tab once the Notary's letter arrives at `CREW_HIRE_LEVEL` (8); specialists also wait for their location. `crewMet` / `crewHiringOpen` in `src/utils/crewRules.ts`. Crew have no levels of their own, and the ladder shows hiring as one milestone. Crew hired on old saves keep their seat
-- The Hideout opens at Notoriety L2 (`hideoutOpen` in `crewRules.ts`): free in the full game, 20,000 gold in this release (see Release Gate). The Notary's key intro shows once (`settingsStore.hideoutIntroSeen`, which old saves get from `hideoutPurchased`)
+- The Hideout opens at Notoriety L2 (`hideoutOpen` in `crewRules.ts`): 20,000 gold (`HIDEOUT_PRICE`), in every release. The Notary's key intro shows once (`settingsStore.hideoutIntroSeen`, which old saves get from `hideoutPurchased`)
 - Each regular crew member has a story (`src/constants/crewStories.ts`), shown by `CrewScreen`; seen stories live in `crewStore.introsSeen`
 - `__DEV__` mode: all prices set to 1 gold
 
