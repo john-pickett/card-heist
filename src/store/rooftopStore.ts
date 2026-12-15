@@ -75,10 +75,14 @@ const INITIAL_STATE: RooftopState = {
   fireEscapeActive: false,
   fireEscapeReady: false,
   wildCardActive: false,
+  stuckDraw: false,
 };
 
 export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) => {
   const top = () => get().discard[get().discard.length - 1].card;
+
+  const playableNow = (c: RooftopCard) => canPlayOn(c.card, top(), get().activeSuit);
+  const hasNoPlay = () => !get().playerHand.some(playableNow);
 
   const finishDraw = (card: RooftopCard | null, deck: RooftopCard[], discard: RooftopCard[]) => {
     const state = get();
@@ -86,17 +90,21 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
     const alertMove = raised >= ROOFTOP_ALERT_THRESHOLD;
     const policePosition = alertMove ? state.policePosition - 1 : state.policePosition;
     const caught = policePosition <= state.playerPosition;
+    const noPlay = hasNoPlay();
+    // Second draw in a row with no play: the turn stays yours, or the police could change the suit first
+    const keepsTurn = noPlay && state.stuckDraw && !!card && playableNow(card);
     set({
       deck,
       discard,
       playerHand: card ? [...state.playerHand, card] : state.playerHand,
       cardsDrawn: state.cardsDrawn + (card ? 1 : 0),
-      turnsPlayed: state.turnsPlayed + 1,
+      turnsPlayed: state.turnsPlayed + (keepsTurn ? 0 : 1),
+      stuckDraw: noPlay && !keepsTurn,
       alertLevel: alertMove ? 0 : raised,
       alertMoves: state.alertMoves + (alertMove ? 1 : 0),
       policePosition: caught ? state.playerPosition : policePosition,
       lastPoliceAction: alertMove ? 'The noise draws the police closer.' : null,
-      phase: caught ? 'lost' : 'police_turn',
+      phase: caught ? 'lost' : keepsTurn ? 'player_turn' : 'police_turn',
     });
   };
 
@@ -115,6 +123,7 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       cardsPlayed: state.cardsPlayed + played.length,
       eightsPlayed: state.eightsPlayed + played.filter(c => c.card.rank === '8').length,
       turnsPlayed: state.turnsPlayed + 1,
+      stuckDraw: false,
       phase: escaped ? 'won' : 'police_turn',
     });
   };
@@ -138,6 +147,7 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       playerHand: [...state.playerHand, ...drawn],
       cardsDrawn: state.cardsDrawn + drawn.length,
       fireEscapeReady: false,
+      stuckDraw: true,
     });
   };
 
@@ -196,12 +206,20 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
     drawCard: () => {
       const state = get();
       if (state.phase !== 'player_turn') return;
-      if (state.fireEscapeReady && !state.playerHand.some(c => canPlayOn(c.card, top(), state.activeSuit))) {
+      const noPlay = hasNoPlay();
+      if (state.fireEscapeReady && noPlay) {
         fireEscape();
         return;
       }
-      const pick = state.fingersActive ? (c: RooftopCard) => canPlayOn(c.card, top(), state.activeSuit) : undefined;
-      const { card, deck, discard } = drawFrom(state.deck, state.discard, pick);
+      const surePlay = noPlay && state.stuckDraw;
+      const pick = state.fingersActive || surePlay ? playableNow : undefined;
+      // With no play left in the deck, a sure play comes from the pile under the top card
+      const reshuffle = surePlay && !state.deck.some(playableNow);
+      const { card, deck, discard } = drawFrom(
+        reshuffle ? shuffleDeck([...state.deck, ...state.discard.slice(0, -1)]) : state.deck,
+        reshuffle ? state.discard.slice(-1) : state.discard,
+        pick,
+      );
       if (card && state.markedDeckActive) {
         const second = drawFrom(deck, discard, pick);
         if (second.card) {

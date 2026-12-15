@@ -35,6 +35,8 @@ export interface RooftopState {
   // Fire Escape hasn't fired yet
   fireEscapeReady: boolean;
   wildCardActive: boolean;
+  // The last draw was made with no play in hand; if there's still none, the next draw is a sure play
+  stuckDraw: boolean;
 }
 
 export interface RooftopActions {

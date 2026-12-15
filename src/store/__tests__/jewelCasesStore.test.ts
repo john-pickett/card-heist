@@ -1,7 +1,7 @@
 import { JEWEL_CASE_COUNT, JEWEL_HAND_SIZE } from '../../constants/jewelryBalance';
 import { Rank, Suit } from '../../types/card';
 import { JewelCard, JewelCase } from '../../types/jewelCases';
-import { JEWEL_PAYTABLE } from '../../utils/pokerHands';
+import { evaluateHand, handRankIndex, JEWEL_PAYTABLE } from '../../utils/pokerHands';
 import { useCrewStore } from '../crewStore';
 import { useInventoryStore } from '../inventoryStore';
 import { scoreCase, useJewelCasesStore } from '../jewelCasesStore';
@@ -52,6 +52,26 @@ describe('jewelCasesStore', () => {
     expect(s()).toMatchObject({ phase: 'holding', caseIndex: 0, pasteSwapActive: false });
   });
 
+  test('every case is dealt at least a pair, and over half at least three of a kind', () => {
+    let dealt = 0;
+    let trips = 0;
+    for (let run = 0; run < 1000; run++) {
+      s().initGame();
+      while (s().phase !== 'done') {
+        const { hand } = s().cases[s().caseIndex];
+        const rank = handRankIndex(evaluateHand(hand.map(c => c.card)));
+        expect(new Set(hand.map(c => c.instanceId)).size).toBe(JEWEL_HAND_SIZE);
+        expect(rank).toBeGreaterThanOrEqual(handRankIndex('pair'));
+        dealt++;
+        if (rank >= handRankIndex('three-kind')) trips++;
+        s().draw();
+        s().nextCase();
+      }
+    }
+    expect(dealt).toBe(1000 * JEWEL_CASE_COUNT);
+    expect(trips / dealt).toBeGreaterThan(0.5);
+  });
+
   test('Paste Swap applies and is used up when selected and owned', () => {
     useInventoryStore.setState({ items: [{ itemId: 'paste-swap', quantity: 1 }] });
     s().initGame(['paste-swap']);
@@ -92,7 +112,7 @@ describe('jewelCasesStore', () => {
     s().nextCase();
     expect(s().phase).toBe('holding');
     expect(s().caseIndex).toBe(1);
-    expect(s().cases[1].hand.map(c => c.card.rank)).toEqual(['9', '9', '9', '8', '8']);
+    expect(s().cases[1].hand.map(c => c.card.rank).sort().reverse()).toEqual(['9', '9', '9', '8', '8']);
     expect(s().deck).toHaveLength(15 - 3 - 5);
   });
 

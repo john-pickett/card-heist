@@ -41,6 +41,9 @@ function resetStore(overrides = {}) {
     fireEscapeActive: false,
     fireEscapeReady: false,
     wildCardActive: false,
+    stuckDraw: false,
+    markedDeckActive: false,
+    markedChoice: null,
     ...overrides,
   });
 }
@@ -158,6 +161,62 @@ describe('rooftopStore', () => {
     expect(s().discard).toHaveLength(1);
     expect(s().discard[0].card.rank).toBe('9');
     expect(s().deck).toHaveLength(1);
+  });
+
+  describe('second draw in a row with no play', () => {
+    const stuck = (overrides = {}) =>
+      resetStore({ playerHand: cards('Kc 2s'), deck: cards('2c 3c 7h 5c'), stuckDraw: true, alertLevel: 1, ...overrides });
+
+    test('gives a card that plays, keeps your turn and still raises the alert', () => {
+      resetStore({ playerHand: cards('Kc 2s'), policeHand: cards('Ks'), deck: cards('3c Jc 4c 7h 5c') });
+      s().drawCard();
+      expect(s()).toMatchObject({ phase: 'police_turn', stuckDraw: true });
+      s().runPoliceTurn();
+      s().drawCard();
+      expect(s().playerHand.at(-1)!.card).toMatchObject({ rank: '7', suit: 'hearts' });
+      expect(s()).toMatchObject({ phase: 'player_turn', stuckDraw: false, alertMoves: 1, cardsDrawn: 2 });
+      s().playCard(idOf('7h'));
+      expect(s()).toMatchObject({ phase: 'police_turn', playerPosition: ROOFTOP_PLAYER_START - 1, turnsPlayed: 2 });
+    });
+
+    test('does nothing extra if you can play by then', () => {
+      stuck({ playerHand: cards('4h Kc') });
+      s().drawCard();
+      expect(s().playerHand.at(-1)!.card.rank).toBe('2');
+      expect(s()).toMatchObject({ phase: 'police_turn', stuckDraw: false });
+    });
+
+    test('drawing while holding a play does not count toward it, and a play resets it', () => {
+      s().drawCard();
+      expect(s().stuckDraw).toBe(false);
+      resetStore({ stuckDraw: true });
+      s().playCard(idOf('4h'));
+      expect(s().stuckDraw).toBe(false);
+    });
+
+    test('takes the play from the pile when the deck has none', () => {
+      stuck({ deck: cards('2c 3c'), discard: cards('6h 5c 9h') });
+      s().drawCard();
+      expect(s().playerHand.at(-1)!.card).toMatchObject({ rank: '6', suit: 'hearts' });
+      expect(s().phase).toBe('player_turn');
+      expect(s().discard).toHaveLength(1);
+      expect(s().deck).toHaveLength(3);
+    });
+
+    test('Marked Deck offers the play, and keeping it keeps your turn', () => {
+      stuck({ markedDeckActive: true });
+      s().drawCard();
+      const choice = s().markedChoice!;
+      expect(choice[0].card.rank).toBe('7');
+      s().keepMarkedCard(choice[0].instanceId);
+      expect(s().phase).toBe('player_turn');
+    });
+
+    test('the alert can still catch you', () => {
+      stuck({ policePosition: ROOFTOP_PLAYER_START + 1 });
+      s().drawCard();
+      expect(s().phase).toBe('lost');
+    });
   });
 
   describe('police turn', () => {

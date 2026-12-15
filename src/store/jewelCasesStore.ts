@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { DEADLOCK_PAYS_AS, JEWEL_CASE_COUNT, JEWEL_HAND_SIZE } from '../constants/jewelryBalance';
+import { DEADLOCK_PAYS_AS, JEWEL_CASE_COUNT, JEWEL_HAND_SIZE, JEWEL_TRIPS_DEAL_CHANCE } from '../constants/jewelryBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { JewelCard, JewelCase, JewelCasesActions, JewelCasesState } from '../types/jewelCases';
 import { evaluateHand, isNearMiss, jewelHandGold } from '../utils/pokerHands';
@@ -14,8 +14,21 @@ function emptyCase(draws: number): JewelCase {
   return { hand: [], held: [], drawsLeft: draws, result: null, nearMissPaid: false, gold: 0 };
 }
 
-function deal(deck: JewelCard[], count: number): { cards: JewelCard[]; rest: JewelCard[] } {
-  return { cards: deck.slice(0, count), rest: deck.slice(count) };
+function firstMatching(deck: JewelCard[], count: number): JewelCard[] | null {
+  for (const { card } of deck) {
+    const matching = deck.filter(c => c.card.rank === card.rank);
+    if (matching.length >= count) return matching.slice(0, count);
+  }
+  return null;
+}
+
+// Deals a hand holding at least a pair, often three of a kind, then fills it from the top of the deck
+function dealCase(deck: JewelCard[]): { cards: JewelCard[]; rest: JewelCard[] } {
+  const wantsTrips = Math.random() < JEWEL_TRIPS_DEAL_CHANCE;
+  const matched = (wantsTrips ? firstMatching(deck, 3) : null) ?? firstMatching(deck, 2) ?? [];
+  const others = deck.filter(c => !matched.includes(c));
+  const fillers = JEWEL_HAND_SIZE - matched.length;
+  return { cards: shuffleDeck([...matched, ...others.slice(0, fillers)]), rest: others.slice(fillers) };
 }
 
 export function scoreCase(hand: JewelCard[], pasteSwap: boolean, deadlock: boolean, appraiser = false): Pick<JewelCase, 'result' | 'nearMissPaid' | 'gold'> {
@@ -51,7 +64,7 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
     const pasteSwapActive = usePerk('paste-swap');
     const secondDrawActive = usePerk('second-draw');
     const shuffled = shuffleDeck(createDeck()).map(card => ({ instanceId: `jc-${++instanceCounter}`, card }));
-    const { cards, rest } = deal(shuffled, JEWEL_HAND_SIZE);
+    const { cards, rest } = dealCase(shuffled);
     const cases = Array.from({ length: JEWEL_CASE_COUNT }, () => emptyCase(secondDrawActive ? 2 : 1));
     cases[0] = { ...cases[0], hand: cards, held: cards.map(() => false) };
     set({
@@ -115,7 +128,7 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
       set({ phase: 'done' });
       return;
     }
-    const { cards, rest } = deal(deck, JEWEL_HAND_SIZE);
+    const { cards, rest } = dealCase(deck);
     const nextCases = cases.map((c, i) => (i === nextIndex ? { ...c, hand: cards, held: cards.map(() => false) } : c));
     set({ cases: nextCases, caseIndex: nextIndex, deck: rest, phase: 'holding' });
   },

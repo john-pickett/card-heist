@@ -20,6 +20,8 @@ export const SHOWROOM_FAST_MS = 40_000;
 // Jewel Cases (Act 2)
 export const JEWEL_CASE_COUNT = 3;
 export const JEWEL_HAND_SIZE = 5;
+// Every case is dealt at least a pair; this share of them is dealt at least three of a kind
+export const JEWEL_TRIPS_DEAL_CHANCE = 0.55;
 export const JEWEL_BISHOP_MULTIPLIER = 2.5;
 // A Deadlock close call (one card short of a straight or flush) pays as this hand
 export const DEADLOCK_PAYS_AS = 'two-pair' as const;

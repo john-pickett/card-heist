@@ -54,14 +54,16 @@ export function playRooftop(profile: RooftopProfile): RooftopBotResult {
       continue;
     }
 
-    const handBefore = store().playerHand.length;
+    const { playerHand: { length: handBefore }, fireEscapeReady: escapeBefore } = store();
     store().drawCard();
-    // Fire Escape keeps the turn: no draw counted against the alert
+    const fireEscaped = escapeBefore && !store().fireEscapeReady;
+    // Fire Escape is quiet, so it isn't counted as a draw
+    if (!fireEscaped) draws++;
+    // A draw that keeps the turn (Fire Escape, or the second in a row with no play) isn't a turn of its own
     if (store().phase === 'player_turn' && store().playerHand.length > handBefore) {
       turns--;
       continue;
     }
-    draws++;
     const choice = store().markedChoice;
     if (choice) {
       // Keep the wild 8 for later; otherwise keep the card it would rather play
