@@ -67,8 +67,12 @@ describe('crewRules', () => {
     for (const m of crewMembers.filter(c => !c.imageSource)) expect(m.nickname.length).toBeGreaterThan(0);
   });
 
-  test('every regular crew member has a story; specialists are met in their location story', () => {
-    for (const m of crewMembers) expect(CREW_STORIES[m.id] !== undefined).toBe(!m.locationId);
+  test('every crew member this release can hire has a story', () => {
+    restoreRelease();
+    const hireable = crewMembers.filter(m => crewMet(m, 99));
+    releaseFullGame();
+    expect(hireable.map(m => m.id)).toEqual(expect.arrayContaining(['magpie', 'morrow', 'spider']));
+    for (const m of hireable) expect(CREW_STORIES[m.id]).toBeDefined();
   });
 
   test('crew are listed in the order the ladder meets them, cheapest first within a level', () => {

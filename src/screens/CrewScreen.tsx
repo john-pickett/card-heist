@@ -20,7 +20,7 @@ import { isLocationReleased } from '../constants/release';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { CREW_HIRE_LEVEL, crewByMeetLevel, crewMeetLevel, crewOnRoster } from '../utils/crewRules';
 import { levelForXp } from '../utils/notoriety';
-import { CREW_STORIES } from '../constants/crewStories';
+import { crewStory } from '../utils/crewIntros';
 import { CrewIntroScreen } from './CrewIntroScreen';
 import theme from '../theme';
 
@@ -48,18 +48,20 @@ export function CrewScreen({ mode, onBack }: Props) {
 
   const availableGold = lifetimeGold - spentGold;
 
-  const storyWaiting = (member: CrewMember) => !!CREW_STORIES[member.id] && !introsSeen.includes(member.id);
-
   function handleHire(member: CrewMember) {
     purchaseCrew(member.id);
     spendGold(member.cost);
     track('crew_hired', { crew: member.id, price: member.cost });
-    if (storyWaiting(member)) setStoryMember(member);
+    if (crewStory(member.id, unlockedIds)) setStoryMember(member);
   }
 
-  // A crew member's story plays the first time their card is opened, or right after they're hired
+  // The story waits for the hire, since the hire order decides who makes the introduction.
+  // A card replays it only when a hired member's story was never finished
   function openCard(member: CrewMember) {
-    if (mode === 'hire' && storyWaiting(member)) setStoryMember(member);
+    const storyWaiting = unlockedIds.includes(member.id)
+      && !introsSeen.includes(member.id)
+      && crewStory(member.id, unlockedIds) !== null;
+    if (mode === 'hire' && storyWaiting) setStoryMember(member);
     else setSelectedMember(member);
   }
 
@@ -67,7 +69,7 @@ export function CrewScreen({ mode, onBack }: Props) {
     return (
       <CrewIntroScreen
         member={storyMember}
-        story={CREW_STORIES[storyMember.id]!}
+        story={crewStory(storyMember.id, unlockedIds)!}
         onContinue={() => {
           markIntroSeen(storyMember.id);
           setStoryMember(null);

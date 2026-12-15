@@ -91,7 +91,7 @@ describe('the Hideout chapter', () => {
   beforeEach(restoreRelease);
 
   test('reads as an offer in every release', () => {
-    const seen = { callingCardSeen: false, hideoutIntroSeen: true, blackMarketIntroSeen: false, locationIntrosSeen: [], lastPageSeen: false, crewLetterSeen: false, crewIntrosSeen: [] };
+    const seen = { callingCardSeen: false, hideoutIntroSeen: true, blackMarketIntroSeen: false, locationIntrosSeen: [], lastPageSeen: false, crewLetterSeen: false, crewIntrosSeen: [], hiredIds: [] };
     expect(seenChapters(seen).find(c => c.key === 'hideout')?.subtitle).toBe('An offer from N.');
     releaseFullGame();
     expect(seenChapters(seen).find(c => c.key === 'hideout')?.subtitle).toBe('An offer from N.');

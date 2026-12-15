@@ -1,12 +1,12 @@
 import { crewMembers } from '../data/crew';
 import { getLocation } from '../data/locations';
 import { BLACK_MARKET_LEVEL } from '../data/marketItems';
-import { CREW_STORIES } from '../constants/crewStories';
 import { LAST_PAGE } from '../constants/lastPage';
 import { LOCATION_STORIES } from '../constants/locationStories';
 import { CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
 import { CREW_LETTER } from '../constants/crewLetter';
+import { crewStory } from './crewIntros';
 import { CREW_HIRE_LEVEL, crewMeetLevel, HIDEOUT_LEVEL } from './crewRules';
 
 export type ChapterRef =
@@ -33,6 +33,8 @@ export interface StoriesSeen {
   lastPageSeen: boolean;
   crewLetterSeen: boolean;
   crewIntrosSeen: CrewMemberId[];
+  // Oldest hire first
+  hiredIds: CrewMemberId[];
 }
 
 // Stories the player has already seen, in the order the ladder reaches them
@@ -61,7 +63,9 @@ export function seenChapters(seen: StoriesSeen): ChapterEntry[] {
     out.push({ key: 'crew-letter', title: 'The Crew', subtitle: CREW_LETTER.subtitle, ref: { kind: 'crew-letter' }, level: CREW_HIRE_LEVEL, order: 0 });
   }
   for (const id of seen.crewIntrosSeen) {
-    const story = CREW_STORIES[id];
+    // Older saves could see a story before hiring; it has no introducer until they do
+    if (!seen.hiredIds.includes(id)) continue;
+    const story = crewStory(id, seen.hiredIds);
     const member = crewMembers.find(m => m.id === id);
     if (!story || !member) continue;
     out.push({ key: `crew:${id}`, title: member.fullName, subtitle: `Introduced by ${story.introducedBy}`, ref: { kind: 'crew', id }, level: crewMeetLevel(member), order: 1 });

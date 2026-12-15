@@ -1,8 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { CrewPortrait } from '../components/CrewPortrait';
-import { CrewStory } from '../constants/crewStories';
-import { useCrewStore } from '../store/crewStore';
+import { CrewStory } from '../utils/crewIntros';
 import { CrewMember } from '../types/crew';
 import theme from '../theme';
 
@@ -14,11 +13,10 @@ interface Props {
 }
 
 export function CrewIntroScreen({ member, story, onContinue, continueLabel = 'Shake Hands' }: Props) {
-  const hired = useCrewStore(s => s.unlockedIds.includes(member.id));
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.kicker}>{hired ? 'A NEW FACE ON THE CREW' : 'A NEW FACE'}</Text>
+        <Text style={styles.kicker}>A NEW FACE ON THE CREW</Text>
         <CrewPortrait member={member} style={styles.portrait} />
         <Text style={styles.title}>{member.fullName.toUpperCase()}</Text>
         <Text style={styles.subtitle}>Introduced by {story.introducedBy}</Text>
@@ -32,7 +30,7 @@ export function CrewIntroScreen({ member, story, onContinue, continueLabel = 'Sh
 
         <View style={styles.hintCard}>
           <Text style={styles.hintText}>{member.summary}</Text>
-          <Text style={styles.hintCost}>{hired ? 'On your crew' : `Hire on the Crew tab · ◆ ${member.cost.toLocaleString()}`}</Text>
+          <Text style={styles.hintCost}>On your crew</Text>
         </View>
       </ScrollView>
 

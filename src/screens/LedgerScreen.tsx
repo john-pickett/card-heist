@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { HideoutSubBar } from '../components/HideoutSubBar';
 import { NotorietyBar } from '../components/NotorietyBar';
-import { CREW_STORIES } from '../constants/crewStories';
 import { LOCATION_STORIES } from '../constants/locationStories';
 import { crewMembers } from '../data/crew';
 import { getLocation } from '../data/locations';
@@ -12,6 +11,7 @@ import { useNotorietyStore } from '../store/notorietyStore';
 import { useObolStore } from '../store/obolStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { ChapterRef, seenChapters } from '../utils/chapters';
+import { crewStory } from '../utils/crewIntros';
 import { mintEscapes } from '../utils/mintJob';
 import { CrewLetterScreen } from './CrewLetterScreen';
 import { BlackMarketIntroScreen } from './BlackMarketIntroScreen';
@@ -41,6 +41,7 @@ function Stat({ label, value }: { label: string; value: string }) {
 
 function ChapterReplay({ chapter, onClose }: { chapter: ChapterRef; onClose: () => void }) {
   const returningPlayer = useNotorietyStore(s => s.returningPlayer);
+  const hiredIds = useCrewStore(s => s.unlockedIds);
   switch (chapter.kind) {
     case 'calling-card':
       return <CallingCardScreen returning={returningPlayer} onContinue={onClose} continueLabel="Close" />;
@@ -75,7 +76,7 @@ function ChapterReplay({ chapter, onClose }: { chapter: ChapterRef; onClose: () 
       return (
         <CrewIntroScreen
           member={crewMembers.find(m => m.id === chapter.id)!}
-          story={CREW_STORIES[chapter.id]!}
+          story={crewStory(chapter.id, hiredIds)!}
           onContinue={onClose}
           continueLabel="Close"
         />
@@ -96,6 +97,7 @@ export function LedgerScreen({ onBack }: Props) {
   const blackMarketIntroSeen = useSettingsStore(s => s.blackMarketIntroSeen);
   const crewLetterSeen = useSettingsStore(s => s.crewLetterSeen);
   const crewIntrosSeen = useCrewStore(s => s.introsSeen);
+  const hiredIds = useCrewStore(s => s.unlockedIds);
 
   const home = () => setView({ kind: 'home' });
   if (view.kind === 'history') return <HistoryScreen onBack={home} />;
@@ -103,7 +105,7 @@ export function LedgerScreen({ onBack }: Props) {
 
   const escapes = records.filter(r => r.won).length;
   const marks = mintEscapes(records);
-  const chapters = seenChapters({ callingCardSeen, hideoutIntroSeen, blackMarketIntroSeen, locationIntrosSeen, lastPageSeen, crewLetterSeen, crewIntrosSeen });
+  const chapters = seenChapters({ callingCardSeen, hideoutIntroSeen, blackMarketIntroSeen, locationIntrosSeen, lastPageSeen, crewLetterSeen, crewIntrosSeen, hiredIds });
 
   return (
     <View style={styles.screen}>

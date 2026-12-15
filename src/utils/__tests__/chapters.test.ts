@@ -8,6 +8,7 @@ const NONE: StoriesSeen = {
   lastPageSeen: false,
   crewLetterSeen: false,
   crewIntrosSeen: [],
+  hiredIds: [],
 };
 
 describe('seenChapters', () => {
@@ -16,7 +17,7 @@ describe('seenChapters', () => {
   });
 
   test('lists only stories already seen', () => {
-    const chapters = seenChapters({ ...NONE, callingCardSeen: true, crewIntrosSeen: ['tico'] });
+    const chapters = seenChapters({ ...NONE, callingCardSeen: true, crewIntrosSeen: ['tico'], hiredIds: ['tico'] });
     expect(chapters.map(c => c.key)).toEqual(['calling-card', 'crew:tico']);
   });
 
@@ -29,6 +30,7 @@ describe('seenChapters', () => {
       lastPageSeen: false,
       crewLetterSeen: true,
       crewIntrosSeen: ['tico', 'bishop'],
+      hiredIds: ['bishop', 'tico'],
     });
     expect(chapters.map(c => c.key)).toEqual([
       'calling-card',
@@ -43,7 +45,7 @@ describe('seenChapters', () => {
   });
 
   test('titles come from the stories themselves', () => {
-    const [jewelry, bishop] = seenChapters({ ...NONE, locationIntrosSeen: ['jewelry'], crewIntrosSeen: ['bishop'] });
+    const [jewelry, bishop] = seenChapters({ ...NONE, locationIntrosSeen: ['jewelry'], crewIntrosSeen: ['bishop'], hiredIds: ['bishop'] });
     expect(jewelry).toMatchObject({ title: 'Ashgrove Fine Jewelers', subtitle: 'Chapter Two', ref: { kind: 'location', id: 'jewelry' } });
     expect(bishop).toMatchObject({ title: 'The Bishop', subtitle: 'Introduced by The Notary', ref: { kind: 'crew', id: 'bishop' } });
   });
@@ -52,6 +54,15 @@ describe('seenChapters', () => {
     const chapters = seenChapters({ ...NONE, lastPageSeen: true, locationIntrosSeen: ['mint', 'museum'] });
     expect(chapters.map(c => c.key)).toEqual(['location:museum', 'location:mint', 'last-page']);
     expect(chapters[2]).toMatchObject({ title: 'The Last Page', subtitle: 'Chapter Six', ref: { kind: 'last-page' } });
+  });
+
+  test('a crew story names the crew member who made the introduction', () => {
+    const chapters = seenChapters({ ...NONE, crewIntrosSeen: ['tico', 'bishop'], hiredIds: ['bishop', 'tico'] });
+    expect(chapters.find(c => c.key === 'crew:tico')!.subtitle).toBe('Introduced by Bishop');
+  });
+
+  test('a crew story seen before hiring on an older save waits for the hire', () => {
+    expect(seenChapters({ ...NONE, crewIntrosSeen: ['tico'] })).toEqual([]);
   });
 
   test('a location without a story is skipped', () => {
