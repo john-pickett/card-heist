@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
+import { AccountCard } from '../components/AccountCard';
 import { useSettingsStore } from '../store/settingsStore';
 import theme from '../theme';
 
@@ -25,8 +26,10 @@ export function SettingsScreen({ onResetTutorials, onOpenDevelopment, onOpenLedg
   };
 
   return (
-    <View style={styles.screen}>
+    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
       <Text style={styles.title}>SETTINGS</Text>
+
+      <AccountCard />
 
       <View style={styles.panel}>
         <Text style={styles.settingTitle}>Sound Effects</Text>
@@ -71,7 +74,7 @@ export function SettingsScreen({ onResetTutorials, onOpenDevelopment, onOpenLedg
           <Text style={styles.navButtonText}>Development</Text>
         </TouchableOpacity>
       )}
-    </View>
+    </ScrollView>
   );
 }
 
@@ -79,8 +82,11 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,
+  },
+  content: {
     paddingTop: theme.spacing.fourteen,
     paddingHorizontal: theme.spacing.xl,
+    paddingBottom: theme.spacing.xl,
   },
   title: {
     color: theme.colors.textPrimary,

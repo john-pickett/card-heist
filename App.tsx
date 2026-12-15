@@ -22,6 +22,7 @@ import { HideoutIntroScreen } from './src/screens/HideoutIntroScreen';
 import { BlackMarketIntroScreen } from './src/screens/BlackMarketIntroScreen';
 import { VaultScreen } from './src/screens/VaultScreen';
 import { DevelopmentScreen } from './src/screens/DevelopmentScreen';
+import { useCloudSync } from './src/lib/cloud';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SneakInScreen } from './src/screens/SneakInScreen';
 import { ShowroomScreen } from './src/screens/ShowroomScreen';
@@ -359,6 +360,7 @@ export default function App() {
     onHydrated();
     return () => unsubscribes.forEach(unsubscribe => unsubscribe());
   }, []);
+  useCloudSync(progressStoresHydrated && gameFlow === 'home');
   const availableGold = lifetimeGold - spentGold;
   const currentRunNumber = heistCount + 1;
   const inventoryItems = useInventoryStore(s => s.items);

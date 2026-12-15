@@ -79,6 +79,7 @@ export const useMyStore = create<StoreState>()(
 - `jobStore` — Tonight's job modifiers (not persisted); App and the sim set it from the run, act stores read it in `initGame`
 - `mintStore` — Tonight's Mint job (games + modifier), its reroll count and reroll gold, persisted
 - `hideoutStore` — Hideout room tiers and the Workshop's last drop, persisted
+- `cloudStore` — When progress last changed, the cloud link and sync state, persisted (see Cloud Saves)
 
 ### Navigation
 
@@ -106,6 +107,14 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - The entry fee ("the Notary's fee") is paid when the heist starts and refunded only if the player cancels in Act 1
 - Payouts use `locationHaul(runScore(act1, act2, run), locationId)` (score × the location's multiplier) before the win/loss rate — in App and the sim. At the Mint, `runScore` scales each game's score by its factor in `src/constants/mintBalance.ts` so every game pays at Museum level
 - First visit to a location shows its story (`src/constants/locationStories.ts`); seen intros live in `notorietyStore.locationIntrosSeen`
+
+### Cloud Saves
+- Optional Sign in with Apple / Google in Settings (`AccountCard`) backs the whole save up to fiveam-api (`PUT /v1/saves`, one versioned blob). Without the keys in `.env.example`, and on web, the card is hidden and nothing syncs. `*.web.ts` files stand in for the native modules
+- `src/store/saveData.ts` reads and applies the save across every progress store. A new persisted progress field or store must be added to `SaveData` (`src/types/cloud.ts`), `readSave`, `applySave` and `mergeSaves`, with a default for saves that lack it. Sound, What's New and tutorials stay on the device
+- `src/lib/cloudSync.ts` is the engine (dependencies passed in, so tests run two phones against a fake server); `cloud.ts` wires it up. It only syncs on Home between jobs (`useCloudSync(ready)`), so a save never changes mid-heist
+- `mergeSaves` (`src/utils/cloudSave.ts`): unlocks and records are combined; gold, Notoriety, Obols and perks are the cloud's number plus this phone's change since they last agreed (`CloudLink.base`). Write IDs (`CloudSave.writes`, `CloudLink.pending`) stop a write whose reply was lost from counting twice
+- First sign-in with two separate games asks the player which to keep; a longer copy of the same game wins without asking (`pickSaveToKeep`)
+- Bump `SAVE_SCHEMA` only when older apps could no longer read the save; they then stop syncing and ask for an update
 
 ### Release Gate
 - `src/constants/release.ts` says what ships: `RELEASED_LOCATIONS` (Bank, Jewelry, Casino) and `RELEASE_FEATURES` (Hideout Rooms with crew gear, the Trophy Room, the Practice Table and the Ledger). Read them through `isLocationReleased` / `featureReleased`, never the constants
@@ -343,6 +352,7 @@ AsyncStorage keys (all stores use `createJSONStorage(() => AsyncStorage)`):
 - `card-heist:tip-v1` — Active tip and tip gap
 - `card-heist:mint-v1` — Tonight's Mint job and its rerolls
 - `card-heist:hideout-v1` — Hideout room tiers
+- `card-heist:cloud-v1` — Cloud link and when progress last changed
 - `card-heist:tutorials` — tutorial seen flags
 
 Never read/write AsyncStorage directly — go through stores.
