@@ -14,7 +14,11 @@ interface Props {
   onRetry: () => void;
   onBuyout: () => void;
   onTakeFall: () => void;
+  // Set when this build can sell Obols
+  onGetObols?: () => void;
 }
+
+const obolsShort = (n: number) => `Need ${n} more ${n === 1 ? 'Obol' : 'Obols'}`;
 
 export function SecondChanceScreen({
   totalScore,
@@ -25,6 +29,7 @@ export function SecondChanceScreen({
   onRetry,
   onBuyout,
   onTakeFall,
+  onGetObols,
 }: Props) {
   return (
     <View style={styles.screen}>
@@ -52,6 +57,7 @@ export function SecondChanceScreen({
             <View style={styles.optionBody}>
               <Text style={[styles.optionTitle, !options.canRetry && styles.textDisabled]}>Slip the cuffs</Text>
               <Text style={styles.optionDesc}>Run the escape again. Your loot from Acts 1 and 2 stays in the bag.</Text>
+              {!options.canRetry && <Text style={styles.optionWarning}>{obolsShort(RETRY_OBOL_COST - obolBalance)}</Text>}
             </View>
           </TouchableOpacity>
         )}
@@ -67,7 +73,7 @@ export function SecondChanceScreen({
             <Text style={[styles.optionTitle, !options.canBuyout && styles.textDisabled]}>Pay the ferryman</Text>
             <Text style={styles.optionDesc}>Walk out with 100% of the haul: {totalScore} gold.</Text>
             {!options.canBuyout && (
-              <Text style={styles.optionWarning}>Need {BUYOUT_OBOL_COST - obolBalance} more Obols</Text>
+              <Text style={styles.optionWarning}>{obolsShort(BUYOUT_OBOL_COST - obolBalance)}</Text>
             )}
           </View>
         </TouchableOpacity>
@@ -83,6 +89,11 @@ export function SecondChanceScreen({
       <View style={styles.footer}>
         <Text style={styles.balanceLabel}>Your Obols</Text>
         <ObolCount count={obolBalance} />
+        {onGetObols && (
+          <TouchableOpacity style={styles.getObols} onPress={onGetObols} activeOpacity={0.85}>
+            <Text style={styles.getObolsText}>Get Obols</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
@@ -185,6 +196,19 @@ const styles = StyleSheet.create({
     paddingVertical: theme.spacing.lg,
     borderTopWidth: theme.borderWidths.thin,
     borderTopColor: theme.colors.borderSubtle,
+  },
+  getObols: {
+    marginLeft: theme.spacing.lg,
+    borderRadius: theme.radii.md,
+    borderWidth: theme.borderWidths.thin,
+    borderColor: theme.colors.goldDim,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.fourteen,
+  },
+  getObolsText: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.md,
+    fontWeight: theme.fontWeights.heavy,
   },
   balanceLabel: {
     color: theme.colors.textMuted,

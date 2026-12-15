@@ -2,7 +2,7 @@
 // version it was built on; a stale one comes back with the current copy to merge.
 
 import { CloudLink, CloudSave, SaveChoice, SaveData, SyncState } from '../types/cloud';
-import { isCloudSave, mergeSaves, pickSaveToKeep, SAVE_SCHEMA, saveCounters, saveSummary } from '../utils/cloudSave';
+import { carryPurchases, isCloudSave, mergeSaves, pickSaveToKeep, SAVE_SCHEMA, saveCounters, saveSummary } from '../utils/cloudSave';
 
 export interface SyncDeps {
   session: () => Promise<{ token: string; userId: string } | null>;
@@ -93,7 +93,11 @@ export function createCloudSync(deps: SyncDeps) {
   }
 
   function settle(keep: 'phone' | 'cloud', target: { userId: string; version: number; cloud: CloudSave }) {
-    if (keep === 'cloud') deps.apply(target.cloud.data, target.cloud.savedAt);
+    const local = deps.read();
+    const [kept, dropped] = keep === 'cloud' ? [target.cloud, local] : [local, target.cloud];
+    const data = carryPurchases(kept.data, dropped.data);
+    const carried = data !== kept.data;
+    if (keep === 'cloud' || carried) deps.apply(data, carried ? kept.savedAt + 1 : kept.savedAt);
     deps.setLink(linkTo(target.userId, target.version, target.cloud, keep === 'cloud' ? target.cloud.savedAt : UNSENT));
   }
 
@@ -132,7 +136,7 @@ export function createCloudSync(deps: SyncDeps) {
             return;
           }
           settle(keep, target);
-          if (keep === 'phone') await push(token, startedAt);
+          if (unsent()) await push(token, startedAt);
         } else if (target.version !== deps.link()!.version) {
           // Something may have changed here while the request was out
           if (unsent()) {

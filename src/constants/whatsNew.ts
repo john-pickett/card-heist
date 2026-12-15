@@ -60,6 +60,22 @@ export const WHATS_NEW_1_1: WhatsNewItem[] = [
   },
 ];
 
-export function whatsNewItems(missedLastRelease: boolean): WhatsNewItem[] {
-  return missedLastRelease ? [...WHATS_NEW.items, ...WHATS_NEW_1_1] : WHATS_NEW.items;
+const CLOUD_SAVES: WhatsNewItem = {
+  heading: 'Back Up Your Progress',
+  text: 'Sign in from Settings and your gold, crew, Obols and Hideout follow you to a new phone.',
+};
+
+const OBOL_STORE: WhatsNewItem = {
+  heading: 'More Obols',
+  text: 'Running short when the cuffs go on? Tap your Obols at the top of the screen to buy more. You still earn them with every Notoriety level.',
+};
+
+// Cloud saves and the Obol store are news only in a build that has their keys
+export function whatsNewItems(missedLastRelease: boolean, has: { cloudSaves: boolean; obolStore: boolean }): WhatsNewItem[] {
+  return [
+    ...WHATS_NEW.items,
+    ...(has.cloudSaves ? [CLOUD_SAVES] : []),
+    ...(has.obolStore ? [OBOL_STORE] : []),
+    ...(missedLastRelease ? WHATS_NEW_1_1 : []),
+  ];
 }

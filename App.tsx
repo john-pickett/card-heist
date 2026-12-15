@@ -22,7 +22,10 @@ import { HideoutIntroScreen } from './src/screens/HideoutIntroScreen';
 import { BlackMarketIntroScreen } from './src/screens/BlackMarketIntroScreen';
 import { VaultScreen } from './src/screens/VaultScreen';
 import { DevelopmentScreen } from './src/screens/DevelopmentScreen';
+import { providers } from './src/lib/account';
 import { useCloudSync } from './src/lib/cloud';
+import { initPurchases, purchasesAvailable, purchasesReady } from './src/lib/purchases';
+import { ObolStoreModal } from './src/components/ObolStoreModal';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SneakInScreen } from './src/screens/SneakInScreen';
 import { ShowroomScreen } from './src/screens/ShowroomScreen';
@@ -319,6 +322,11 @@ export default function App() {
   const [heistStartInventory, setHeistStartInventory] = useState<Record<string, number> | null>(null);
   const [gearOffer, setGearOffer] = useState<MarketItemDefinition[]>([]);
   const [crewModalVisible, setCrewModalVisible] = useState(false);
+  const [obolStoreVisible, setObolStoreVisible] = useState(false);
+  const openObolStore = (from: string) => {
+    track('obol_store_opened', { from });
+    setObolStoreVisible(true);
+  };
   // Practice Table: one act, no stakes. The ref is for end handlers that screens call from effects
   const [practice, setPractice] = useState<PracticeGame | null>(null);
   const practiceRef = useRef<PracticeGame | null>(null);
@@ -354,6 +362,7 @@ export default function App() {
       if (settings.whatsNewSeenVersion === null && useHistoryStore.getState().records.length === 0) {
         settings.setWhatsNewSeenVersion(WHATS_NEW.version);
       }
+      initPurchases();
       setProgressStoresHydrated(true);
     };
     const unsubscribes = stores.map(store => store.persist.onFinishHydration(onHydrated));
@@ -1066,7 +1075,7 @@ export default function App() {
       return;
     }
     setAct3Won(won);
-    const offer = !won && shouldOfferSecondChance(secondChance, useObolStore.getState().balance);
+    const offer = !won && shouldOfferSecondChance(secondChance, useObolStore.getState().balance, purchasesReady() && heistHaul > 0);
     setGameFlow(offer ? 'act3-second-chance' : 'act3-gameover');
   };
 
@@ -1441,6 +1450,7 @@ export default function App() {
             onRetry={handleSlipTheCuffs}
             onBuyout={handlePayTheFerryman}
             onTakeFall={() => setGameFlow('act3-gameover')}
+            onGetObols={purchasesAvailable() ? () => openObolStore('second-chance') : undefined}
           />
         );
       }
@@ -1498,7 +1508,7 @@ export default function App() {
         );
       default:
         if (progressStoresHydrated && whatsNewSeenVersion !== WHATS_NEW.version) {
-          return <WhatsNewScreen items={whatsNewItems(returningPlayer && whatsNewSeenVersion === null)} onContinue={() => setWhatsNewSeenVersion(WHATS_NEW.version)} />;
+          return <WhatsNewScreen items={whatsNewItems(returningPlayer && whatsNewSeenVersion === null, { cloudSaves: providers().length > 0, obolStore: purchasesAvailable() })} onContinue={() => setWhatsNewSeenVersion(WHATS_NEW.version)} />;
         }
         // Returning players get their own Calling Card on first load; new players get it after their first escape
         if (progressStoresHydrated && (returningPlayer || hasEscapedBefore) && !callingCardSeen) {
@@ -1536,6 +1546,8 @@ export default function App() {
   };
 
   const isInHeist = activeTab === 'home' && gameFlow !== 'home';
+  // Never in the middle of a job; Second Chance has its own button
+  const obolStoreInBar = purchasesAvailable() && !isInHeist;
   const isActTable = gameFlow === 'act1' || gameFlow === 'act2' || gameFlow === 'act3';
 
   const renderContent = () => {
@@ -1595,10 +1607,19 @@ export default function App() {
                 <Text style={styles.goldLabel}>Gold</Text>
                 <Text style={styles.goldValue}>{availableGold.toLocaleString()}</Text>
               </View>
-              <View style={styles.goldWrap}>
+              <TouchableOpacity
+                style={styles.goldWrap}
+                onPress={() => openObolStore('top-bar')}
+                disabled={!obolStoreInBar}
+                activeOpacity={0.7}
+                hitSlop={theme.spacing.md}
+                accessibilityRole={obolStoreInBar ? 'button' : undefined}
+                accessibilityLabel={obolStoreInBar ? `${obolBalance} Obols. Get more` : undefined}
+              >
                 <Text style={styles.goldLabel}>Obols</Text>
                 <Text style={styles.goldValue}>{obolBalance.toLocaleString()}</Text>
-              </View>
+                {obolStoreInBar && <Text style={styles.obolPlus}>+</Text>}
+              </TouchableOpacity>
             </View>
 
             {practice && gameFlow !== 'practice-result' && (
@@ -1666,6 +1687,7 @@ export default function App() {
           </View>}
         </View>
 
+          <ObolStoreModal visible={obolStoreVisible} onClose={() => setObolStoreVisible(false)} />
           <CrewSelectionModal
             visible={crewModalVisible}
             run={runConfigRef.current}
@@ -1723,6 +1745,11 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.xxl2,
     fontWeight: theme.fontWeights.black,
     fontVariant: ['tabular-nums'],
+  },
+  obolPlus: {
+    color: theme.colors.greenPastel,
+    fontSize: theme.fontSizes.xxl2,
+    fontWeight: theme.fontWeights.black,
   },
   devBackButton: {
     borderRadius: theme.radii.r8,

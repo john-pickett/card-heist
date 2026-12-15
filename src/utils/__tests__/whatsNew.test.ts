@@ -4,6 +4,9 @@ import { featureReleased, isLocationReleased, restoreRelease } from '../../const
 import { crewMembers } from '../../data/crew';
 import { expo } from '../../../app.json';
 
+const ALL = { cloudSaves: true, obolStore: true };
+const NONE = { cloudSaves: false, obolStore: false };
+
 describe("What's New", () => {
   beforeEach(() => restoreRelease());
 
@@ -18,7 +21,7 @@ describe("What's New", () => {
   });
 
   test('names every released specialist across the two releases', () => {
-    const text = whatsNewItems(true).map(i => i.text).join(' ');
+    const text = whatsNewItems(true, ALL).map(i => i.text).join(' ');
     crewMembers
       .filter(m => m.locationId && isLocationReleased(m.locationId))
       .forEach(m => expect(text).toContain(m.nickname));
@@ -30,7 +33,13 @@ describe("What's New", () => {
   });
 
   test('players who skipped 1.1 also get its news', () => {
-    expect(whatsNewItems(false)).toEqual(WHATS_NEW.items);
-    expect(whatsNewItems(true)).toEqual([...WHATS_NEW.items, ...WHATS_NEW_1_1]);
+    expect(whatsNewItems(false, NONE)).toEqual(WHATS_NEW.items);
+    expect(whatsNewItems(true, NONE)).toEqual([...WHATS_NEW.items, ...WHATS_NEW_1_1]);
+  });
+
+  test('cloud saves and the Obol store are only news when the build has them', () => {
+    const headings = (has: typeof ALL) => whatsNewItems(false, has).map(i => i.heading);
+    expect(headings(NONE)).not.toContain('More Obols');
+    expect(headings(ALL)).toEqual(expect.arrayContaining(['Back Up Your Progress', 'More Obols']));
   });
 });

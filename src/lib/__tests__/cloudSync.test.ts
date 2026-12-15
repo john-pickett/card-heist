@@ -13,7 +13,7 @@ function blank(): SaveData {
       xp: 0, rewardedLevel: 1, backfilled: true, ladderReworked: true, returningPlayer: false,
       callingCardSeen: false, lastPageSeen: false, locationIntrosSeen: [],
     },
-    obols: { balance: 0, earnedTotal: 0, purchasedTotal: 0, spentTotal: 0 },
+    obols: { balance: 0, earnedTotal: 0, purchasedTotal: 0, spentTotal: 0, transactions: {} },
     hideout: { roomTiers: {}, ownedGear: [], lastDrop: null, trophies: [], cardBacks: [], cardBack: 'classic' },
     tip: { tip: null, upcoming: null, heistsSinceTip: 0 },
     mint: { job: null, rerolls: 0, rerollGold: 0, fixerCalled: false, scouted: false },
@@ -230,6 +230,23 @@ describe('cloud sync', () => {
     await b.choose('cloud');
     expect(b.gold()).toBe(1000);
     expect(b.state).toBe('synced');
+  });
+
+  test('Obols bought on the save that goes move to the one that stays, and reach the cloud', async () => {
+    const server = new Server();
+    const a = phone(server);
+    a.play('1', 1000);
+    await a.syncNow();
+    const b = phone(server);
+    b.play('2', 5);
+    b.data = { ...b.data, obols: { balance: 10, earnedTotal: 0, purchasedTotal: 10, spentTotal: 0, transactions: { tx1: 10 } } };
+    await b.syncNow();
+    await b.choose('cloud');
+    expect(b.gold()).toBe(1000);
+    expect(b.data.obols.balance).toBe(10);
+    expect(server.row?.data.data.obols.transactions).toEqual({ tx1: 10 });
+    await a.syncNow();
+    expect(a.data.obols.balance).toBe(10);
   });
 
   test("picking this phone replaces the account's save", async () => {

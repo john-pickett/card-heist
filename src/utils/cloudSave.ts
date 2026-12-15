@@ -62,6 +62,22 @@ export function pickSaveToKeep(
   return 'ask';
 }
 
+// When one of two saves is dropped, Obols bought with real money on it move to the one that stays
+export function carryPurchases(keep: SaveData, drop: SaveData): SaveData {
+  const missing = Object.entries(drop.obols.transactions).filter(([id]) => !(id in keep.obols.transactions));
+  if (missing.length === 0) return keep;
+  const obols = missing.reduce((total, [, n]) => total + n, 0);
+  return {
+    ...keep,
+    obols: {
+      ...keep.obols,
+      balance: keep.obols.balance + obols,
+      purchasedTotal: keep.obols.purchasedTotal + obols,
+      transactions: { ...keep.obols.transactions, ...Object.fromEntries(missing) },
+    },
+  };
+}
+
 // Both this phone and another one changed the same save. Earned things are combined; anything that
 // goes up and down is the cloud's number plus what changed here since the two last agreed, so a gold
 // piece is never counted or spent twice
@@ -88,6 +104,11 @@ export function mergeSaves(
       quantity: sum(localItems[itemId] ?? 0, remoteItems[itemId] ?? 0, base.items[itemId] ?? 0),
     }))
     .filter(i => i.quantity > 0);
+
+  // A purchase the store reported to both phones was paid on both, but only counts once
+  const paidTwice = Object.entries(l.obols.transactions)
+    .filter(([id]) => id in r.obols.transactions && !(id in base.obols.transactions))
+    .reduce((total, [, obols]) => total + obols, 0);
 
   const roomTiers = { ...r.hideout.roomTiers };
   for (const id of Object.keys(l.hideout.roomTiers) as (keyof typeof roomTiers)[]) {
@@ -120,10 +141,11 @@ export function mergeSaves(
       locationIntrosSeen: union(r.notoriety.locationIntrosSeen, l.notoriety.locationIntrosSeen),
     },
     obols: {
-      balance: sum(l.obols.balance, r.obols.balance, base.obols.balance),
+      balance: sum(l.obols.balance, r.obols.balance, base.obols.balance + paidTwice),
       earnedTotal: sum(l.obols.earnedTotal, r.obols.earnedTotal, base.obols.earnedTotal),
-      purchasedTotal: sum(l.obols.purchasedTotal, r.obols.purchasedTotal, base.obols.purchasedTotal),
+      purchasedTotal: sum(l.obols.purchasedTotal, r.obols.purchasedTotal, base.obols.purchasedTotal + paidTwice),
       spentTotal: sum(l.obols.spentTotal, r.obols.spentTotal, base.obols.spentTotal),
+      transactions: { ...r.obols.transactions, ...l.obols.transactions },
     },
     hideout: {
       ...newer.hideout,

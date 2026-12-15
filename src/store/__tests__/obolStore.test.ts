@@ -10,7 +10,7 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 import { useObolStore } from '../obolStore';
 
 function resetStore(overrides = {}) {
-  useObolStore.setState({ balance: 0, earnedTotal: 0, purchasedTotal: 0, spentTotal: 0, ...overrides });
+  useObolStore.setState({ balance: 0, earnedTotal: 0, purchasedTotal: 0, spentTotal: 0, transactions: {}, ...overrides });
 }
 
 describe('obolStore', () => {
@@ -23,7 +23,7 @@ describe('obolStore', () => {
   });
 
   test('purchases are tracked apart from earnings', () => {
-    useObolStore.getState().grantObols(10, 'purchase');
+    useObolStore.getState().payPurchase('tx1', 10);
     expect(useObolStore.getState()).toMatchObject({ balance: 10, earnedTotal: 0, purchasedTotal: 10 });
   });
 

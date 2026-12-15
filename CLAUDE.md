@@ -154,6 +154,13 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - The ladder was reworked in 2026-12 (locations moved up, crew no longer met one by one). `applyLadderRework` runs once after the backfill and lifts a save that had a released location open under the old levels (`reworkCatchUpLevel`) to that location's new level, paying its Obols
 - Obols are never bought with gold. Grant through `grantObols(amount, source)` and spend through `spendObols` (returns false if short)
 
+### Obol Store (real money)
+- `ObolStoreModal` opens over the current screen from the Obols in the top bar (never mid-job) and from Second Chance. Packs in `src/data/obolPacks.ts`; the stores set prices
+- `src/lib/purchases.ts` wraps RevenueCat. It needs a RevenueCat key and sign-in (`providers()`), or the store is hidden. `purchases.web.ts` is a pretend store: open the web dev build with `?obols`
+- Bought Obols are paid only in `payOut`, from RevenueCat's customer record, through `obolStore.payPurchase(transactionId, obols)`. `obolStore.transactions` makes each pay once; `unpaidPurchases` skips purchases older than this install (`purchasesFrom`, device only), which come back with the cloud save. Never use `grantObols` for purchases
+- Cloud merges count a transaction paid on both phones once; dropping a save moves its bought Obols to the one kept (`carryPurchases`)
+- `whatsNewItems` only announces cloud saves and the Obol store in builds that have them
+
 ### Tonight-Only Tips
 
 - A tip puts extra gold at an older open location (below the best open one, never the Mint) for the next heist only
@@ -170,7 +177,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Slip the cuffs (2 Obols, once per heist) replays Act 3 from a fresh deal with the Act 3 perks the first try used handed back and on again (`retryPerkIds`; App and the sim diff the inventory around the first deal), so each is still spent once, and keeps the Act 1 and 2 loot. Pay the ferryman (5 Obols) counts as escaped and pays 100%
 - Rules live in `src/utils/secondChance.ts`, shared by App and the sim. The heist's `won` = escaped or bought out; `act3.won` is the escape game itself
 - A bought escape earns full base Notoriety but never the clean-escape bonus
-- Players with too few Obols skip straight to Game Over until the Obol store exists
+- Players with too few Obols skip straight to Game Over, unless the Obol store has prices and there is a haul to save (`shouldOfferSecondChance`'s `storeOpen`); then the screen shows with Get Obols
 
 ### Screens
 

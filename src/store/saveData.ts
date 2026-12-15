@@ -61,6 +61,7 @@ export function readSave(): SaveData {
       earnedTotal: obols.earnedTotal,
       purchasedTotal: obols.purchasedTotal,
       spentTotal: obols.spentTotal,
+      transactions: obols.transactions,
     },
     hideout: {
       roomTiers: hideout.roomTiers,

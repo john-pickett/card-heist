@@ -20,8 +20,8 @@ export function WhatsNewScreen({ items, onContinue, continueLabel = 'Back to Wor
         <Text style={styles.title}>{WHATS_NEW.title}</Text>
         <Text style={styles.subtitle}>{WHATS_NEW.subtitle}</Text>
 
-        {items.map(item => (
-          <View key={item.heading} style={styles.storyCard}>
+        {items.map((item, i) => (
+          <View key={i} style={styles.storyCard}>
             <Text style={styles.storyLead}>{item.heading}</Text>
             <Text style={styles.storyText}>{item.text}</Text>
           </View>

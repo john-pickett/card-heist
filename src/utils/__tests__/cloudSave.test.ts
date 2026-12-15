@@ -40,6 +40,17 @@ describe('mergeSaves', () => {
     expect(mergeSaves(spent(), spent(), saveCounters(base.data)).history.spentGold).toBe(1000);
   });
 
+  test('a purchase paid on both phones counts once', () => {
+    const base = saveCounters(save(d => { d.obols.balance = 4; }).data);
+    const paid = (extra: Record<string, number>) => save(d => {
+      d.obols.transactions = { tx1: 10, ...extra };
+      d.obols.purchasedTotal = Object.values(d.obols.transactions).reduce((a, b) => a + b, 0);
+      d.obols.balance = 4 + d.obols.purchasedTotal;
+    });
+    const { obols } = mergeSaves(paid({ tx2: 3 }), paid({ tx3: 30 }), base);
+    expect(obols).toMatchObject({ balance: 47, purchasedTotal: 43, transactions: { tx1: 10, tx2: 3, tx3: 30 } });
+  });
+
   test('a perk used on one phone stays used', () => {
     const items = (quantity: number) => save(d => { d.inventory.items = quantity ? [{ itemId: 'nitro', quantity }] : []; });
     const base = saveCounters(items(2).data);

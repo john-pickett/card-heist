@@ -25,7 +25,7 @@ export interface SaveData {
     lastPageSeen: boolean;
     locationIntrosSeen: LocationId[];
   };
-  obols: { balance: number; earnedTotal: number; purchasedTotal: number; spentTotal: number };
+  obols: { balance: number; earnedTotal: number; purchasedTotal: number; spentTotal: number; transactions: Record<string, number> };
   hideout: {
     roomTiers: Partial<Record<HideoutRoomId, number>>;
     ownedGear: GearId[];

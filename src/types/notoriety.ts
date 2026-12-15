@@ -1,6 +1,6 @@
 import { LocationId } from './location';
 
-export type ObolSource = 'notoriety' | 'story' | 'purchase';
+export type ObolSource = 'notoriety' | 'story';
 
 export interface NotorietyBreakdown {
   base: number;

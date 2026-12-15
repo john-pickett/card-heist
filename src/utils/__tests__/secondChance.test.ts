@@ -45,6 +45,12 @@ describe('secondChance', () => {
     expect(shouldOfferSecondChance(applyRetry(NO_SECOND_CHANCE), 4)).toBe(false);
   });
 
+  test('with the Obol store open, a player who is short still gets the offer', () => {
+    expect(shouldOfferSecondChance(NO_SECOND_CHANCE, 0, true)).toBe(true);
+    expect(shouldOfferSecondChance(applyRetry(NO_SECOND_CHANCE), 0, true)).toBe(true);
+    expect(shouldOfferSecondChance(applyBuyout(NO_SECOND_CHANCE), 0, true)).toBe(false);
+  });
+
   test('after a buyout nothing is offered', () => {
     expect(shouldOfferSecondChance(applyBuyout(NO_SECOND_CHANCE), 20)).toBe(false);
   });

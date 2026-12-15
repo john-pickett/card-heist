@@ -16,8 +16,9 @@ export function secondChanceOptions(state: SecondChanceState, obolBalance: numbe
   };
 }
 
-// Players who can't afford either option go straight to Game Over until the Obol store exists
-export function shouldOfferSecondChance(state: SecondChanceState, obolBalance: number): boolean {
+// Players who can't afford either option only stop here when the Obol store is open
+export function shouldOfferSecondChance(state: SecondChanceState, obolBalance: number, storeOpen = false): boolean {
+  if (storeOpen && !state.boughtOut) return true;
   const { canRetry, canBuyout } = secondChanceOptions(state, obolBalance);
   return canRetry || canBuyout;
 }
