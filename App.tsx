@@ -127,6 +127,7 @@ import { WorkshopDrop } from './src/types/hideout';
 import { useTipStore } from './src/store/tipStore';
 import { recentPayouts, tipPayout } from './src/utils/tips';
 import { bankrollRun, bankrollStake } from './src/utils/bankroll';
+import { track, trackScreen } from './src/lib/analytics';
 import theme from './src/theme';
 
 type Tab = 'home' | 'crew' | 'hideout' | 'settings';
@@ -429,6 +430,26 @@ export default function App() {
     AsyncStorage.setItem(TUTORIALS_STORAGE_KEY, JSON.stringify(tutorialsSeen)).catch(() => {});
   }, [tutorialsReady, tutorialsSeen]);
 
+  useEffect(() => {
+    if (activeTab !== 'home') return trackScreen(`/${activeTab}`);
+    const { act1, act2, act3 } = runConfigRef.current;
+    const game = gameFlow === 'act1' ? act1 : gameFlow === 'act2' ? act2 : gameFlow === 'act3' ? act3 : null;
+    trackScreen(game ? `/${practiceRef.current ? 'practice' : gameFlow}/${game}` : `/${gameFlow}`);
+  }, [activeTab, gameFlow]);
+
+  const heistProps = () => ({
+    heist: useHistoryStore.getState().records.length + 1,
+    location: runConfigRef.current.locationId,
+    notoriety: levelForXp(useNotorietyStore.getState().xp),
+  });
+
+  useEffect(() => {
+    if (devLaunchAct) return;
+    const { act1, act2 } = runConfigRef.current;
+    if (gameFlow === 'act1-bridge') track('act_finished', { ...heistProps(), act: 1, game: act1, gold: act1TimeBonus });
+    if (gameFlow === 'act2-bridge') track('act_finished', { ...heistProps(), act: 2, game: act2, gold: act2Score });
+  }, [gameFlow]);
+
   // Rolled when Game Over opens so it can show there; applied when the heist is recorded on leaving
   useEffect(() => {
     if (gameFlow !== 'act3-gameover' || devLaunchAct || !act1Record || !act2Record) return;
@@ -439,6 +460,14 @@ export default function App() {
       usedItems: itemsUsed(heistStartInventory ?? {}, toInventoryCounts(useInventoryStore.getState().items)),
     });
     setWorkshopDrop(drop.supplied || drop.salvaged.length ? drop : null);
+    track('heist_finished', {
+      ...heistProps(),
+      game: runConfigRef.current.act3,
+      won: heistEscaped(act3GameWon(), secondChance),
+      retried: secondChance.retried,
+      bought_out: secondChance.boughtOut,
+      seconds: campaignStartTime ? Math.round((Date.now() - campaignStartTime) / 1000) : null,
+    });
   }, [gameFlow]);
 
   const dismissTutorial = (act: TutorialAct) => {
@@ -636,7 +665,10 @@ export default function App() {
     setGameFlow('act3');
   };
 
-  const proceedAfterCrewSelection = () => startAct1(packedPerkIds('Act One'));
+  const proceedAfterCrewSelection = () => {
+    track('heist_started', { ...heistProps(), crew: useCrewStore.getState().activeHeistCrew.length });
+    startAct1(packedPerkIds('Act One'));
+  };
 
   const handleCrewModalApply = (selectedIds: CrewMemberId[]) => {
     useCrewStore.getState().setActiveHeistCrew(selectedIds);
@@ -739,6 +771,7 @@ export default function App() {
   };
 
   const startPractice = (game: PracticeGame, showTutorial: boolean) => {
+    track('practice_started', { game: game.variant });
     resetCampaignState();
     setRun(practiceRunConfig(game));
     useCrewStore.getState().setActiveHeistCrew([]);
@@ -1181,6 +1214,7 @@ export default function App() {
       leavePractice();
       return;
     }
+    if (!devLaunchAct) track('heist_left', heistProps());
     // Walking away before the break-in costs nothing
     const refund = entryFeePaid + (runConfigRef.current.bankroll ?? 0);
     if (refund > 0) useHistoryStore.getState().refundGold(refund);
@@ -1503,6 +1537,7 @@ export default function App() {
               const price = hideoutPrice();
               if (availableGold < price) return;
               if (price > 0) spendGold(price);
+              track('hideout_bought', { price });
               setHideoutIntroSeen(true);
             }}
           />

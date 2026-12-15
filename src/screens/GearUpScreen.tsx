@@ -5,6 +5,7 @@ import { MarketItemCard } from '../components/MarketItemCard';
 import { VARIANT_NAMES } from '../data/locations';
 import { useCardSound } from '../hooks/useCardSound';
 import { useHistoryStore } from '../store/historyStore';
+import { track } from '../lib/analytics';
 import { useHideoutStore } from '../store/hideoutStore';
 import { useInventoryStore } from '../store/inventoryStore';
 import { Act2Blueprint } from '../types/blueprint';
@@ -55,6 +56,7 @@ export function GearUpScreen({ location, run, blueprint, offer, tonight, onConti
     if (availableGold < price) return;
     spendGold(price);
     addItem(item.id, quantity);
+    track('perk_bought', { perk: item.id, price, quantity });
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     playPurchase();
   }

@@ -11,6 +11,7 @@ import { useCrewStore, isCrewAvailable } from '../store/crewStore';
 import { useHideoutStore } from '../store/hideoutStore';
 import { crewShift } from '../utils/hideoutRules';
 import { useHistoryStore } from '../store/historyStore';
+import { track } from '../lib/analytics';
 import { CrewMember } from '../types/crew';
 import { HideoutSubBar } from '../components/HideoutSubBar';
 import { CrewPortrait } from '../components/CrewPortrait';
@@ -52,6 +53,7 @@ export function CrewScreen({ mode, onBack }: Props) {
   function handleHire(member: CrewMember) {
     purchaseCrew(member.id);
     spendGold(member.cost);
+    track('crew_hired', { crew: member.id, price: member.cost });
     if (storyWaiting(member)) setStoryMember(member);
   }
 
