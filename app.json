@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Card Heist",
-    "slug": "card-heist",
+    "slug": "bank-heist",
     "version": "1.0.48",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
