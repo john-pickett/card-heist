@@ -1,6 +1,6 @@
 {
   "name": "card-heist",
-  "version": "1.0.48",
+  "version": "1.0.49",
   "main": "index.ts",
   "scripts": {
     "bump": "node bump-version.js && npm run commit:version",
