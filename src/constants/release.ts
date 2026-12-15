@@ -1,7 +1,7 @@
 import { LocationId } from '../types/location';
 
 // What this release ships. Everything else is built on main but held back.
-export const RELEASED_LOCATIONS: readonly LocationId[] = ['bank', 'jewelry'];
+export const RELEASED_LOCATIONS: readonly LocationId[] = ['bank', 'jewelry', 'casino'];
 
 export interface ReleaseFeatures {
   // Hideout Rooms, including the Armory and its crew gear
@@ -16,8 +16,8 @@ export interface ReleaseFeatures {
 }
 
 export const RELEASE_FEATURES: ReleaseFeatures = {
-  hideoutRooms: false,
-  trophyRoom: false,
+  hideoutRooms: true,
+  trophyRoom: true,
   bankroll: false,
   practiceTable: true,
   locationPerkPrices: false,

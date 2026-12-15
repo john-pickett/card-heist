@@ -11,11 +11,11 @@ export interface PracticeGame {
   name: string;
 }
 
-// Every built game at an open location, once each, in act order. The Mint only reuses other locations' games
+// Every built game at an open location, once each, in act order (the table is in the Hideout, so it's owned). The Mint only reuses other locations' games
 export function practiceGames(notorietyLevel: number): PracticeGame[] {
   const games: PracticeGame[] = [];
   const seen = new Set<string>();
-  const locations = openLocations(notorietyLevel).filter(id => id !== 'mint');
+  const locations = openLocations(notorietyLevel, true).filter(id => id !== 'mint');
   for (const act of [1, 2, 3] as const) {
     for (const locationId of locations) {
       const pool = getLocation(locationId).variantPool[`act${act}`] as GameVariantId[];

@@ -5,6 +5,8 @@ import { isLocationReleased } from '../constants/release';
 import { LevelUpReward } from '../types/notoriety';
 import { otherUnlocksBetween, rankTitle } from '../utils/notoriety';
 import { LadderMilestone } from '../types/notoriety';
+import { useSettingsStore } from '../store/settingsStore';
+import { hideoutOwned } from '../utils/crewRules';
 import theme from '../theme';
 import { ObolCount } from './ObolCount';
 
@@ -22,6 +24,7 @@ const UNLOCK_KICKERS: Record<LadderMilestone['kind'], string> = {
 };
 
 export function LevelUpModal({ reward, onClose }: Props) {
+  const ownsHideout = useSettingsStore(s => hideoutOwned(s.hideoutIntroSeen));
   const otherUnlocks = otherUnlocksBetween(reward.fromLevel, reward.toLevel);
   const rankChanged = rankTitle(reward.fromLevel) !== rankTitle(reward.toLevel);
 
@@ -41,7 +44,13 @@ export function LevelUpModal({ reward, onClose }: Props) {
 
           {reward.unlockedLocationIds.map(id => (
             <View key={id} style={styles.unlock}>
-              <Text style={styles.unlockKicker}>{isLocationReleased(id) ? 'TARGET SCOUTED' : 'TARGET SCOUTED · COMING SOON'}</Text>
+              <Text style={styles.unlockKicker}>
+                {!isLocationReleased(id)
+                  ? 'TARGET SCOUTED · COMING SOON'
+                  : getLocation(id).needsHideout && !ownsHideout
+                    ? 'TARGET SCOUTED · NEEDS THE HIDEOUT'
+                    : 'TARGET SCOUTED'}
+              </Text>
               <Text style={styles.unlockName}>{getLocation(id).name}</Text>
             </View>
           ))}

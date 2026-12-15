@@ -18,7 +18,8 @@ import { CrewPortrait } from '../components/CrewPortrait';
 import { getLocation } from '../data/locations';
 import { isLocationReleased } from '../constants/release';
 import { useNotorietyStore } from '../store/notorietyStore';
-import { CREW_HIRE_LEVEL, crewByMeetLevel, crewMeetLevel, crewOnRoster } from '../utils/crewRules';
+import { useSettingsStore } from '../store/settingsStore';
+import { CREW_HIRE_LEVEL, crewByMeetLevel, crewMeetLevel, crewOnRoster, hideoutOwned } from '../utils/crewRules';
 import { levelForXp } from '../utils/notoriety';
 import { crewStory } from '../utils/crewIntros';
 import { CrewIntroScreen } from './CrewIntroScreen';
@@ -40,6 +41,7 @@ export function CrewScreen({ mode, onBack }: Props) {
   const spentGold = useHistoryStore(s => s.spentGold);
   const spendGold = useHistoryStore(s => s.spendGold);
   const notorietyLevel = useNotorietyStore(s => levelForXp(s.xp));
+  const ownsHideout = useSettingsStore(s => hideoutOwned(s.hideoutIntroSeen));
   const [selectedMember, setSelectedMember] = useState<CrewMember | null>(null);
   const [infoVisible, setInfoVisible] = useState(false);
   const introsSeen = useCrewStore(s => s.introsSeen);
@@ -122,13 +124,15 @@ export function CrewScreen({ mode, onBack }: Props) {
           </View>
         )}
         {shown.map((member) => {
-          if (!crewOnRoster(member, notorietyLevel, unlockedIds)) {
+          if (!crewOnRoster(member, notorietyLevel, ownsHideout, unlockedIds)) {
             return (
               <View key={member.id} style={[styles.card, styles.emptyChair]}>
                 <Text style={styles.emptyChairTitle}>Empty chair</Text>
                 <Text style={styles.emptyChairText}>
                   {member.locationId && !isLocationReleased(member.locationId)
                     ? `Someone at ${getLocation(member.locationId).name} · Coming soon`
+                    : member.locationId && notorietyLevel >= crewMeetLevel(member)
+                    ? `Someone at ${getLocation(member.locationId).name} · Needs the Hideout`
                     : member.locationId
                     ? `Someone at ${getLocation(member.locationId).name} · Notoriety L${crewMeetLevel(member)}`
                     : `Not met yet · Notoriety L${crewMeetLevel(member)}`}

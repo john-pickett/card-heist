@@ -3,6 +3,8 @@ import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import { useNotorietyStore } from '../store/notorietyStore';
 import { LadderMilestone, LadderRung } from '../types/notoriety';
 import { levelForXp, notorietyLadder, rankTitle } from '../utils/notoriety';
+import { useSettingsStore } from '../store/settingsStore';
+import { hideoutOwned } from '../utils/crewRules';
 import theme from '../theme';
 
 interface Props {
@@ -32,7 +34,9 @@ function Milestone({ milestone }: { milestone: LadderMilestone }) {
     <View style={styles.milestone}>
       <Text style={styles.milestoneIcon}>{copy.icon}</Text>
       <View style={styles.milestoneBody}>
-        <Text style={styles.milestoneKicker}>{milestone.comingSoon ? `${copy.kicker} · COMING SOON` : copy.kicker}</Text>
+        <Text style={styles.milestoneKicker}>
+          {copy.kicker}{milestone.comingSoon ? ' · COMING SOON' : milestone.needsHideout ? ' · NEEDS THE HIDEOUT' : ''}
+        </Text>
         <Text style={styles.milestoneLabel}>{milestone.label}</Text>
       </View>
     </View>
@@ -60,7 +64,8 @@ function Rung({ rung, isTop, isBottom }: { rung: LadderRung; isTop: boolean; isB
 export function NotorietyLadderModal({ visible, onClose }: Props) {
   const xp = useNotorietyStore(s => s.xp);
   const level = levelForXp(xp);
-  const rungs = notorietyLadder(level).reverse();
+  const ownsHideout = useSettingsStore(s => hideoutOwned(s.hideoutIntroSeen));
+  const rungs = notorietyLadder(level, ownsHideout).reverse();
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const currentY = useRef(0);
 

@@ -14,15 +14,15 @@ import { HeistTip, TipState } from '../types/tip';
 
 export const NO_TIPS: TipState = { tip: null, upcoming: null, heistsSinceTip: 0 };
 
-export function bestOpenLocation(level: number): LocationId {
-  return openLocations(level).reduce((best, id) =>
+export function bestOpenLocation(level: number, hideoutOwned: boolean): LocationId {
+  return openLocations(level, hideoutOwned).reduce((best, id) =>
     getLocation(id).notorietyLevel > getLocation(best).notorietyLevel ? id : best, 'bank' as LocationId);
 }
 
 // Every open location below the best one; the Mint is never a step back
-export function tipCandidates(level: number): LocationId[] {
-  const bestLevel = getLocation(bestOpenLocation(level)).notorietyLevel;
-  return openLocations(level).filter(id => id !== 'mint' && getLocation(id).notorietyLevel < bestLevel);
+export function tipCandidates(level: number, hideoutOwned: boolean): LocationId[] {
+  const bestLevel = getLocation(bestOpenLocation(level, hideoutOwned)).notorietyLevel;
+  return openLocations(level, hideoutOwned).filter(id => id !== 'mint' && getLocation(id).notorietyLevel < bestLevel);
 }
 
 // Haul payouts of the last few heists, without any tip gold they carried; a won Bankrolled job counts at its usual cut
@@ -41,8 +41,8 @@ export function median(values: number[]): number {
 }
 
 // Scales with what the player usually brings home, so a step back stays tempting as crew and perks grow
-export function tipBonus(level: number, payouts: number[]): number {
-  const floor = TIP_GOLD_PER_MULTIPLIER * getLocation(bestOpenLocation(level)).payoutMultiplier;
+export function tipBonus(level: number, hideoutOwned: boolean, payouts: number[]): number {
+  const floor = TIP_GOLD_PER_MULTIPLIER * getLocation(bestOpenLocation(level, hideoutOwned)).payoutMultiplier;
   const raw = Math.max(floor, TIP_RECENT_PAYOUT_MULTIPLIER * median(payouts));
   return Math.round(raw / TIP_ROUNDING) * TIP_ROUNDING;
 }
@@ -55,15 +55,16 @@ export function tipPayout(tip: HeistTip | null, locationId: LocationId, won: boo
 export function advanceTips(
   state: TipState,
   level: number,
+  hideoutOwned: boolean,
   payouts: number[],
   random: () => number = Math.random,
 ): TipState {
   if (state.tip) return NO_TIPS;
   if (state.upcoming) return { tip: state.upcoming, upcoming: null, heistsSinceTip: state.heistsSinceTip };
-  const candidates = tipCandidates(level);
+  const candidates = tipCandidates(level, hideoutOwned);
   if (candidates.length === 0) return { ...state, upcoming: null };
   const heistsSinceTip = state.heistsSinceTip + 1;
   if (heistsSinceTip < TIP_MIN_GAP || random() >= TIP_CHANCE) return { tip: null, upcoming: null, heistsSinceTip };
   const locationId = candidates[Math.floor(random() * candidates.length)];
-  return { tip: null, upcoming: { locationId, bonus: tipBonus(level, payouts) }, heistsSinceTip };
+  return { tip: null, upcoming: { locationId, bonus: tipBonus(level, hideoutOwned, payouts) }, heistsSinceTip };
 }

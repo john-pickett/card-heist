@@ -41,9 +41,10 @@ export function crewHiringOpen(notorietyLevel: number): boolean {
   return notorietyLevel >= CREW_HIRE_LEVEL;
 }
 
-// Specialists from a held-back location stay unmet until it is released
-export function crewMet(member: Pick<CrewMember, 'locationId'>, notorietyLevel: number): boolean {
+// Specialists stay unmet until their location is released and, if it needs the Hideout, the Hideout is bought
+export function crewMet(member: Pick<CrewMember, 'locationId'>, notorietyLevel: number, hideoutBought: boolean): boolean {
   if (member.locationId && !isLocationReleased(member.locationId)) return false;
+  if (member.locationId && getLocation(member.locationId).needsHideout && !hideoutBought) return false;
   return notorietyLevel >= crewMeetLevel(member);
 }
 
@@ -51,9 +52,10 @@ export function crewMet(member: Pick<CrewMember, 'locationId'>, notorietyLevel: 
 export function crewOnRoster(
   member: Pick<CrewMember, 'id' | 'locationId'>,
   notorietyLevel: number,
+  hideoutBought: boolean,
   hiredIds: readonly CrewMemberId[],
 ): boolean {
-  return hiredIds.includes(member.id) || crewMet(member, notorietyLevel);
+  return hiredIds.includes(member.id) || crewMet(member, notorietyLevel, hideoutBought);
 }
 
 // Crew in the order the ladder meets them, cheapest first within a level

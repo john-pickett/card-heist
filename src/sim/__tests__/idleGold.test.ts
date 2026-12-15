@@ -57,9 +57,10 @@ describe('idle gold in this release', () => {
     expect(purchasePricesOnOffer(account({ level: 6, hideoutOwned: false }))).toEqual([HIDEOUT_PRICE]);
   });
 
-  test('rooms, gear and cosmetics are never on offer', () => {
+  test('crew from released locations are on offer, the Museum\'s are not', () => {
     const prices = purchasePricesOnOffer(account({ level: 20 }));
-    const crewPrices = crewMembers.filter(m => !m.locationId || m.locationId === 'jewelry').map(m => m.cost);
-    expect(prices.sort()).toEqual(crewPrices.sort());
+    const priceOf = (id: string) => crewMembers.find(m => m.id === id)!.cost;
+    expect(prices).toContain(priceOf('velvet'));
+    expect(prices).not.toContain(priceOf('professor'));
   });
 });

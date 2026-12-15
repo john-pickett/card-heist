@@ -8,12 +8,15 @@ interface SettingsStore {
   hideoutIntroSeen: boolean;
   // The Notary's letter at CREW_HIRE_LEVEL: crew can be hired
   crewLetterSeen: boolean;
+  // The Notary's letter when a scouted target needs the Hideout
+  hideoutLetterSeen: boolean;
   // The last release whose What's New screen was shown
   whatsNewSeenVersion: string | null;
   setSoundEnabled: (enabled: boolean) => void;
   setBlackMarketIntroSeen: (seen: boolean) => void;
   setHideoutIntroSeen: (seen: boolean) => void;
   setCrewLetterSeen: (seen: boolean) => void;
+  setHideoutLetterSeen: (seen: boolean) => void;
   setWhatsNewSeenVersion: (version: string) => void;
 }
 
@@ -24,11 +27,13 @@ export const useSettingsStore = create(
       blackMarketIntroSeen: false,
       hideoutIntroSeen: false,
       crewLetterSeen: false,
+      hideoutLetterSeen: false,
       whatsNewSeenVersion: null,
       setSoundEnabled: (enabled) => set({ soundEnabled: enabled }),
       setBlackMarketIntroSeen: (seen) => set({ blackMarketIntroSeen: seen }),
       setHideoutIntroSeen: (seen) => set({ hideoutIntroSeen: seen }),
       setCrewLetterSeen: (seen) => set({ crewLetterSeen: seen }),
+      setHideoutLetterSeen: (seen) => set({ hideoutLetterSeen: seen }),
       setWhatsNewSeenVersion: (version) => set({ whatsNewSeenVersion: version }),
     }),
     {

@@ -6,6 +6,8 @@ import { FIXERS_CALL_PRICE, SCOUT_THE_JOB_PRICE } from '../constants/mintBalance
 import { useMintStore } from '../store/mintStore';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useTipStore } from '../store/tipStore';
+import { useSettingsStore } from '../store/settingsStore';
+import { hideoutOwned } from '../utils/crewRules';
 import { useHideoutStore } from '../store/hideoutStore';
 import { casingReportsOpen } from '../utils/hideoutRules';
 import { HeistLocation, LocationId } from '../types/location';
@@ -20,9 +22,10 @@ import { featureReleased } from '../constants/release';
 
 interface Props {
   onSelect?: (id: LocationId, bankrolled: boolean) => void;
+  onOpenHideout?: () => void;
 }
 
-export function JobBoardList({ onSelect }: Props) {
+export function JobBoardList({ onSelect, onOpenHideout }: Props) {
   const level = levelForXp(useNotorietyStore(s => s.xp));
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
   const spentGold = useHistoryStore(s => s.spentGold);
@@ -30,7 +33,8 @@ export function JobBoardList({ onSelect }: Props) {
   const tip = useTipStore(s => s.tip);
   const upcoming = useTipStore(s => s.upcoming);
   const casing = casingReportsOpen(useHideoutStore(s => s.roomTiers));
-  const mintOpen = locationStatus('mint', level) === 'open';
+  const ownsHideout = useSettingsStore(s => hideoutOwned(s.hideoutIntroSeen));
+  const mintOpen = locationStatus('mint', level, ownsHideout) === 'open';
   const mintJob = useMintStore(s => s.job);
   const rerollPrice = mintRerollPrice(useMintStore(s => s.rerolls));
   const rerollJob = useMintStore(s => s.rerollJob);
@@ -63,7 +67,7 @@ export function JobBoardList({ onSelect }: Props) {
           <LocationCard
             key={location.id}
             location={location}
-            status={locationStatus(location.id, level)}
+            status={locationStatus(location.id, level, ownsHideout)}
             canAfford={availableGold >= location.entryFee + (on ? stake : 0)}
             bankroll={onSelect && featureReleased('bankroll') ? {
               on,
@@ -74,6 +78,7 @@ export function JobBoardList({ onSelect }: Props) {
             tip={tip?.locationId === location.id ? tip : null}
             upcomingTip={casing && upcoming?.locationId === location.id ? upcoming : null}
             onPress={onSelect && (() => onSelect(location.id, on))}
+            onOpenHideout={onOpenHideout}
             jobPanel={location.id === 'mint' && mintOpen && mintJob ? (
               <MintJobPanel
                 job={mintJob}

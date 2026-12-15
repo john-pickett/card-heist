@@ -35,7 +35,7 @@ export const CREW_VOUCHES: Record<CrewIntroducer, string> = {
   'rat-king': 'A knock comes from under the floor. The Rat King lifts the drain cover an inch. "Somebody wants to meet you," he says. "I said you were decent."',
 };
 
-// Regular crew and the Jewelers' specialists; later locations' specialists have none yet
+// Everyone hireable in this release; the Museum's specialists have none yet
 export const CREW_STORIES: Partial<Record<CrewMemberId, CrewStorySource>> = {
   bishop: {
     lead: 'A chess piece on the kitchen table.',
@@ -166,6 +166,48 @@ export const CREW_STORIES: Partial<Record<CrewMemberId, CrewStorySource>> = {
       whisper: {
         lead: 'Whisper has a little brother.',
         paragraph: '"He learned to climb so he could keep watch for me," Whisper says. "He was supposed to stay on the first roof. He has never once stayed on the first roof."',
+      },
+    },
+  },
+  velvet: {
+    lead: 'She deals you a card you did not ask for.',
+    paragraphs: [
+      'It is four in the morning and the bar across from the Golden Meridian is full of people who just lost. The only one smiling is Velvet, still in her dealer\'s waistcoat, laying out cards in front of an empty chair. Yours, apparently.',
+      '"Nine years on that floor," she says. "They watch your hands. They watch your eyes. Nobody ever watches the shoe." She turns one over. "Queen next." It is. "Then something small and red." It is.',
+      '"You want to walk in there looking like you belong," she says, and squares the deck without looking at it. "Good. I can tell you what is coming. You only have to keep a straight face."',
+    ],
+    histories: {
+      fingers: {
+        lead: 'The Meridian threw Fingers out. She was the one dealing.',
+        paragraph: '"Best night of my life," Fingers says. "She knew every card before I got it and she still let me win four hands. Then she called security. Lovely woman."',
+      },
+    },
+  },
+  whisper: {
+    lead: 'She asks you to stop breathing for a moment.',
+    paragraphs: [
+      'Whisper Okafor is lying on the floor of a bank that closed eleven years ago, one ear against a safe nobody ever managed to empty. She holds up a finger. You wait. Something inside the door goes tick.',
+      '"There," she says. "Everybody thinks they are stubborn. They are not stubborn. They are shy." She turns the dial the width of a hair and the door swings open. There is a sandwich in it. It is hers.',
+      '"You will hear one wrong. Everyone does, the first time," she says. "When it happens, do not move. I will talk it round."',
+    ],
+    histories: {
+      spider: {
+        lead: 'Spider has an older sister.',
+        paragraph: '"I do the outside," Spider says. "She does the inside. I learned to climb because somebody had to keep watch, and she said I talked too much to stay in the room."',
+      },
+    },
+  },
+  wheels: {
+    lead: 'He parks in a spot that was not there before.',
+    paragraphs: [
+      'Wheels Delgado drove a patrol car for six years. He tells you this while taking an alley you would not have walked down, at a speed you would rather not know, with a coffee balanced on the dashboard.',
+      '"They all drive the same way," he says. "Same corners, same shortcuts, same mistakes. I know, because I taught half of them." He turns left without looking. Behind you, a siren goes right.',
+      'He pulls up at your door. The coffee has not spilled. "I will tell you where the road goes next and what they have left to follow you with," he says. "You just play the cards."',
+    ],
+    histories: {
+      tico: {
+        lead: 'Tico has only ever lost one race.',
+        paragraph: '"It was a tie," Tico says, checking her watch. "He had a car. I had a bicycle and a parcel. Ask him who delivered on time." It is the most you have ever heard her say about anyone.',
       },
     },
   },

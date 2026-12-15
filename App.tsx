@@ -76,10 +76,11 @@ import { useSneakInStore } from './src/store/sneakInStore';
 import { useSettingsStore } from './src/store/settingsStore';
 import { MARKET_ACT_ORDER, MARKET_ITEMS, NOTARY_OFFER_SLOTS } from './src/data/marketItems';
 import { CrewScreen } from './src/screens/CrewScreen';
-import { CrewLetterScreen } from './src/screens/CrewLetterScreen';
+import { NotaryLetterScreen } from './src/screens/NotaryLetterScreen';
+import { CREW_LETTER, HIDEOUT_LETTER } from './src/constants/notaryLetters';
 import { WhatsNewScreen } from './src/screens/WhatsNewScreen';
-import { WHATS_NEW } from './src/constants/whatsNew';
-import { crewHiringOpen, HIDEOUT_LEVEL, hideoutOpen, hideoutPrice } from './src/utils/crewRules';
+import { WHATS_NEW, whatsNewItems } from './src/constants/whatsNew';
+import { crewHiringOpen, HIDEOUT_LEVEL, hideoutOpen, hideoutOwned, hideoutPrice } from './src/utils/crewRules';
 import { featureReleased } from './src/constants/release';
 import { LedgerScreen } from './src/screens/LedgerScreen';
 import { MarketAct, MarketItemDefinition } from './src/types/market';
@@ -347,6 +348,11 @@ export default function App() {
       // Existing players start at RETURNING_PLAYER_LEVEL, however many heists they've pulled
       useNotorietyStore.getState().backfillFromHistory(useHistoryStore.getState().records);
       useNotorietyStore.getState().applyLadderRework();
+      // A fresh install has nothing to catch up on
+      const settings = useSettingsStore.getState();
+      if (settings.whatsNewSeenVersion === null && useHistoryStore.getState().records.length === 0) {
+        settings.setWhatsNewSeenVersion(WHATS_NEW.version);
+      }
       setProgressStoresHydrated(true);
     };
     const unsubscribes = stores.map(store => store.persist.onFinishHydration(onHydrated));
@@ -362,8 +368,13 @@ export default function App() {
   const setHideoutIntroSeen = useSettingsStore(s => s.setHideoutIntroSeen);
   const crewLetterSeen = useSettingsStore(s => s.crewLetterSeen);
   const setCrewLetterSeen = useSettingsStore(s => s.setCrewLetterSeen);
+  const hideoutLetterSeen = useSettingsStore(s => s.hideoutLetterSeen);
+  const setHideoutLetterSeen = useSettingsStore(s => s.setHideoutLetterSeen);
   const whatsNewSeenVersion = useSettingsStore(s => s.whatsNewSeenVersion);
   const setWhatsNewSeenVersion = useSettingsStore(s => s.setWhatsNewSeenVersion);
+  const hideoutHoldsTarget = LOCATIONS.some(
+    l => locationStatus(l.id, levelForXp(notorietyXp), hideoutOwned(hideoutIntroSeen)) === 'needs-hideout',
+  );
   const crewTabOpen = crewHiringOpen(levelForXp(notorietyXp));
   useEffect(() => {
     if (activeTab !== 'hideout') setHideoutReturnView('home');
@@ -497,6 +508,7 @@ export default function App() {
     useCrewStore.setState({ introsSeen: [] });
     useSettingsStore.getState().setHideoutIntroSeen(false);
     useSettingsStore.getState().setCrewLetterSeen(false);
+    useSettingsStore.getState().setHideoutLetterSeen(false);
     useSneakInStore.getState().initGame();
     useReckoningStore.getState().initGame();
     useEscapeStore.getState().initGame();
@@ -519,9 +531,16 @@ export default function App() {
     ).map(item => item.id);
   }
 
+  const ownsHideout = () => hideoutOwned(useSettingsStore.getState().hideoutIntroSeen);
+
+  const openHideoutTab = () => {
+    setGameFlow('home');
+    setActiveTab('hideout');
+  };
+
   const handleStartGame = () => {
     const level = levelForXp(useNotorietyStore.getState().xp);
-    const anyTargetScouted = LOCATIONS.some(l => l.id !== 'bank' && locationStatus(l.id, level) !== 'locked');
+    const anyTargetScouted = LOCATIONS.some(l => l.id !== 'bank' && locationStatus(l.id, level, ownsHideout()) !== 'locked');
     if (anyTargetScouted) {
       setGameFlow('job-board');
     } else {
@@ -531,7 +550,7 @@ export default function App() {
 
   const beginHeistAt = (locationId: LocationId, bankrolled = false) => {
     const location = getLocation(locationId);
-    if (locationStatus(locationId, levelForXp(useNotorietyStore.getState().xp)) !== 'open') return;
+    if (locationStatus(locationId, levelForXp(useNotorietyStore.getState().xp), ownsHideout()) !== 'open') return;
     const history = useHistoryStore.getState();
     const stake = bankrolled ? bankrollStake(recentPayouts(history.records)) : 0;
     if (history.lifetimeGold - history.spentGold < location.entryFee + stake) return;
@@ -1169,6 +1188,7 @@ export default function App() {
     useNotorietyStore.getState().awardXp(computeHeistNotoriety(record).total);
     useTipStore.getState().afterHeist(
       levelForXp(useNotorietyStore.getState().xp),
+      ownsHideout(),
       recentPayouts(useHistoryStore.getState().records),
     );
   };
@@ -1376,7 +1396,7 @@ export default function App() {
           />
         );
       case 'job-board':
-        return <JobBoardScreen onSelect={beginHeistAt} onBack={() => setGameFlow('home')} />;
+        return <JobBoardScreen onSelect={beginHeistAt} onOpenHideout={openHideoutTab} onBack={() => setGameFlow('home')} />;
       case 'location-intro': {
         const location = getLocation(runConfigRef.current.locationId);
         const story = LOCATION_STORIES[location.id];
@@ -1475,8 +1495,8 @@ export default function App() {
           />
         );
       default:
-        if (progressStoresHydrated && returningPlayer && whatsNewSeenVersion !== WHATS_NEW.version) {
-          return <WhatsNewScreen onContinue={() => setWhatsNewSeenVersion(WHATS_NEW.version)} />;
+        if (progressStoresHydrated && whatsNewSeenVersion !== WHATS_NEW.version) {
+          return <WhatsNewScreen items={whatsNewItems(returningPlayer && whatsNewSeenVersion === null)} onContinue={() => setWhatsNewSeenVersion(WHATS_NEW.version)} />;
         }
         // Returning players get their own Calling Card on first load; new players get it after their first escape
         if (progressStoresHydrated && (returningPlayer || hasEscapedBefore) && !callingCardSeen) {
@@ -1484,10 +1504,24 @@ export default function App() {
         }
         if (progressStoresHydrated && crewTabOpen && !crewLetterSeen) {
           return (
-            <CrewLetterScreen
+            <NotaryLetterScreen
+              letter={CREW_LETTER}
+              continueLabel="See the Crew"
               onContinue={() => {
                 setCrewLetterSeen(true);
                 setActiveTab('crew');
+              }}
+            />
+          );
+        }
+        if (progressStoresHydrated && hideoutHoldsTarget && !hideoutLetterSeen) {
+          return (
+            <NotaryLetterScreen
+              letter={HIDEOUT_LETTER}
+              continueLabel="See the Hideout"
+              onContinue={() => {
+                setHideoutLetterSeen(true);
+                openHideoutTab();
               }}
             />
           );

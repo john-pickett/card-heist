@@ -25,7 +25,7 @@ export interface MintJob extends ActVariants {
   modifier: JobModifierId;
 }
 
-export type LocationStatus = 'open' | 'locked' | 'coming-soon';
+export type LocationStatus = 'open' | 'locked' | 'coming-soon' | 'needs-hideout';
 
 export interface HeistLocation {
   id: LocationId;
@@ -34,6 +34,8 @@ export interface HeistLocation {
   entryFee: number;
   payoutMultiplier: number;
   riskStars: number;
+  // Opens only once the Hideout is bought, whatever the player's level
+  needsHideout?: boolean;
   tagline: string;
   // One entry = fixed game for that act; several = rolled per heist (The Mint)
   variantPool: {

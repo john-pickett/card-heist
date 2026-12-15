@@ -377,7 +377,7 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
       const crew = useCrewStore.getState();
       if (crew.unlockedIds.includes(id)) continue;
       const member = crewMembers.find(m => m.id === id)!;
-      if (!crewMet(member, level)) continue;
+      if (!crewMet(member, level, owned)) continue;
       const cost = member.cost;
       if (availableGold() < cost) break;
       spend(cost);
@@ -390,7 +390,7 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
 
   if (owned) {
     // Keep enough to still afford the best open location under maxFeeShare, so rooms never stall the climb
-    const reserve = getLocation(bestOpenLocation(level)).entryFee / policy.maxFeeShare;
+    const reserve = getLocation(bestOpenLocation(level, owned)).entryFee / policy.maxFeeShare;
     for (const id of policy.roomPriority) {
       const hideout = useHideoutStore.getState();
       const tier = nextRoomTier(hideout.roomTiers, id);
@@ -486,7 +486,7 @@ export function pickLocation(policy: ShopPolicy): LocationId {
   const budget = availableGold() * policy.maxFeeShare;
   const { tip } = useTipStore.getState();
   if (policy.followTips && tip && getLocation(tip.locationId).entryFee <= budget) return tip.locationId;
-  const affordable = openLocations(level).filter(id => getLocation(id).entryFee <= budget);
+  const affordable = openLocations(level, hideoutOwned(useSettingsStore.getState().hideoutIntroSeen)).filter(id => getLocation(id).entryFee <= budget);
   return affordable.reduce((best, id) =>
     getLocation(id).notorietyLevel > getLocation(best).notorietyLevel ? id : best, 'bank' as LocationId);
 }
@@ -671,6 +671,7 @@ export function runCampaign(params: {
     // Own RNG stream so tips never shift the heist seeds
     useTipStore.getState().afterHeist(
       levelForXp(useNotorietyStore.getState().xp),
+      hideoutOwned(useSettingsStore.getState().hideoutIntroSeen),
       recentPayouts(useHistoryStore.getState().records),
       mulberry32(deriveSeed(seed, 100_000 + h)),
     );

@@ -7,6 +7,7 @@ const NONE: StoriesSeen = {
   locationIntrosSeen: [],
   lastPageSeen: false,
   crewLetterSeen: false,
+  hideoutLetterSeen: false,
   crewIntrosSeen: [],
   hiredIds: [],
 };
@@ -29,6 +30,7 @@ describe('seenChapters', () => {
       locationIntrosSeen: ['casino', 'jewelry'],
       lastPageSeen: false,
       crewLetterSeen: true,
+      hideoutLetterSeen: true,
       crewIntrosSeen: ['tico', 'bishop'],
       hiredIds: ['bishop', 'tico'],
     });
@@ -40,6 +42,7 @@ describe('seenChapters', () => {
       'crew-letter',
       'crew:tico',
       'crew:bishop',
+      'hideout-letter',
       'location:casino',
     ]);
   });

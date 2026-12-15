@@ -45,13 +45,13 @@ describe('crewIntroducer', () => {
   });
 
   test('crew without a story leave the Notary to introduce whoever comes next', () => {
-    expect(crewIntroducer('tico', ['velvet', 'tico'])).toBe('notary');
+    expect(crewIntroducer('tico', ['lacey', 'tico'])).toBe('notary');
   });
 });
 
 describe('crewStory', () => {
   test('crew without a story give none', () => {
-    expect(crewStory('velvet', ['velvet'])).toBeNull();
+    expect(crewStory('lacey', ['lacey'])).toBeNull();
   });
 
   test('opens with the introducer vouching, then the member\'s own story', () => {

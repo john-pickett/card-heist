@@ -74,6 +74,7 @@ export const LOCATIONS: HeistLocation[] = [
     entryFee: 1_000,
     payoutMultiplier: 2.5,
     riskStars: 3,
+    needsHideout: true,
     tagline: "Vivian Crane's floor. A thousand cameras and a cage full of markers.",
     variantPool: { act1: ['disguise'], act2: ['tumblers'], act3: ['the-chase'] },
   },
@@ -84,6 +85,7 @@ export const LOCATIONS: HeistLocation[] = [
     entryFee: 2_500,
     payoutMultiplier: 4,
     riskStars: 4,
+    needsHideout: true,
     tagline: 'Laser grids, old masters and a painting that hides a door.',
     variantPool: { act1: ['tripwires'], act2: ['combination'], act3: ['sewer-tunnels'] },
   },
@@ -94,6 +96,7 @@ export const LOCATIONS: HeistLocation[] = [
     entryFee: 4_000,
     payoutMultiplier: 6,
     riskStars: 5,
+    needsHideout: true,
     tagline: 'Where the Obols are struck. Nobody sent you. Every job is different.',
     variantPool: { act1: ACT1_VARIANTS, act2: ACT2_VARIANTS, act3: ACT3_VARIANTS },
   },
@@ -113,14 +116,15 @@ export function isLocationPlayable(id: LocationId): boolean {
   return [...variantPool.act1, ...variantPool.act2, ...variantPool.act3].every(v => BUILT_VARIANTS.has(v));
 }
 
-// Held-back locations (src/constants/release.ts) show as coming soon once reached
-export function locationStatus(id: LocationId, notorietyLevel: number): LocationStatus {
+// Held-back locations (src/constants/release.ts) show as coming soon once reached; the bigger ones also wait for the Hideout
+export function locationStatus(id: LocationId, notorietyLevel: number, hideoutOwned: boolean): LocationStatus {
   if (notorietyLevel < getLocation(id).notorietyLevel) return 'locked';
-  return isLocationPlayable(id) && isLocationReleased(id) ? 'open' : 'coming-soon';
+  if (!isLocationPlayable(id) || !isLocationReleased(id)) return 'coming-soon';
+  return getLocation(id).needsHideout && !hideoutOwned ? 'needs-hideout' : 'open';
 }
 
-export function openLocations(notorietyLevel: number): LocationId[] {
-  return LOCATION_IDS.filter(id => locationStatus(id, notorietyLevel) === 'open');
+export function openLocations(notorietyLevel: number, hideoutOwned: boolean): LocationId[] {
+  return LOCATION_IDS.filter(id => locationStatus(id, notorietyLevel, hideoutOwned) === 'open');
 }
 
 function pickFrom<T extends string>(pool: T[], random: () => number): T {

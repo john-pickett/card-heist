@@ -5,7 +5,7 @@ import { TipState } from '../types/tip';
 import { advanceTips, NO_TIPS } from '../utils/tips';
 
 interface TipStore extends TipState {
-  afterHeist: (level: number, payouts: number[], random?: () => number) => void;
+  afterHeist: (level: number, hideoutOwned: boolean, payouts: number[], random?: () => number) => void;
   resetTips: () => void;
 }
 
@@ -13,9 +13,9 @@ export const useTipStore = create<TipStore>()(
   persist(
     (set, get) => ({
       ...NO_TIPS,
-      afterHeist: (level, payouts, random = Math.random) => {
+      afterHeist: (level, hideoutOwned, payouts, random = Math.random) => {
         const { tip, upcoming, heistsSinceTip } = get();
-        set(advanceTips({ tip, upcoming, heistsSinceTip }, level, payouts, random));
+        set(advanceTips({ tip, upcoming, heistsSinceTip }, level, hideoutOwned, payouts, random));
       },
       resetTips: () => set(NO_TIPS),
     }),

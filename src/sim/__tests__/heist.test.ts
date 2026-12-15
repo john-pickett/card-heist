@@ -1,3 +1,4 @@
+import { useSettingsStore } from '../../store/settingsStore';
 import { useInventoryStore } from '../../store/inventoryStore';
 import { installSimClock, SimClock } from '../clock';
 import { runHeist } from '../heist';
@@ -253,6 +254,7 @@ describe('modes', () => {
   });
 
   test('pickLocation climbs to the best open location it can afford', () => {
+    useSettingsStore.setState({ hideoutIntroSeen: true });
     useNotorietyStore.setState({ xp: 1_000_000 });
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('mint');
@@ -266,7 +268,15 @@ describe('modes', () => {
     expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('bank');
   });
 
+  test('pickLocation stays at the Jewelers without the Hideout', () => {
+    useSettingsStore.setState({ hideoutIntroSeen: false });
+    useNotorietyStore.setState({ xp: 1_000_000 });
+    useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
+    expect(pickLocation(DEFAULT_SHOP_POLICY)).toBe('jewelry');
+  });
+
   test('pickLocation follows a tip back to an older location', () => {
+    useSettingsStore.setState({ hideoutIntroSeen: true });
     useNotorietyStore.setState({ xp: 1_000_000 });
     useHistoryStore.setState({ lifetimeGold: 1_000_000, spentGold: 0 });
     useTipStore.setState({ tip: { locationId: 'bank', bonus: 1_500 }, heistsSinceTip: 3 });

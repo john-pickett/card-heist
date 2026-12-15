@@ -385,17 +385,17 @@ describe('rewards', () => {
 
 describe('notorietyLadder', () => {
   test('runs to level 25 for a new player, one rung per level', () => {
-    const ladder = notorietyLadder(1);
+    const ladder = notorietyLadder(1, true);
     expect(ladder.map(r => r.level)).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
     expect(ladder[0]).toMatchObject({ reached: true, current: true, milestones: [] });
   });
 
   test('extends one level past the current level beyond 25', () => {
-    expect(notorietyLadder(27).at(-1)!.level).toBe(28);
+    expect(notorietyLadder(27, true).at(-1)!.level).toBe(28);
   });
 
   test('hides milestones until the level is reached', () => {
-    const level5 = notorietyLadder(3)[4];
+    const level5 = notorietyLadder(3, true)[4];
     expect(level5.reached).toBe(false);
     expect(level5.milestones).toEqual([
       { kind: 'rank', revealed: false, label: null },
@@ -405,7 +405,7 @@ describe('notorietyLadder', () => {
   });
 
   test('reveals rank and location once reached', () => {
-    const level12 = notorietyLadder(13)[11];
+    const level12 = notorietyLadder(13, true)[11];
     expect(level12.milestones).toEqual([
       { kind: 'rank', revealed: true, label: 'Made' },
       { kind: 'location', revealed: true, label: 'The Golden Meridian' },
@@ -413,11 +413,11 @@ describe('notorietyLadder', () => {
   });
 
   test('plain levels carry no milestones', () => {
-    expect(notorietyLadder(1)[13].milestones).toEqual([]);
+    expect(notorietyLadder(1, true)[13].milestones).toEqual([]);
   });
 
   test('shows the market, premium stock and crew hiring on their levels', () => {
-    const ladder = notorietyLadder(20);
+    const ladder = notorietyLadder(20, true);
     expect(ladder[2].milestones).toEqual([{ kind: 'market', revealed: true, label: "The Notary's offers" }]);
     expect(ladder[4].milestones).toContainEqual({ kind: 'market', revealed: true, label: 'Better offers from the Notary' });
     expect(ladder[7].milestones).toEqual([
@@ -483,8 +483,8 @@ describe('notorietyLadder with held-back locations', () => {
   beforeEach(restoreRelease);
 
   test('marks a reached location that is held back as coming soon', () => {
-    const ladder = notorietyLadder(13);
-    expect(ladder[11].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'The Golden Meridian', comingSoon: true });
+    const ladder = notorietyLadder(18, true);
+    expect(ladder[17].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'The Halloway Museum of Art', comingSoon: true });
     expect(ladder[4].milestones).toContainEqual({ kind: 'location', revealed: true, label: 'Ashgrove Fine Jewelers' });
   });
 
@@ -506,6 +506,20 @@ describe('reworkCatchUpLevel', () => {
   });
 
   test('held-back locations never lift a save', () => {
-    expect(reworkCatchUpLevel(9)).toBe(9);
+    expect(reworkCatchUpLevel(13)).toBe(13);
+  });
+});
+
+describe('the ladder and the Hideout requirement', () => {
+  const casinoAt = (level: number, owned: boolean) =>
+    notorietyLadder(level, owned)[11].milestones.find(m => m.kind === 'location')!;
+
+  test('a reached Casino says it needs the Hideout until it is bought', () => {
+    expect(casinoAt(12, false).needsHideout).toBe(true);
+    expect(casinoAt(12, true).needsHideout).toBeUndefined();
+  });
+
+  test('an unreached Casino gives nothing away', () => {
+    expect(casinoAt(11, false)).toEqual({ kind: 'location', revealed: false, label: null });
   });
 });

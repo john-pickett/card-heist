@@ -442,9 +442,9 @@ export function GameOverScreen({
         </View>
           {/* Hiding this because it may not be helpful */}
         {/* <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🧰 Items Used</Text>
+          <Text style={styles.sectionTitle}>🧰 Perks Used</Text>
           {buffsUsed.length === 0 ? (
-            <Text style={styles.noBuffs}>No items were consumed this run.</Text>
+            <Text style={styles.noBuffs}>No perks were used this run.</Text>
           ) : (
             <>
               <View style={styles.buffList}>

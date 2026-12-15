@@ -194,7 +194,7 @@ export function otherUnlocksBetween(fromLevel: number, toLevel: number): Omit<La
   return out;
 }
 
-export function notorietyLadder(currentLevel: number): LadderRung[] {
+export function notorietyLadder(currentLevel: number, hideoutOwned: boolean): LadderRung[] {
   const lastMilestone = Math.max(...RANKS.map(r => r.level), ...LOCATIONS.map(l => l.notorietyLevel));
   const top = Math.max(lastMilestone, currentLevel + 1);
   const rungs: LadderRung[] = [];
@@ -204,9 +204,17 @@ export function notorietyLadder(currentLevel: number): LadderRung[] {
     const rank = RANKS.find(r => r.level === level && r.level > 1);
     if (rank) milestones.push({ kind: 'rank', revealed: reached, label: reached ? rank.title : null });
     for (const id of locationsUnlockedAt(level)) {
-      const name = LOCATIONS.find(l => l.id === id)!.name;
+      const location = LOCATIONS.find(l => l.id === id)!;
+      const name = location.name;
       const comingSoon = !isLocationReleased(id);
-      milestones.push({ kind: 'location', revealed: reached, label: reached ? name : null, ...(comingSoon && { comingSoon }) });
+      const needsHideout = reached && !comingSoon && !!location.needsHideout && !hideoutOwned;
+      milestones.push({
+        kind: 'location',
+        revealed: reached,
+        label: reached ? name : null,
+        ...(comingSoon && { comingSoon }),
+        ...(needsHideout && { needsHideout }),
+      });
     }
     for (const m of otherUnlocksAt(level)) {
       milestones.push({ kind: m.kind, revealed: reached, label: reached ? m.label : null });

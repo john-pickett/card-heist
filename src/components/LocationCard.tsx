@@ -7,6 +7,7 @@ import { HeistTip } from '../types/tip';
 import { JobModifier } from '../types/jobModifier';
 import { BANKROLL_PAYOUT_MULTIPLIER, BANKROLL_XP_BONUS } from '../constants/bankrollBalance';
 import { rankTitle } from '../utils/notoriety';
+import { hideoutPrice } from '../utils/crewRules';
 import { isLocationReleased } from '../constants/release';
 import theme from '../theme';
 
@@ -18,6 +19,8 @@ interface Props {
   // A tip rolled for the heist after next, shown with the Planning Room's Casing Reports
   upcomingTip?: HeistTip | null;
   onPress?: () => void;
+  // Where a card that needs the Hideout leads
+  onOpenHideout?: () => void;
   // Shown in place of the games line (tonight's Mint job)
   jobPanel?: React.ReactNode;
   bankroll?: BankrollOption;
@@ -39,9 +42,10 @@ function gamesLine(location: HeistLocation): string {
   return [act1[0], act2[0], act3[0]].map(v => VARIANT_NAMES[v]).join(' · ');
 }
 
-export function LocationCard({ location, status, canAfford, tip, upcomingTip, onPress, jobPanel, bankroll }: Props) {
+export function LocationCard({ location, status, canAfford, tip, upcomingTip, onPress, onOpenHideout, jobPanel, bankroll }: Props) {
   const accent = theme.locationAccents[location.id];
-  const selectable = status === 'open' && canAfford && !!onPress;
+  const needsHideout = status === 'needs-hideout';
+  const press = needsHideout ? onOpenHideout : status === 'open' && canAfford ? onPress : undefined;
   const heldBack = !isLocationReleased(location.id);
   const risk = '★'.repeat(location.riskStars) + '☆'.repeat(MAX_RISK - location.riskStars);
 
@@ -51,6 +55,8 @@ export function LocationCard({ location, status, canAfford, tip, upcomingTip, on
       ? `Unlocks at Notoriety ${location.notorietyLevel} · ${rankTitle(location.notorietyLevel)}`
       : status === 'coming-soon'
         ? 'Scouted. The crew is still planning this one.'
+        : needsHideout
+          ? `The Notary won't send you here without a Hideout. Yours for ${hideoutPrice().toLocaleString()} gold ›`
         : !canAfford
           ? bankroll?.on
             ? `Need ${(location.entryFee + bankroll.stake).toLocaleString()} gold for the Notary's fee and the stake`
@@ -60,8 +66,8 @@ export function LocationCard({ location, status, canAfford, tip, upcomingTip, on
   return (
     <TouchableOpacity
       style={[styles.card, { borderLeftColor: accent }, status !== 'open' && styles.cardDim, tip && styles.cardTipped]}
-      onPress={onPress}
-      disabled={!selectable}
+      onPress={press}
+      disabled={!press}
       activeOpacity={0.85}
     >
       <View style={styles.header}>

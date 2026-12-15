@@ -13,7 +13,8 @@ import { useSettingsStore } from '../store/settingsStore';
 import { ChapterRef, seenChapters } from '../utils/chapters';
 import { crewStory } from '../utils/crewIntros';
 import { mintEscapes } from '../utils/mintJob';
-import { CrewLetterScreen } from './CrewLetterScreen';
+import { CREW_LETTER, HIDEOUT_LETTER } from '../constants/notaryLetters';
+import { NotaryLetterScreen } from './NotaryLetterScreen';
 import { BlackMarketIntroScreen } from './BlackMarketIntroScreen';
 import { CallingCardScreen } from './CallingCardScreen';
 import { CrewIntroScreen } from './CrewIntroScreen';
@@ -71,7 +72,9 @@ function ChapterReplay({ chapter, onClose }: { chapter: ChapterRef; onClose: () 
     case 'last-page':
       return <LastPageScreen onContinue={onClose} continueLabel="Close" />;
     case 'crew-letter':
-      return <CrewLetterScreen onContinue={onClose} continueLabel="Close" />;
+      return <NotaryLetterScreen letter={CREW_LETTER} onContinue={onClose} continueLabel="Close" />;
+    case 'hideout-letter':
+      return <NotaryLetterScreen letter={HIDEOUT_LETTER} onContinue={onClose} continueLabel="Close" />;
     case 'crew':
       return (
         <CrewIntroScreen
@@ -96,6 +99,7 @@ export function LedgerScreen({ onBack }: Props) {
   const hideoutIntroSeen = useSettingsStore(s => s.hideoutIntroSeen);
   const blackMarketIntroSeen = useSettingsStore(s => s.blackMarketIntroSeen);
   const crewLetterSeen = useSettingsStore(s => s.crewLetterSeen);
+  const hideoutLetterSeen = useSettingsStore(s => s.hideoutLetterSeen);
   const crewIntrosSeen = useCrewStore(s => s.introsSeen);
   const hiredIds = useCrewStore(s => s.unlockedIds);
 
@@ -105,7 +109,7 @@ export function LedgerScreen({ onBack }: Props) {
 
   const escapes = records.filter(r => r.won).length;
   const marks = mintEscapes(records);
-  const chapters = seenChapters({ callingCardSeen, hideoutIntroSeen, blackMarketIntroSeen, locationIntrosSeen, lastPageSeen, crewLetterSeen, crewIntrosSeen, hiredIds });
+  const chapters = seenChapters({ callingCardSeen, hideoutIntroSeen, blackMarketIntroSeen, locationIntrosSeen, lastPageSeen, crewLetterSeen, hideoutLetterSeen, crewIntrosSeen, hiredIds });
 
   return (
     <View style={styles.screen}>

@@ -1,14 +1,15 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { CREW_LETTER } from '../constants/crewLetter';
+import { NotaryLetter } from '../constants/notaryLetters';
 import theme from '../theme';
 
 interface Props {
+  letter: NotaryLetter;
   onContinue: () => void;
-  continueLabel?: string;
+  continueLabel: string;
 }
 
-export function CrewLetterScreen({ onContinue, continueLabel = 'See the Crew' }: Props) {
+export function NotaryLetterScreen({ letter, onContinue, continueLabel }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -16,12 +17,12 @@ export function CrewLetterScreen({ onContinue, continueLabel = 'See the Crew' }:
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.title}>{CREW_LETTER.title}</Text>
-        <Text style={styles.subtitle}>{CREW_LETTER.subtitle}</Text>
+        <Text style={styles.title}>{letter.title}</Text>
+        <Text style={styles.subtitle}>{letter.subtitle}</Text>
 
         <View style={styles.storyCard}>
-          <Text style={styles.storyLead}>{CREW_LETTER.lead}</Text>
-          {CREW_LETTER.paragraphs.map(text => (
+          <Text style={styles.storyLead}>{letter.lead}</Text>
+          {letter.paragraphs.map(text => (
             <Text key={text} style={styles.storyText}>{text}</Text>
           ))}
         </View>

@@ -5,7 +5,7 @@ import { LAST_PAGE } from '../constants/lastPage';
 import { LOCATION_STORIES } from '../constants/locationStories';
 import { CrewMemberId } from '../types/crew';
 import { LocationId } from '../types/location';
-import { CREW_LETTER } from '../constants/crewLetter';
+import { CREW_LETTER, HIDEOUT_LETTER } from '../constants/notaryLetters';
 import { crewStory } from './crewIntros';
 import { CREW_HIRE_LEVEL, crewMeetLevel, HIDEOUT_LEVEL } from './crewRules';
 
@@ -16,6 +16,7 @@ export type ChapterRef =
   | { kind: 'location'; id: LocationId }
   | { kind: 'last-page' }
   | { kind: 'crew-letter' }
+  | { kind: 'hideout-letter' }
   | { kind: 'crew'; id: CrewMemberId };
 
 export interface ChapterEntry {
@@ -32,6 +33,7 @@ export interface StoriesSeen {
   locationIntrosSeen: LocationId[];
   lastPageSeen: boolean;
   crewLetterSeen: boolean;
+  hideoutLetterSeen: boolean;
   crewIntrosSeen: CrewMemberId[];
   // Oldest hire first
   hiredIds: CrewMemberId[];
@@ -61,6 +63,10 @@ export function seenChapters(seen: StoriesSeen): ChapterEntry[] {
   }
   if (seen.crewLetterSeen) {
     out.push({ key: 'crew-letter', title: 'The Crew', subtitle: CREW_LETTER.subtitle, ref: { kind: 'crew-letter' }, level: CREW_HIRE_LEVEL, order: 0 });
+  }
+  if (seen.hideoutLetterSeen) {
+    // Just before the Casino's own chapter
+    out.push({ key: 'hideout-letter', title: 'A Bigger Room', subtitle: HIDEOUT_LETTER.subtitle, ref: { kind: 'hideout-letter' }, level: getLocation('casino').notorietyLevel, order: -1 });
   }
   for (const id of seen.crewIntrosSeen) {
     // Older saves could see a story before hiring; it has no introducer until they do

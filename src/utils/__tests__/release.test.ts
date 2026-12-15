@@ -15,9 +15,9 @@ const jewelItem = MARKET_ITEMS.find(i => i.variants.length === 1 && i.variants[0
 describe('this release', () => {
   beforeEach(restoreRelease);
 
-  test('holds back every gold sink; only the Practice Table and the Ledger in the Hideout ship', () => {
+  test('ships the Hideout Rooms and the Trophy Room; Bankrolled jobs and location perk prices are held back', () => {
     const on = Object.entries(RELEASE_FEATURES).filter(([, released]) => released).map(([id]) => id);
-    expect(on.sort()).toEqual(['ledgerInHideout', 'practiceTable']);
+    expect(on.sort()).toEqual(['hideoutRooms', 'ledgerInHideout', 'practiceTable', 'trophyRoom']);
   });
 
   describe('the Hideout', () => {
@@ -38,35 +38,17 @@ describe('this release', () => {
     });
   });
 
-  describe('Hideout Rooms', () => {
-    test('never open and never count as built, so their effects stay off', () => {
-      expect(roomOpen('workshop', 20)).toBe(false);
-      expect(roomTier(allRooms, 'bunk-room')).toBe(0);
-      expect(crewShift(allRooms)).toEqual({ maxCrew: 2, maxStreak: 2, restHeists: 2 });
-    });
-
-    test('crew gear can be neither bought nor used', () => {
-      expect(canBuyGear({ tiers: allRooms, ownedGear: [], hiredCrew: ['bishop'], id: 'signet-ring' })).toBe(false);
-      expect(gearOnJob(['signet-ring'], ['bishop'], 'signet-ring')).toBe(false);
-    });
-
-    test('work as built in the full game', () => {
-      releaseFullGame();
-      expect(roomTier(allRooms, 'bunk-room')).toBe(3);
-      expect(gearOnJob(['signet-ring'], ['bishop'], 'signet-ring')).toBe(true);
-    });
+  test('Hideout Rooms and crew gear work as built', () => {
+    expect(roomOpen('workshop', 3)).toBe(true);
+    expect(roomTier(allRooms, 'bunk-room')).toBe(3);
+    expect(crewShift(allRooms)).toEqual({ maxCrew: 3, maxStreak: 3, restHeists: 1 });
+    expect(canBuyGear({ tiers: allRooms, ownedGear: [], hiredCrew: ['bishop'], id: 'signet-ring' })).toBe(true);
+    expect(gearOnJob(['signet-ring'], ['bishop'], 'signet-ring')).toBe(true);
   });
 
-  describe('the Trophy Room', () => {
-    test('sells nothing', () => {
-      expect(canBuyTrophy('jewelry', [], [jewelryWin])).toBe(false);
-      expect(cosmeticsForSale({ trophies: [], cardBacks: [], records: [jewelryWin] })).toEqual([]);
-    });
-
-    test('sells trophies and card backs in the full game', () => {
-      releaseFullGame();
-      expect(cosmeticsForSale({ trophies: [], cardBacks: [], records: [jewelryWin] }).length).toBeGreaterThan(0);
-    });
+  test('the Trophy Room sells trophies and card backs', () => {
+    expect(canBuyTrophy('jewelry', [], [jewelryWin])).toBe(true);
+    expect(cosmeticsForSale({ trophies: [], cardBacks: [], records: [jewelryWin] }).length).toBeGreaterThan(0);
   });
 
   describe('perk prices', () => {
@@ -91,7 +73,7 @@ describe('the Hideout chapter', () => {
   beforeEach(restoreRelease);
 
   test('reads as an offer in every release', () => {
-    const seen = { callingCardSeen: false, hideoutIntroSeen: true, blackMarketIntroSeen: false, locationIntrosSeen: [], lastPageSeen: false, crewLetterSeen: false, crewIntrosSeen: [], hiredIds: [] };
+    const seen = { callingCardSeen: false, hideoutIntroSeen: true, blackMarketIntroSeen: false, locationIntrosSeen: [], lastPageSeen: false, crewLetterSeen: false, hideoutLetterSeen: false, crewIntrosSeen: [], hiredIds: [] };
     expect(seenChapters(seen).find(c => c.key === 'hideout')?.subtitle).toBe('An offer from N.');
     releaseFullGame();
     expect(seenChapters(seen).find(c => c.key === 'hideout')?.subtitle).toBe('An offer from N.');

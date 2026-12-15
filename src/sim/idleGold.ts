@@ -28,7 +28,7 @@ export interface AccountSnapshot {
 export function purchasePricesOnOffer(a: Omit<AccountSnapshot, 'bankedGold'>, includeCosmetics = true): number[] {
   if (!hideoutOpen(a.level)) return [];
   if (!a.hideoutOwned) return [hideoutPrice()];
-  const crew = crewMembers.filter(m => crewMet(m, a.level) && !a.hiredCrew.includes(m.id)).map(m => m.cost);
+  const crew = crewMembers.filter(m => crewMet(m, a.level, a.hideoutOwned) && !a.hiredCrew.includes(m.id)).map(m => m.cost);
   const rooms = HIDEOUT_ROOMS.filter(r => roomOpen(r.id, a.level)).flatMap(r => {
     const tier = nextRoomTier(a.roomTiers, r.id);
     return tier ? [tier.cost] : [];

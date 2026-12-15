@@ -1,14 +1,15 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { WHATS_NEW } from '../constants/whatsNew';
+import { WHATS_NEW, WhatsNewItem } from '../constants/whatsNew';
 import theme from '../theme';
 
 interface Props {
+  items: WhatsNewItem[];
   onContinue: () => void;
   continueLabel?: string;
 }
 
-export function WhatsNewScreen({ onContinue, continueLabel = 'Back to Work' }: Props) {
+export function WhatsNewScreen({ items, onContinue, continueLabel = 'Back to Work' }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -19,7 +20,7 @@ export function WhatsNewScreen({ onContinue, continueLabel = 'Back to Work' }: P
         <Text style={styles.title}>{WHATS_NEW.title}</Text>
         <Text style={styles.subtitle}>{WHATS_NEW.subtitle}</Text>
 
-        {WHATS_NEW.items.map(item => (
+        {items.map(item => (
           <View key={item.heading} style={styles.storyCard}>
             <Text style={styles.storyLead}>{item.heading}</Text>
             <Text style={styles.storyText}>{item.text}</Text>

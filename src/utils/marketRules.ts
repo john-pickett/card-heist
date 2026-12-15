@@ -4,9 +4,10 @@ import { GameVariantId, MarketItemDefinition, MarketTierId } from '../types/mark
 import { ActVariants, LocationId } from '../types/location';
 import { featureReleased } from '../constants/release';
 
+// Assumes the Hideout: perks are offered only for a run already at an open location, or by the Workshop inside it
 export function playableVariants(notorietyLevel: number): Set<GameVariantId> {
   const out = new Set<GameVariantId>();
-  for (const id of openLocations(notorietyLevel)) poolOf(id).forEach(v => out.add(v));
+  for (const id of openLocations(notorietyLevel, true)) poolOf(id).forEach(v => out.add(v));
   return out;
 }
 

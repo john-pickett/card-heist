@@ -6,16 +6,17 @@ import theme from '../theme';
 
 interface Props {
   onSelect: (id: LocationId, bankrolled: boolean) => void;
+  onOpenHideout: () => void;
   onBack: () => void;
 }
 
-export function JobBoardScreen({ onSelect, onBack }: Props) {
+export function JobBoardScreen({ onSelect, onOpenHideout, onBack }: Props) {
   return (
     <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={styles.title}>JOB BOARD</Text>
         <Text style={styles.subtitle}>Pick tonight's target.</Text>
-        <JobBoardList onSelect={onSelect} />
+        <JobBoardList onSelect={onSelect} onOpenHideout={onOpenHideout} />
       </ScrollView>
       <View style={styles.footer}>
         <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.85}>

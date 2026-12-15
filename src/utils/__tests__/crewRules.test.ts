@@ -45,16 +45,16 @@ describe('crewRules', () => {
 
   test('every regular crew member is for hire from the Notary\'s letter on', () => {
     for (const m of crewMembers.filter(c => !c.locationId)) {
-      expect(crewMet(m, CREW_HIRE_LEVEL - 1)).toBe(false);
-      expect(crewMet(m, CREW_HIRE_LEVEL)).toBe(true);
+      expect(crewMet(m, CREW_HIRE_LEVEL - 1, true)).toBe(false);
+      expect(crewMet(m, CREW_HIRE_LEVEL, true)).toBe(true);
     }
   });
 
   test('specialists wait for the letter even when their location opened earlier', () => {
     expect(getLocation('jewelry').notorietyLevel).toBeLessThan(CREW_HIRE_LEVEL);
     expect(crewMeetLevel(magpie)).toBe(CREW_HIRE_LEVEL);
-    expect(crewMet(magpie, 7)).toBe(false);
-    expect(crewMet(magpie, 8)).toBe(true);
+    expect(crewMet(magpie, 7, true)).toBe(false);
+    expect(crewMet(magpie, 8, true)).toBe(true);
   });
 
   test('specialists from a later location wait for it to be scouted', () => {
@@ -63,15 +63,22 @@ describe('crewRules', () => {
     for (const l of LOCATIONS) expect(l.notorietyLevel === 1 || l.notorietyLevel !== CREW_HIRE_LEVEL).toBe(true);
   });
 
+  test('Casino specialists wait for the Hideout; Jewelers specialists do not', () => {
+    const velvet = crewMembers.find(m => m.id === 'velvet')!;
+    expect(crewMet(velvet, 12, false)).toBe(false);
+    expect(crewMet(velvet, 12, true)).toBe(true);
+    expect(crewMet(magpie, 12, false)).toBe(true);
+  });
+
   test('every specialist without art still has a nickname for its placeholder', () => {
     for (const m of crewMembers.filter(c => !c.imageSource)) expect(m.nickname.length).toBeGreaterThan(0);
   });
 
   test('every crew member this release can hire has a story', () => {
     restoreRelease();
-    const hireable = crewMembers.filter(m => crewMet(m, 99));
+    const hireable = crewMembers.filter(m => crewMet(m, 99, true));
     releaseFullGame();
-    expect(hireable.map(m => m.id)).toEqual(expect.arrayContaining(['magpie', 'morrow', 'spider']));
+    expect(hireable.map(m => m.id)).toEqual(expect.arrayContaining(['magpie', 'morrow', 'spider', 'velvet', 'whisper', 'wheels']));
     for (const m of hireable) expect(CREW_STORIES[m.id]).toBeDefined();
   });
 
@@ -95,20 +102,20 @@ describe('hideoutOpen', () => {
 });
 
 describe('crewMet with held-back locations', () => {
-  const velvet = crewMembers.find(m => m.id === 'velvet')!;
+  const lacey = crewMembers.find(m => m.id === 'lacey')!;
 
   beforeEach(restoreRelease);
 
   test('specialists from a held-back location are never met', () => {
-    expect(crewMet(velvet, 30)).toBe(false);
-    expect(crewMet(magpie, 8)).toBe(true);
-    expect(crewMet(bishop, 8)).toBe(true);
+    expect(crewMet(lacey, 30, true)).toBe(false);
+    expect(crewMet(magpie, 8, true)).toBe(true);
+    expect(crewMet(bishop, 8, true)).toBe(true);
   });
 
   test('they are met at their location\'s level once it is released', () => {
     releaseFullGame();
-    expect(crewMet(velvet, 11)).toBe(false);
-    expect(crewMet(velvet, 12)).toBe(true);
+    expect(crewMet(lacey, 17, true)).toBe(false);
+    expect(crewMet(lacey, 18, true)).toBe(true);
   });
 });
 
@@ -116,11 +123,11 @@ describe('crewOnRoster', () => {
   const fingers = crewMembers.find(m => m.id === 'fingers')!;
 
   test('crew hired before the ladder keep their seat below their meet level', () => {
-    expect(crewOnRoster(fingers, 2, ['fingers'])).toBe(true);
+    expect(crewOnRoster(fingers, 2, true, ['fingers'])).toBe(true);
   });
 
   test('crew not hired wait for their level', () => {
-    expect(crewOnRoster(fingers, 2, [])).toBe(false);
-    expect(crewOnRoster(fingers, crewMeetLevel(fingers), [])).toBe(true);
+    expect(crewOnRoster(fingers, 2, true, [])).toBe(false);
+    expect(crewOnRoster(fingers, crewMeetLevel(fingers), true, [])).toBe(true);
   });
 });

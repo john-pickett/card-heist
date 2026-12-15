@@ -7,9 +7,9 @@ export const HIDEOUT_ROOMS: HideoutRoom[] = [
     flavor: 'A bench, a vise and a fence who knows your order before you do.',
     notorietyLevel: 3,
     tiers: [
-      { name: 'Bench', effect: 'Buy any item in a 5-pack for the price of 4.', cost: __DEV__ ? 1 : 5_000 },
-      { name: 'Supplier', effect: 'After every heist, one free item that works in a game you can play.', cost: __DEV__ ? 1 : 15_000 },
-      { name: 'Salvage', effect: 'Each item used in a won heist has a 1 in 4 chance to come back.', cost: __DEV__ ? 1 : 50_000 },
+      { name: 'Bench', effect: 'Buy any perk the Notary offers in a 5-pack for the price of 4.', cost: __DEV__ ? 1 : 5_000 },
+      { name: 'Supplier', effect: 'After every heist, one free perk that works in a game you can play.', cost: __DEV__ ? 1 : 15_000 },
+      { name: 'Salvage', effect: 'Each perk used in a won heist has a 1 in 4 chance to come back.', cost: __DEV__ ? 1 : 50_000 },
     ],
   },
   {

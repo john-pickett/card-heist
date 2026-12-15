@@ -32,6 +32,8 @@ export interface LadderMilestone {
   label: string | null;
   // A location reached on the ladder but held back from this release
   comingSoon?: boolean;
+  // A location reached on the ladder that still waits for the Hideout
+  needsHideout?: boolean;
 }
 
 export interface LadderRung {
