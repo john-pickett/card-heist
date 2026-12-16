@@ -23,12 +23,13 @@ function firstMatching(deck: JewelCard[], count: number): JewelCard[] | null {
 }
 
 // Deals a hand holding at least a pair, often three of a kind, then fills it from the top of the deck
+// The matched cards are the first of their rank, so the rest is reshuffled or the others would sit too deep to draw
 function dealCase(deck: JewelCard[]): { cards: JewelCard[]; rest: JewelCard[] } {
   const wantsTrips = Math.random() < JEWEL_TRIPS_DEAL_CHANCE;
   const matched = (wantsTrips ? firstMatching(deck, 3) : null) ?? firstMatching(deck, 2) ?? [];
   const others = deck.filter(c => !matched.includes(c));
   const fillers = JEWEL_HAND_SIZE - matched.length;
-  return { cards: shuffleDeck([...matched, ...others.slice(0, fillers)]), rest: others.slice(fillers) };
+  return { cards: shuffleDeck([...matched, ...others.slice(0, fillers)]), rest: shuffleDeck(others.slice(fillers)) };
 }
 
 export function scoreCase(hand: JewelCard[], pasteSwap: boolean, deadlock: boolean, appraiser = false): Pick<JewelCase, 'result' | 'nearMissPaid' | 'gold'> {

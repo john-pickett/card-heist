@@ -72,6 +72,23 @@ describe('jewelCasesStore', () => {
     expect(trips / dealt).toBeGreaterThan(0.5);
   });
 
+  test('the fourth of a kind is as likely to be on top of the deck as any other card', () => {
+    let trips = 0;
+    let onTop = 0;
+    for (let i = 0; i < 4000; i++) {
+      useJewelCasesStore.getState().initGame([]);
+      const { cases, deck } = useJewelCasesStore.getState();
+      const ranks = cases[0].hand.map(c => c.card.rank);
+      const rank = ranks.find(r => ranks.filter(x => x === r).length === 3);
+      if (!rank) continue;
+      trips++;
+      if (deck.slice(0, 2).some(c => c.card.rank === rank)) onTop++;
+    }
+    // Two draws from the 47 cards left: 2/47, about 4.3%
+    expect(onTop / trips).toBeGreaterThan(0.025);
+    expect(onTop / trips).toBeLessThan(0.065);
+  });
+
   test('Paste Swap applies and is used up when selected and owned', () => {
     useInventoryStore.setState({ items: [{ itemId: 'paste-swap', quantity: 1 }] });
     s().initGame(['paste-swap']);
