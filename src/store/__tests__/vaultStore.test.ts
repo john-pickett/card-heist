@@ -1,4 +1,5 @@
 import { Card, Rank, Suit } from '../../types/card';
+import { VAULT_LUCK_STARTS_AFTER } from '../../constants/vaultBalance';
 import { Vault } from '../../types/vault';
 import { useReckoningStore } from '../vaultStore';
 import { useInventoryStore } from '../inventoryStore';
@@ -41,6 +42,8 @@ function resetStore(overrides: Partial<ReturnType<typeof useReckoningStore.getSt
     deadlockActive: false,
     wrenchReady: false,
     allInActive: false,
+    luckyFlips: [],
+    flips: 0,
     ...overrides,
   });
 }
@@ -49,6 +52,34 @@ describe('vaultStore', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
     resetStore();
+  });
+
+  test('a lucky flip brings up a card that finishes an open vault', () => {
+    const deck = [makeCard('2', 'a'), makeCard('3', 'b'), makeCard('9', 'c'), makeCard('4', 'd')];
+    resetStore({ phase: 'dealing', deck, luckyFlips: [true], vaults: [{ ...makeVault(0, 13), sum: 4 }, { ...makeVault(1, 18), isStood: true }, { ...makeVault(2, 21), isStood: true }] });
+    useReckoningStore.getState().flipCard();
+    expect(useReckoningStore.getState().currentCard?.rank).toBe('9');
+    expect(useReckoningStore.getState().deck.map(c => c.rank)).toEqual(['3', '2', '4']);
+    expect(useReckoningStore.getState().flips).toBe(1);
+  });
+
+  test('an ordinary flip, or one nothing can finish, takes the top card', () => {
+    const deck = [makeCard('2', 'a'), makeCard('9', 'b')];
+    const vaults = [{ ...makeVault(0, 13), sum: 4 }, { ...makeVault(1, 18), isStood: true }, { ...makeVault(2, 21), isStood: true }];
+    resetStore({ phase: 'dealing', deck, luckyFlips: [false], vaults });
+    useReckoningStore.getState().flipCard();
+    expect(useReckoningStore.getState().currentCard?.rank).toBe('2');
+    resetStore({ phase: 'dealing', deck, luckyFlips: [true], vaults: [{ ...makeVault(0, 13), sum: 1 }, vaults[1], vaults[2]] });
+    useReckoningStore.getState().flipCard();
+    expect(useReckoningStore.getState().currentCard?.rank).toBe('2');
+  });
+
+  test('luck never touches the cards Blueprints show', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    useReckoningStore.getState().initGame();
+    const { luckyFlips } = useReckoningStore.getState();
+    expect(luckyFlips.slice(0, VAULT_LUCK_STARTS_AFTER)).toEqual([false, false, false]);
+    expect(luckyFlips.slice(VAULT_LUCK_STARTS_AFTER).every(Boolean)).toBe(true);
   });
 
   test('initGame resets counters and creates a fresh dealing state', () => {

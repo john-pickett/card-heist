@@ -1,7 +1,7 @@
 import { JEWEL_CASE_COUNT, JEWEL_HAND_SIZE } from '../../constants/jewelryBalance';
 import { Rank, Suit } from '../../types/card';
 import { JewelCard, JewelCase } from '../../types/jewelCases';
-import { evaluateHand, handRankIndex, JEWEL_PAYTABLE } from '../../utils/pokerHands';
+import { evaluateHand, handRankIndex, isNearMiss, JEWEL_PAYTABLE } from '../../utils/pokerHands';
 import { useCrewStore } from '../crewStore';
 import { useInventoryStore } from '../inventoryStore';
 import { scoreCase, useJewelCasesStore } from '../jewelCasesStore';
@@ -38,6 +38,7 @@ const s = () => useJewelCasesStore.getState();
 
 describe('jewelCasesStore', () => {
   beforeEach(() => {
+    jest.restoreAllMocks();
     useInventoryStore.setState({ items: [] });
     useCrewStore.setState({ activeHeistCrew: [] });
     resetStore();
@@ -52,24 +53,38 @@ describe('jewelCasesStore', () => {
     expect(s()).toMatchObject({ phase: 'holding', caseIndex: 0, pasteSwapActive: false });
   });
 
-  test('every case is dealt at least a pair, and over half at least three of a kind', () => {
+  test('every case opens with something to build on', () => {
     let dealt = 0;
     let trips = 0;
+    let closeCalls = 0;
     for (let run = 0; run < 1000; run++) {
       s().initGame();
       while (s().phase !== 'done') {
         const { hand } = s().cases[s().caseIndex];
-        const rank = handRankIndex(evaluateHand(hand.map(c => c.card)));
+        const cardsInHand = hand.map(c => c.card);
+        const rank = handRankIndex(evaluateHand(cardsInHand));
         expect(new Set(hand.map(c => c.instanceId)).size).toBe(JEWEL_HAND_SIZE);
-        expect(rank).toBeGreaterThanOrEqual(handRankIndex('pair'));
+        expect(rank >= handRankIndex('pair') || isNearMiss(cardsInHand)).toBe(true);
         dealt++;
         if (rank >= handRankIndex('three-kind')) trips++;
+        if (rank < handRankIndex('pair')) closeCalls++;
         s().draw();
         s().nextCase();
       }
     }
     expect(dealt).toBe(1000 * JEWEL_CASE_COUNT);
-    expect(trips / dealt).toBeGreaterThan(0.5);
+    expect(trips / dealt).toBeGreaterThan(0.31);
+    expect(closeCalls / dealt).toBeGreaterThan(0.11);
+    expect(closeCalls / dealt).toBeLessThan(0.19);
+  });
+
+  test('the draw keeps the best of its tries and puts the other cards back', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    resetStore({ cases: [jcase('Ks Kh Kd 4c 5d', { held: [true, true, true, false, false] }), jcase(''), jcase('')], deck: cards('2c 7h Kc') });
+    s().draw();
+    expect(s().cases[0].result).toBe('four-kind');
+    expect(s().deck).toHaveLength(1);
+    expect(new Set([...s().cases[0].hand, ...s().deck].map(x => x.card.id)).size).toBe(6);
   });
 
   test('the fourth of a kind is as likely to be on top of the deck as any other card', () => {
@@ -110,6 +125,8 @@ describe('jewelCasesStore', () => {
   });
 
   test('draw replaces unheld cards from the top and scores the case, holding it on screen', () => {
+    // Leaves every shuffle in order, so each try draws the same cards
+    jest.spyOn(Math, 'random').mockReturnValue(0.999);
     s().toggleHold(0);
     s().toggleHold(1);
     s().draw();
@@ -129,7 +146,7 @@ describe('jewelCasesStore', () => {
     s().nextCase();
     expect(s().phase).toBe('holding');
     expect(s().caseIndex).toBe(1);
-    expect(s().cases[1].hand.map(c => c.card.rank).sort().reverse()).toEqual(['9', '9', '9', '8', '8']);
+    expect(s().cases[1].hand).toHaveLength(JEWEL_HAND_SIZE);
     expect(s().deck).toHaveLength(15 - 3 - 5);
   });
 

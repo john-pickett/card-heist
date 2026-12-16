@@ -1,6 +1,7 @@
 import {
   ROOFTOP_ALERT_THRESHOLD,
   ROOFTOP_HAND_SIZE,
+  ROOFTOP_MIN_PLAYABLE,
   ROOFTOP_PLAYER_START,
   ROOFTOP_POLICE_START,
 } from '../../constants/jewelryBalance';
@@ -71,6 +72,14 @@ describe('rooftopStore', () => {
     useInventoryStore.setState({ items: [] });
     useCrewStore.setState({ activeHeistCrew: [] });
     resetStore();
+  });
+
+  test('the opening hand always holds several cards that play on the starter', () => {
+    for (let i = 0; i < 100; i++) {
+      s().initGame();
+      const starter = s().discard[0].card;
+      expect(s().playerHand.filter(x => canPlayOn(x.card, starter, starter.suit)).length).toBeGreaterThanOrEqual(ROOFTOP_MIN_PLAYABLE);
+    }
   });
 
   test('initGame deals two hands and a non-8 starter', () => {

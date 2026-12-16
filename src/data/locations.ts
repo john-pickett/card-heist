@@ -72,7 +72,7 @@ export const LOCATIONS: HeistLocation[] = [
     name: 'The Golden Meridian',
     notorietyLevel: 12,
     entryFee: 1_000,
-    payoutMultiplier: 2.5,
+    payoutMultiplier: 2.75,
     riskStars: 3,
     needsHideout: true,
     tagline: "Vivian Crane's floor. A thousand cameras and a cage full of markers.",

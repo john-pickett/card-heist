@@ -145,20 +145,20 @@ describe('marketRules', () => {
     test("an item costs its location's multiplier", () => {
       expect(itemPriceMultiplier({ variants: ['crack-the-vaults'] })).toBe(1);
       expect(itemPriceMultiplier({ variants: ['jewel-cases'] })).toBe(1.6);
-      expect(itemPriceMultiplier({ variants: ['tumblers'] })).toBe(2.5);
+      expect(itemPriceMultiplier({ variants: ['tumblers'] })).toBe(2.75);
       expect(itemPriceMultiplier({ variants: ['combination'] })).toBe(4);
     });
 
     test('an item for several locations costs the cheapest one', () => {
-      expect(itemPriceMultiplier({ variants: ['tumblers', 'combination'] })).toBe(2.5);
+      expect(itemPriceMultiplier({ variants: ['tumblers', 'combination'] })).toBe(2.75);
       expect(itemPriceMultiplier({ variants: ['escape', 'sewer-tunnels'] })).toBe(1);
     });
 
     test('matches the design table, rounded to 25', () => {
       const games = ['crack-the-vaults', 'jewel-cases', 'tumblers', 'combination'];
-      expect(games.map(g => perkPrice(at(g, 50)))).toEqual([50, 75, 125, 200]);
-      expect(games.map(g => perkPrice(at(g, 150)))).toEqual([150, 250, 375, 600]);
-      expect(games.map(g => perkPrice(at(g, 650)))).toEqual([650, 1050, 1625, 2600]);
+      expect(games.map(g => perkPrice(at(g, 50)))).toEqual([50, 75, 150, 200]);
+      expect(games.map(g => perkPrice(at(g, 150)))).toEqual([150, 250, 425, 600]);
+      expect(games.map(g => perkPrice(at(g, 650)))).toEqual([650, 1050, 1800, 2600]);
     });
 
     test('never drops below the rounding step', () => {

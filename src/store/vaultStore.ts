@@ -6,6 +6,7 @@ import { Card, Rank } from '../types/card';
 import { useInventoryStore } from './inventoryStore';
 import { useCrewStore } from './crewStore';
 import { gearActive } from './hideoutStore';
+import { VAULT_LUCK_STARTS_AFTER, VAULT_LUCKY_FLIP_CHANCE } from '../constants/vaultBalance';
 import { bustThreshold, isInExactZone, vaultGold } from '../utils/vaultRules';
 import {
   AceValue,
@@ -50,6 +51,20 @@ function nextInstanceId(): string {
   return `rec-${++instanceCounter}`;
 }
 
+// A lucky flip brings up a card that finishes an open vault, swapped up from deeper in the deck
+function luckyDeck({ deck, vaults, fuzzyMathActive, deadlockActive }: ReckoningState): Card[] {
+  const open = vaults.filter(v => !isTerminal(v));
+  const finishes = (card: Card) => {
+    const values = card.rank === 'A' ? [1, 11] : [cardValue(card.rank)];
+    return open.some(v => values.some(value => isInExactZone(v.sum + value, v.target, { fuzzyMathActive, deadlockActive })));
+  };
+  const found = deck.findIndex(finishes);
+  if (found <= 0) return deck;
+  const lucky = [...deck];
+  [lucky[0], lucky[found]] = [lucky[found], lucky[0]];
+  return lucky;
+}
+
 type ReckoningStore = ReckoningState & ReckoningActions;
 
 export const useReckoningStore = create<ReckoningStore>((set, get) => ({
@@ -69,6 +84,8 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
   deadlockActive: false,
   wrenchReady: false,
   allInActive: false,
+  luckyFlips: [],
+  flips: 0,
 
   initGame: (selectedPerkIds = []) => {
     const inventoryItems = useInventoryStore.getState().items;
@@ -107,6 +124,8 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       deadlockActive: hasDeadlock,
       wrenchReady: hasDeadlock && gearActive('tension-wrench', useCrewStore.getState().activeHeistCrew),
       allInActive: hasAllIn,
+      luckyFlips: shuffled.map((_, i) => i >= VAULT_LUCK_STARTS_AFTER && Math.random() < VAULT_LUCKY_FLIP_CHANCE),
+      flips: 0,
     });
   },
 
@@ -145,19 +164,22 @@ export const useReckoningStore = create<ReckoningStore>((set, get) => ({
       deadlockActive: false,
       wrenchReady: false,
       allInActive: false,
+      luckyFlips: [],
+      flips: 0,
     });
   },
 
   flipCard: () => {
-    const { deck, phase } = get();
+    const { deck, phase, luckyFlips, flips } = get();
     if (phase !== 'dealing' || deck.length === 0) return;
 
-    const [card, ...rest] = deck;
+    const [card, ...rest] = luckyFlips[flips] ? luckyDeck(get()) : deck;
     const instanceId = nextInstanceId();
     set({
       deck: rest,
       currentCard: card,
       currentInstanceId: instanceId,
+      flips: flips + 1,
       phase: 'assigning',
     });
   },

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   SHOWROOM_ALARM_LIMIT,
   SHOWROOM_KNUCKLES_KNOWN,
+  SHOWROOM_LUCKY_FLIP_CHANCE,
   SHOWROOM_PAIRS,
   SHOWROOM_TIME_MS,
 } from '../constants/jewelryBalance';
@@ -43,7 +44,20 @@ const INITIAL_STATE: ShowroomState = {
   penlightActive: false,
   magpieActive: false,
   mirrorReady: false,
+  seen: [],
 };
+
+// A blind second flip sometimes finds the match. Only cards nobody has seen yet can trade places
+function luckyFlip(cards: ShowroomCard[], seen: string[], firstId: string, secondId: string): ShowroomCard[] {
+  const first = cards.find(c => c.instanceId === firstId)!;
+  const second = cards.find(c => c.instanceId === secondId)!;
+  const twin = cards.find(c => c.card.rank === first.card.rank && c.instanceId !== firstId)!;
+  if (twin === second || seen.includes(second.instanceId) || seen.includes(twin.instanceId)) return cards;
+  if (Math.random() >= SHOWROOM_LUCKY_FLIP_CHANCE) return cards;
+  return cards.map(c => (c === second ? { ...c, card: twin.card } : c === twin ? { ...c, card: second.card } : c));
+}
+
+const seenAtDeal = (cards: ShowroomCard[], all: boolean): string[] => cards.filter(c => all || c.known).map(c => c.instanceId);
 
 function dealShowroom(knownCount: number) {
   const cards = buildCards();
@@ -80,13 +94,15 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
       penlightActive: penlight,
       magpieActive: activeCrewIds.includes('magpie'),
       mirrorReady: activeCrewIds.includes('magpie') && gearActive('pocket-mirror', activeCrewIds),
+      seen: seenAtDeal(cards, penlight || activeCrewIds.includes('magpie')),
     });
   },
 
   redeal: () => {
     const state = get();
     if (state.phase !== 'idle') return false;
-    set({ cards: dealShowroom(state.cards.filter(c => c.known).length) });
+    const cards = dealShowroom(state.cards.filter(c => c.known).length);
+    set({ cards, seen: seenAtDeal(cards, state.penlightActive || state.magpieActive) });
     return true;
   },
 
@@ -100,16 +116,17 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
     const now = Date.now();
     const startTime = state.startTime ?? now;
     const nowFlipped = [...flipped, instanceId];
-    const base = { startTime, phase: 'playing' as const, totalFlips: state.totalFlips + 1, mismatch: false };
+    const base = { startTime, phase: 'playing' as const, totalFlips: state.totalFlips + 1, mismatch: false, seen: [...new Set([...state.seen, instanceId])] };
 
     if (nowFlipped.length < 2) {
       set({ ...base, flipped: nowFlipped });
       return;
     }
 
-    const [first, second] = nowFlipped.map(id => state.cards.find(c => c.instanceId === id)!);
+    const dealt = luckyFlip(state.cards, state.seen, nowFlipped[0], instanceId);
+    const [first, second] = nowFlipped.map(id => dealt.find(c => c.instanceId === id)!);
     if (first.card.rank === second.card.rank) {
-      const cards = state.cards.map(c => (nowFlipped.includes(c.instanceId) ? { ...c, matched: true } : c));
+      const cards = dealt.map(c => (nowFlipped.includes(c.instanceId) ? { ...c, matched: true } : c));
       const allMatched = cards.every(c => c.matched);
       set({
         ...base,
@@ -148,7 +165,7 @@ export const useShowroomStore = create<ShowroomState & ShowroomActions>((set, ge
     if (!mirrorReady || !isActive(phase)) return false;
     const now = Date.now();
     if (revealUntilMs !== null && now < revealUntilMs) return false;
-    set({ revealUntilMs: now + POCKET_MIRROR_MS, mirrorReady: false });
+    set({ revealUntilMs: now + POCKET_MIRROR_MS, mirrorReady: false, seen: seenAtDeal(get().cards, true) });
     return true;
   },
 }));

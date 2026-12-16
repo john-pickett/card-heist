@@ -1,8 +1,15 @@
 import { create } from 'zustand';
-import { DEADLOCK_PAYS_AS, JEWEL_CASE_COUNT, JEWEL_HAND_SIZE, JEWEL_TRIPS_DEAL_CHANCE } from '../constants/jewelryBalance';
-import { createDeck, shuffleDeck } from '../data/deck';
-import { JewelCard, JewelCase, JewelCasesActions, JewelCasesState } from '../types/jewelCases';
-import { evaluateHand, isNearMiss, jewelHandGold } from '../utils/pokerHands';
+import {
+  DEADLOCK_PAYS_AS,
+  JEWEL_CASE_COUNT,
+  JEWEL_CLOSE_CALL_DEAL_CHANCE,
+  JEWEL_DRAW_TRIES,
+  JEWEL_HAND_SIZE,
+  JEWEL_TRIPS_DEAL_CHANCE,
+} from '../constants/jewelryBalance';
+import { createDeck, shuffleDeck, shuffleUntil } from '../data/deck';
+import { JewelCard, JewelCase, JewelCasesActions, JewelCasesState, PokerHand } from '../types/jewelCases';
+import { evaluateHand, handRankIndex, isNearMiss, jewelHandGold } from '../utils/pokerHands';
 import { useCrewStore } from './crewStore';
 import { gearActive } from './hideoutStore';
 import { useInventoryStore } from './inventoryStore';
@@ -14,22 +21,29 @@ function emptyCase(draws: number): JewelCase {
   return { hand: [], held: [], drawsLeft: draws, result: null, nearMissPaid: false, gold: 0 };
 }
 
-function firstMatching(deck: JewelCard[], count: number): JewelCard[] | null {
-  for (const { card } of deck) {
-    const matching = deck.filter(c => c.card.rank === card.rank);
-    if (matching.length >= count) return matching.slice(0, count);
-  }
-  return null;
+const atLeast = (hand: PokerHand) => (deck: JewelCard[]) =>
+  handRankIndex(evaluateHand(deck.slice(0, JEWEL_HAND_SIZE).map(c => c.card))) >= handRankIndex(hand);
+
+const oneCardShort = (deck: JewelCard[]) => {
+  const cards = deck.slice(0, JEWEL_HAND_SIZE).map(c => c.card);
+  return evaluateHand(cards) === 'nothing' && isNearMiss(cards);
+};
+
+// Every case opens with something to build on: three of a kind, one card short of a straight or flush, or a pair
+function dealCase(deck: JewelCard[]): { cards: JewelCard[]; rest: JewelCard[] } {
+  const roll = Math.random();
+  const opening =
+    roll < JEWEL_TRIPS_DEAL_CHANCE ? atLeast('three-kind')
+      : roll < JEWEL_TRIPS_DEAL_CHANCE + JEWEL_CLOSE_CALL_DEAL_CHANCE ? oneCardShort
+        : atLeast('pair');
+  const dealt = shuffleUntil(deck, opening);
+  return { cards: dealt.slice(0, JEWEL_HAND_SIZE), rest: dealt.slice(JEWEL_HAND_SIZE) };
 }
 
-// Deals a hand holding at least a pair, often three of a kind, then fills it from the top of the deck
-// The matched cards are the first of their rank, so the rest is reshuffled or the others would sit too deep to draw
-function dealCase(deck: JewelCard[]): { cards: JewelCard[]; rest: JewelCard[] } {
-  const wantsTrips = Math.random() < JEWEL_TRIPS_DEAL_CHANCE;
-  const matched = (wantsTrips ? firstMatching(deck, 3) : null) ?? firstMatching(deck, 2) ?? [];
-  const others = deck.filter(c => !matched.includes(c));
-  const fillers = JEWEL_HAND_SIZE - matched.length;
-  return { cards: shuffleDeck([...matched, ...others.slice(0, fillers)]), rest: shuffleDeck(others.slice(fillers)) };
+// Swaps every unheld card for the next one off the deck
+function drawInto({ hand, held }: JewelCase, deck: JewelCard[]): { hand: JewelCard[]; deck: JewelCard[] } {
+  let next = 0;
+  return { hand: hand.map((card, i) => (held[i] ? card : deck[next++])), deck: deck.slice(next) };
 }
 
 export function scoreCase(hand: JewelCard[], pasteSwap: boolean, deadlock: boolean, appraiser = false): Pick<JewelCase, 'result' | 'nearMissPaid' | 'gold'> {
@@ -102,22 +116,23 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
     const { phase, cases, caseIndex, deck, pasteSwapActive, deadlockActive, appraiserActive } = get();
     if (phase !== 'holding') return;
     const current = cases[caseIndex];
-    let remaining = deck;
-    const hand = current.hand.map((card, i) => {
-      if (current.held[i]) return card;
-      const [next, ...rest] = remaining;
-      remaining = rest;
-      return next;
-    });
+    const first = drawInto(current, deck);
     const drawsLeft = current.drawsLeft - 1;
 
     if (drawsLeft > 0) {
-      const updated = { ...current, hand, held: hand.map(() => false), drawsLeft };
-      set({ cases: cases.map((c, i) => (i === caseIndex ? updated : c)), deck: remaining });
+      const updated = { ...current, hand: first.hand, held: first.hand.map(() => false), drawsLeft };
+      set({ cases: cases.map((c, i) => (i === caseIndex ? updated : c)), deck: first.deck });
       return;
     }
 
-    const resolved: JewelCase = { ...current, hand, drawsLeft, ...scoreCase(hand, pasteSwapActive, deadlockActive, appraiserActive) };
+    const score = (hand: JewelCard[]) => scoreCase(hand, pasteSwapActive, deadlockActive, appraiserActive);
+    // The draw is tried a few times and the best hand stays; only then do the cards turn over
+    let { hand, deck: remaining } = first;
+    for (let i = 1; i < JEWEL_DRAW_TRIES; i++) {
+      const again = drawInto(current, shuffleDeck(deck));
+      if (score(again.hand).gold > score(hand).gold) ({ hand, deck: remaining } = again);
+    }
+    const resolved: JewelCase = { ...current, hand, drawsLeft, ...score(hand) };
     set({ cases: cases.map((c, i) => (i === caseIndex ? resolved : c)), deck: remaining, phase: 'revealed' });
   },
 

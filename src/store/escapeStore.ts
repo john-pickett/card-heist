@@ -8,6 +8,7 @@ import { modifierActive } from './jobStore';
 import { DOUBLE_PATROL_ALERT_START } from '../constants/modifierBalance';
 import {
   ESCAPE_EXIT_POSITION,
+  ESCAPE_LUCKY_DRAW_CHANCE,
   ESCAPE_POLICE_ALERT_THRESHOLD,
   ESCAPE_PATH_LENGTH,
   ESCAPE_POLICE_START_POSITION,
@@ -111,7 +112,7 @@ function drawCardsWithReshuffle(
   };
 }
 
-// When Fingers McGee is in the crew, guarantee every draw results in a meld in hand.
+// A draw that always leaves a meld in hand: every draw with Fingers McGee on the crew, and now and then by luck.
 // Shuffles available cards until a meld-giving combination is found (up to 100 attempts).
 function drawWithMeldGuarantee(
   deck: EscapeCard[],
@@ -304,7 +305,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
     const remaining = playerHand.filter(ec => !selectedIds.includes(ec.instanceId));
     const drawCount = 8 - remaining.length;
     const newOutOfPlayBeforeDraw = [...outOfPlay, ...selectedCards];
-    const { newHand, newDeck, newOutOfPlay, reshuffled } = fingersActive
+    const { newHand, newDeck, newOutOfPlay, reshuffled } = fingersActive || Math.random() < ESCAPE_LUCKY_DRAW_CHANCE
       ? drawWithMeldGuarantee(deck, remaining, drawCount + (markedDeckActive ? 1 : 0), newOutOfPlayBeforeDraw)
       : drawCardsWithReshuffle(deck, remaining, drawCount, newOutOfPlayBeforeDraw);
     const sortedHand = sortEscapeHand(newHand);
@@ -385,7 +386,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
     const remaining = playerHand.filter(ec => !selectedIds.includes(ec.instanceId));
     const drawCount = selectedIds.length;
     const newOutOfPlayBeforeDraw = [...outOfPlay, ...discarded];
-    const { newHand, newDeck, newOutOfPlay, reshuffled } = fingersActive
+    const { newHand, newDeck, newOutOfPlay, reshuffled } = fingersActive || Math.random() < ESCAPE_LUCKY_DRAW_CHANCE
       ? drawWithMeldGuarantee(deck, remaining, drawCount + (markedDeckActive ? 1 : 0), newOutOfPlayBeforeDraw)
       : drawCardsWithReshuffle(deck, remaining, drawCount, newOutOfPlayBeforeDraw);
     const sortedHand = sortEscapeHand(newHand);

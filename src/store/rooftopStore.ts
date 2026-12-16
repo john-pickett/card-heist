@@ -4,10 +4,11 @@ import {
   ROOFTOP_FIRE_ESCAPE_MAX_DRAW,
   ROOFTOP_EXIT_POSITION,
   ROOFTOP_HAND_SIZE,
+  ROOFTOP_MIN_PLAYABLE,
   ROOFTOP_PLAYER_START,
   ROOFTOP_POLICE_START,
 } from '../constants/jewelryBalance';
-import { createDeck, shuffleDeck } from '../data/deck';
+import { createDeck, shuffleDeck, shuffleUntil } from '../data/deck';
 import { Card, Suit } from '../types/card';
 import { RooftopActions, RooftopCard, RooftopState } from '../types/rooftop';
 import { useCrewStore } from './crewStore';
@@ -50,6 +51,14 @@ function drawFrom(deck: RooftopCard[], discard: RooftopCard[], pick?: (c: Roofto
   const card = pool[idx];
   return { card, deck: [...pool.slice(0, idx), ...pool.slice(idx + 1)], discard: pile };
 }
+
+// The opening hand holds several cards that play on the starter
+const luckyDeal = (handSize: number): Card[] =>
+  shuffleUntil(createDeck(), deck => {
+    const hand = deck.slice(0, handSize);
+    const starter = deck.slice(handSize + ROOFTOP_HAND_SIZE).find(c => c.rank !== '8')!;
+    return hand.filter(c => canPlayOn(c, starter, starter.suit)).length >= ROOFTOP_MIN_PLAYABLE;
+  });
 
 const INITIAL_STATE: RooftopState = {
   phase: 'player_turn',
@@ -166,8 +175,8 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       const fireEscapeActive = usePerk('fire-escape');
       const wildCardActive = usePerk('wild-card');
       const crew = useCrewStore.getState().activeHeistCrew;
-      let deck = shuffleDeck(createDeck()).map(toInstance);
       const handSize = ROOFTOP_HAND_SIZE - (modifierActive('spotter') ? SPOTTER_HAND_CUT : 0);
+      let deck = luckyDeal(handSize).map(toInstance);
       const playerHand = deck.slice(0, handSize);
       const policeHand = deck.slice(handSize, handSize + ROOFTOP_HAND_SIZE);
       deck = deck.slice(handSize + ROOFTOP_HAND_SIZE);

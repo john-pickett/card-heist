@@ -47,6 +47,9 @@ export interface ReckoningState {
   // Deadlock's Tension Wrench, unused this heist
   wrenchReady: boolean;
   allInActive: boolean;
+  // Which flips are lucky, rolled with the deal so the act still follows from its seed
+  luckyFlips: boolean[];
+  flips: number;
 }
 
 export interface ReckoningActions {

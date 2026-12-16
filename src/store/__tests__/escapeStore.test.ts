@@ -82,7 +82,27 @@ function openingHandHasMeld(hand: EscapeCard[]): boolean {
 describe('escapeStore', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    // No lucky draws unless a test asks for one
+    jest.spyOn(Math, 'random').mockReturnValue(0.99);
     resetEscapeStore();
+  });
+
+  test('a lucky draw finds a match when the hand would have none', () => {
+    const suits: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
+    const hand = (['A', '3', '5', '7', '9', 'J', 'K'] as Rank[]).map((r, i) => makeEscapeCard(r, `h${i}`, suits[i % 4]));
+    const dud = makeEscapeCard('A', 'dud', 'clubs');
+    // The 2 completes A-2-3; everything above it in the deck leaves no match
+    const deck = [makeEscapeCard('K', 'd1', 'spades'), makeEscapeCard('J', 'd2', 'clubs'), makeEscapeCard('2', 'd3', 'hearts')];
+    const play = (roll: number) => {
+      const rolls = [roll];
+      let i = 0;
+      jest.spyOn(Math, 'random').mockImplementation(() => rolls.shift() ?? [0, 0.99][i++ % 2]);
+      resetEscapeStore({ phase: 'player_turn', playerHand: [...hand, dud], deck, selectedIds: ['dud'] });
+      useEscapeStore.getState().discard();
+      return useEscapeStore.getState().playerHand.some(c => c.instanceId === 'd3');
+    };
+    expect(play(0)).toBe(true);
+    expect(play(0.99)).toBe(false);
   });
 
   test('layMeld rejects invalid selection size', () => {

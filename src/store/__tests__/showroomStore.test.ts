@@ -27,6 +27,7 @@ function resetStore(overrides = {}) {
     penlightActive: false,
     magpieActive: false,
     mirrorReady: false,
+    seen: [],
     ...overrides,
   });
 }
@@ -36,6 +37,8 @@ const s = () => useShowroomStore.getState();
 describe('showroomStore', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    // No lucky flips unless a test asks for one
+    jest.spyOn(Math, 'random').mockReturnValue(0.99);
     useInventoryStore.setState({ items: [] });
     resetStore();
   });
@@ -67,6 +70,36 @@ describe('showroomStore', () => {
     s().initGame([], ['penlight', 'bonus-cut']);
     expect(s().penlightActive).toBe(false);
     expect(s().bonusCutActive).toBe(true);
+  });
+
+  test('a lucky blind flip finds the match, trading places with it', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    s().flipCard('a1');
+    s().flipCard('k1');
+    const at = (id: string) => s().cards.find(c => c.instanceId === id)!;
+    expect(s().mismatches).toBe(0);
+    expect(at('k1')).toMatchObject({ matched: true, card: { rank: 'A', suit: 'hearts' } });
+    expect(at('a2')).toMatchObject({ matched: false, card: { rank: 'K', suit: 'spades' } });
+  });
+
+  test('a card that has been seen never changes', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    for (const seen of [['k1'], ['a2']]) {
+      resetStore({ seen });
+      s().flipCard('a1');
+      s().flipCard('k1');
+      expect(s().mismatches).toBe(1);
+      expect(s().cards.map(c => c.card.rank)).toEqual(PAIRS.map(c => c.card.rank));
+    }
+  });
+
+  test('cards shown by Knuckles, Magpie or Penlight count as seen', () => {
+    s().initGame(['knuckles']);
+    expect(s().seen).toHaveLength(SHOWROOM_KNUCKLES_KNOWN);
+    s().initGame(['magpie']);
+    expect(s().seen).toHaveLength(SHOWROOM_PAIRS * 2);
+    s().redeal();
+    expect(s().seen).toEqual(s().cards.map(c => c.instanceId));
   });
 
   test('first flip starts the clock', () => {

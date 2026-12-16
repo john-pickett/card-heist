@@ -29,6 +29,8 @@ export interface ShowroomState {
   magpieActive: boolean;
   // Magpie's Pocket Mirror, unused this round
   mirrorReady: boolean;
+  // Cards the player has had a look at
+  seen: string[];
 }
 
 export interface ShowroomActions {

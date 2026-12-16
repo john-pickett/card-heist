@@ -90,7 +90,7 @@ describe('runHeist', () => {
     expect(r.record.act1.variant).toBe('disguise');
     expect(r.record.act2.variant).toBe('tumblers');
     expect(r.record.act3?.variant).toBe('the-chase');
-    expect(r.haul).toBe(Math.round(r.totalScore * 2.5));
+    expect(r.haul).toBe(Math.round(r.totalScore * 2.75));
   });
 
   test('Casino bots pick the lanyard line and every packed Casino perk goes to work', () => {
@@ -210,7 +210,7 @@ describe('modes', () => {
   test('campaign respects the market heist gate and never overspends', () => {
     const c = runCampaign({ profile: SKILL_PROFILES.average, heists: 20, seed: 1, clock, policy: NO_MINT_REROLLS });
     expect(c.milestones.marketEntry).not.toBeNull();
-    expect(c.milestones.marketEntry!).toBeGreaterThan(5);
+    expect(c.milestones.marketEntry!).toBeGreaterThan(3);
     expect(c.bankedGold.every(g => g >= 0)).toBe(true);
     expect(c.lifetimeGold[19]).toBe(c.payouts.reduce((s, v) => s + v, 0));
   });

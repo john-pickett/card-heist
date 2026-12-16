@@ -1,5 +1,5 @@
 /**
- * These settings below result in a 55% capture rate
+ * These settings below result in a 50% capture rate for average play with no perks or crew (sim, 2026-12)
  * Test this and see how it plays
  * Edit this message before making any changes to these settings
  * and include the capture rate you see in testing
@@ -29,3 +29,6 @@ export function getEscapePoliceAutoMoveChancePct(playerTurnsCompleted: number): 
   );
   return ESCAPE_POLICE_AUTO_MOVE_CHANCE_BY_PLAYER_TURN[idx] ?? 0;
 }
+
+// Player luck: chance a draw that leaves no match in hand finds one after all (Fingers makes it every draw)
+export const ESCAPE_LUCKY_DRAW_CHANCE = 0.25;

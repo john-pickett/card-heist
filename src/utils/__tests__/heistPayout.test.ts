@@ -183,14 +183,14 @@ describe('locationHaul', () => {
   test('bigger locations multiply the haul, rounded', () => {
     expect(locationHaul(1000, 'jewelry')).toBe(1600);
     expect(locationHaul(333, 'jewelry')).toBe(533);
-    expect(locationHaul(1000, 'casino')).toBe(2500);
+    expect(locationHaul(1000, 'casino')).toBe(2750);
     expect(locationHaul(1000, 'museum')).toBe(4000);
     expect(locationHaul(1000, 'mint')).toBe(6000);
   });
 
   test('a caught payout applies the loss rate to the multiplied haul', () => {
     const haul = locationHaul(1000, 'casino');
-    expect(computeHeistPayout({ totalScore: haul, won: false, jinxActive: false }).payoutGold).toBe(Math.round(2500 * 0.33));
+    expect(computeHeistPayout({ totalScore: haul, won: false, jinxActive: false }).payoutGold).toBe(Math.round(2750 * 0.33));
   });
 });
 

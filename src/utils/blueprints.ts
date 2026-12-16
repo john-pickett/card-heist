@@ -1,4 +1,5 @@
 import { useCombinationStore } from '../store/combinationStore';
+import { VAULT_LUCK_STARTS_AFTER } from '../constants/vaultBalance';
 import { useJewelCasesStore } from '../store/jewelCasesStore';
 import { useTumblersStore } from '../store/tumblersStore';
 import { useReckoningStore } from '../store/vaultStore';
@@ -6,7 +7,7 @@ import { Act2Blueprint } from '../types/blueprint';
 import { Act2VariantId } from '../types/location';
 import { withSeededRandom } from './seededRandom';
 
-export const BLUEPRINT_VAULT_CARDS = 3;
+export const BLUEPRINT_VAULT_CARDS = VAULT_LUCK_STARTS_AFTER;
 
 // Deals tonight's Act 2 with its seed, no perks and no crew, and reads off the part Blueprints show.
 // The real deal uses the same seed, and no perk or crew changes the shuffle, so the preview holds

@@ -245,9 +245,16 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `fingers` crew: guarantees a valid meld exists when drawing
 - `jinx` crew: 80% gold payout on loss (default: 33%)
 
+### Player luck
+- Good deals and timely rescues keep players winning more often without touching payouts. Constants are marked "Player luck" in each balance file; the sim plays with them on
+- Deals use `shuffleUntil` (`src/data/deck.ts`): real shuffles, repeated until the hand is good enough
+- The Bank: 15% of vault flips after the third bring up a card that finishes an open vault (`vaultBalance.ts`); 25% of Escape draws that would leave no match find one. Sneak In has none
+- Act 2 luck at the Bank is rolled with the deal (`luckyFlips`), never during play, so Blueprints and `?clip=` replays still match
+- The Showroom: 15% of blind second flips find the match, only between cards nobody has seen (`seen`). Rooftop Run: the opening hand holds at least 3 cards that play on the starter
+
 ### The Jewelry Store (balance in `src/constants/jewelryBalance.ts`)
 - **The Showroom (Act 1):** memory match, 8 pairs, 105s clock. Each mismatch raises the alarm; 10 trips it (pays like a timeout). Timing tiers differ from Sneak In. Knuckles shows 6 cards; Magpie previews every card for 3s; Penlight flashes every card for 2s at the deal
-- **Jewel Cases (Act 2):** three video-poker hands, hold then draw once. Every case is dealt at least a pair, and `JEWEL_TRIPS_DEAL_CHANCE` (55%) of them at least three of a kind (`dealCase`, which reshuffles what's left so the draw itself is honest). Paytable in `src/utils/pokerHands.ts`. Bishop pays the best case 2.5×, Morrow pays pair-or-better 1.5× (never stacked); Deadlock pays a one-short straight/flush as Two Pair. Second Draw gives every case two draws; Paste Swap makes deuces wild
+- **Jewel Cases (Act 2):** three video-poker hands, hold then draw once. `dealCase` reshuffles until the hand has something to build on: three of a kind (35%), one card short of a straight or flush (15%), or at least a pair. The last draw is the best of `JEWEL_DRAW_TRIES` (3). Paytable in `src/utils/pokerHands.ts`. Bishop pays the best case 2.5×, Morrow pays pair-or-better 1.5× (never stacked); Deadlock pays a one-short straight/flush as Two Pair. Second Draw gives every case two draws; Paste Swap makes deuces wild
 - **Rooftop Run (Act 3):** Crazy Eights race against the police on a shared pile. Each play moves one roof (player 9 → exit 1, police start at 11). Drawing raises the alert; 2 draws move the police. If you draw with no play and still have none next turn, the second draw is always playable and your turn stays (`stuckDraw`); the alert still rises. Spider: off-suit rank matches move two roofs. Fingers: draws a playable card. Wild Card adds a wild 8 to the opening hand; Fire Escape fires the first time you draw with no play: draws until playable, no alert, your turn stays (`perkNotice`)
 
 ### The Casino (balance in `src/constants/casinoBalance.ts`)
