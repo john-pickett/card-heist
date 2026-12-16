@@ -93,7 +93,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     title: 'Second Draw',
     flavor: 'Swap the paste back before anyone looks.',
     effect: 'Every Jewel Case gets two draws instead of one.',
-    cost: 350,
+    cost: 200,
     variants: ['jewel-cases'],
   },
   {
