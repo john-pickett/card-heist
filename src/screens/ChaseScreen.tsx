@@ -3,6 +3,8 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensio
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
 import { PerkCallout } from '../components/PerkCallout';
+import { GetawayScene } from '../components/GetawayScene';
+import { getawayMood } from '../utils/getaway';
 import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
@@ -222,9 +224,9 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
         </View>
       </ScrollView>
 
-      {over && (
+      {phase === 'lost' && (
         <View style={styles.dock}>
-          <TouchableOpacity style={styles.btnPrimary} onPress={() => onGameOver(phase === 'won')}>
+          <TouchableOpacity style={styles.btnPrimary} onPress={() => onGameOver(false)}>
             <Text style={styles.btnPrimaryText}>Continue</Text>
           </TouchableOpacity>
         </View>
@@ -245,6 +247,9 @@ export function ChaseScreen({ onGameOver, showTutorial, onDismissTutorial }: Pro
             <PlayingCard card={{ rank: '3', suit: 'hearts', id: 't2' }} width={44} style={styles.cardTrump} />
           </View>
         </ActTutorialOverlay>
+      )}
+      {phase === 'won' && (
+        <GetawayScene variant="the-chase" mood={getawayMood({ variant: 'the-chase', policeTricks })} onContinue={() => onGameOver(true)} />
       )}
       <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>

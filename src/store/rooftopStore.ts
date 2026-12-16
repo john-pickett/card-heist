@@ -66,6 +66,7 @@ const INITIAL_STATE: RooftopState = {
   cardsDrawn: 0,
   eightsPlayed: 0,
   turnsPlayed: 0,
+  escapeGap: null,
   lastPoliceAction: null,
   spiderActive: false,
   grappleReady: false,
@@ -125,6 +126,7 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
       turnsPlayed: state.turnsPlayed + 1,
       stuckDraw: false,
       phase: escaped ? 'won' : 'police_turn',
+      escapeGap: escaped ? state.policePosition - state.playerPosition : null,
     });
   };
 

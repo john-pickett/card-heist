@@ -1,17 +1,22 @@
-import React, { useState } from 'react';
-import { ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, Share, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Act1Record, Act2Record } from '../types/history';
-import { VARIANT_NAMES } from '../data/locations';
+import { getLocation, VARIANT_NAMES } from '../data/locations';
 import { getJobModifier } from '../data/jobModifiers';
 import { JobModifierId } from '../types/jobModifier';
 import { heistTake, MintRates } from '../utils/heistPayout';
-import { ActVariants } from '../types/location';
+import { ActVariants, LocationId } from '../types/location';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import { MarketAct } from '../types/market';
 import { MARKET_ITEMS } from '../data/marketItems';
 import { crewMembers } from '../data/crew';
 import { CrewMemberId } from '../types/crew';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
+import { PayoutReveal } from '../components/PayoutReveal';
+import { LEVEL_UP_DELAY_MS } from '../constants/celebrationBalance';
+import { haulRecordText } from '../constants/celebrationCopy';
+import { HaulCelebration } from '../types/celebration';
+import { payoutSteps } from '../utils/payoutCelebration';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
 import { SecondChanceState } from '../types/secondChance';
@@ -40,6 +45,7 @@ type UsedBuff = {
 
 interface Props {
   runNumber: number;
+  locationId: LocationId;
   variants: ActVariants;
   totalScore: number;
   payoutMultiplier: number;
@@ -53,6 +59,7 @@ interface Props {
   tip: HeistTip | null;
   workshopDrop?: WorkshopDrop | null;
   totalGoldWon: number;
+  celebration: HaulCelebration;
   won: boolean;
   secondChance: SecondChanceState;
   jinxApplied?: boolean;
@@ -108,6 +115,7 @@ function act2GoldMedal(gold: number): string {
 
 export function GameOverScreen({
   runNumber,
+  locationId,
   variants,
   totalScore,
   payoutMultiplier,
@@ -119,6 +127,7 @@ export function GameOverScreen({
   tip,
   workshopDrop = null,
   totalGoldWon,
+  celebration,
   won,
   secondChance,
   jinxApplied,
@@ -135,7 +144,40 @@ export function GameOverScreen({
   onHome,
 }: Props) {
   const [levelUpDismissed, setLevelUpDismissed] = useState(false);
+  // Set on arrival: recording the heist on the way out must not judge it against itself
+  const [haulCelebration] = useState(celebration);
+  const [steps] = useState(() => payoutSteps({
+    act1Gold,
+    act2Gold,
+    haul: totalScore,
+    totalGold: totalGoldWon,
+    tipGold: won && tip ? tip.bonus : 0,
+    won,
+    locationLabel: mintRates ? 'Location payout' : `Location payout ×${payoutMultiplier}`,
+  }));
+  const [skipped, setSkipped] = useState(false);
+  const [revealed, setRevealed] = useState(false);
+  const [levelUpReady, setLevelUpReady] = useState(false);
+  const onRevealed = useCallback(() => setRevealed(true), []);
   const leveledUp = !!notoriety && notoriety.reward.toLevel > notoriety.reward.fromLevel;
+  const levelUpWaiting = leveledUp && !levelUpDismissed;
+
+  useEffect(() => {
+    if (!revealed) return;
+    const timer = setTimeout(() => setLevelUpReady(true), LEVEL_UP_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [revealed]);
+
+  // Leaving early still shows a level-up first
+  const leave = (go: () => void) => {
+    if (!levelUpWaiting) {
+      go();
+      return;
+    }
+    setSkipped(true);
+    setLevelUpReady(true);
+  };
+
   const totalBuffInvestment = buffsUsed.reduce((sum, buff) => {
     const item = MARKET_ITEMS.find(m => m.id === buff.itemId);
     return sum + (item?.cost ?? 0) * buff.quantity;
@@ -171,6 +213,7 @@ export function GameOverScreen({
 
   return (
     <View style={styles.screen}>
+      <View style={styles.summary}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
         <Text style={[styles.heading, won ? styles.headingGold : styles.headingRed]}>
           {secondChance.boughtOut ? 'PAID THE FERRYMAN' : won ? 'ESCAPED! 🏁' : 'CAUGHT! 🚨'}
@@ -185,9 +228,15 @@ export function GameOverScreen({
                 : 'The police got too close. You dropped bags to get away with part of the haul.'}
         </Text>
 
-        <View style={styles.payoutPanel}>
-          <Text style={styles.panelLabel}>Heist payout</Text>
-          <Text style={[styles.goldAmount, !won && styles.goldAmountRed]}>{totalGoldWon} gold</Text>
+        <PayoutReveal
+          steps={steps}
+          totalGold={totalGoldWon}
+          won={won}
+          celebration={haulCelebration}
+          recordText={haulRecordText(haulCelebration.record, getLocation(locationId).name)}
+          skipped={skipped}
+          onDone={onRevealed}
+        >
           <Text style={styles.panelNote}>
             {won
               ? '🏆 100% kept'
@@ -205,7 +254,8 @@ export function GameOverScreen({
           {workshopDrop && (
             <Text style={styles.dropNote}>🔧 Workshop: {workshopDropText(workshopDrop)}</Text>
           )}
-        </View>
+        </PayoutReveal>
+        <View style={!revealed && styles.hidden}>
         {notoriety && (
           <View style={styles.section}>
             <Text style={styles.sectionTitle}>📖 Notoriety</Text>
@@ -480,19 +530,29 @@ export function GameOverScreen({
             {/* </> */}
           {/* )} */}
         {/* </View> */}
+        </View>
       </ScrollView>
+      {!revealed && (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => setSkipped(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Skip the count"
+        />
+      )}
+      </View>
 
       <View style={styles.buttonSheet}>
         <View style={styles.buttonRow}>
-          <TouchableOpacity style={[styles.btn, styles.btnGreen]} onPress={onPlayAgain}>
+          <TouchableOpacity style={[styles.btn, styles.btnGreen]} onPress={() => leave(onPlayAgain)}>
             <Text style={styles.btnText}>Play Again</Text>
           </TouchableOpacity>
-          <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={onHome}>
+          <TouchableOpacity style={[styles.btn, styles.btnSecondary]} onPress={() => leave(onHome)}>
             <Text style={[styles.btnText, styles.btnTextSecondary]}>Home</Text>
           </TouchableOpacity>
         </View>
       </View>
-      {leveledUp && !levelUpDismissed && notoriety && (
+      {levelUpWaiting && levelUpReady && notoriety && (
         <LevelUpModal reward={notoriety.reward} onClose={() => setLevelUpDismissed(true)} />
       )}
     </View>
@@ -519,6 +579,12 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,
   },
+  summary: {
+    flex: 1,
+  },
+  hidden: {
+    opacity: 0,
+  },
   scroll: {
     paddingHorizontal: theme.spacing.lg,
     paddingTop: theme.spacing.xxl,
@@ -542,29 +608,6 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.md,
     textAlign: 'center',
     marginBottom: theme.spacing.lg,
-  },
-  payoutPanel: {
-    backgroundColor: theme.colors.bgPanel,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderStrong,
-    borderRadius: theme.radii.r12,
-    padding: theme.spacing.lg,
-    alignItems: 'center',
-    marginBottom: theme.spacing.xl,
-  },
-  panelLabel: {
-    color: theme.colors.textMuted,
-    fontSize: theme.fontSizes.md,
-    marginBottom: theme.spacing.xs,
-  },
-  goldAmount: {
-    color: theme.colors.gold,
-    fontSize: theme.fontSizes.display,
-    fontWeight: theme.fontWeights.black,
-    lineHeight: 50,
-  },
-  goldAmountRed: {
-    color: theme.colors.errorRed,
   },
   panelNote: {
     color: theme.colors.textSoft,

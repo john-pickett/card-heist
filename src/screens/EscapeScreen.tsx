@@ -22,6 +22,8 @@ import {
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChipBar, BuffChip } from '../components/BuffChipBar';
 import { PerkCallout } from '../components/PerkCallout';
+import { GetawayScene } from '../components/GetawayScene';
+import { getawayMood } from '../utils/getaway';
 import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal, BuffInfo } from '../components/BuffInfoModal';
 import { crewMembers } from '../data/crew';
@@ -53,7 +55,6 @@ export function EscapeScreen({
   onDismissTutorial,
 }: Props) {
   const styles = useTableStyles(baseStyles, 'bank');
-  const WIN_SUMMARY_DELAY_MS = 800;
   const {
     phase,
     deck,
@@ -79,6 +80,8 @@ export function EscapeScreen({
     falseTrailActive,
     markedDeckActive,
     returnMarkedCard,
+    alertMoves,
+    escapeGap,
   } = useEscapeStore();
 
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
@@ -87,7 +90,6 @@ export function EscapeScreen({
   const { callout: perkCallout, dismiss: dismissPerkCallout, pulseId: perkPulseId } = usePerkCallout(perkIds);
 
   const fanfarePlayer  = useAudioPlayer(require('../../assets/sounds/fanfare.wav'));
-  const winPlayer      = useAudioPlayer(require('../../assets/sounds/win-fanfare.wav'));
   const losePlayer     = useAudioPlayer(require('../../assets/sounds/lose-fanfare.wav'));
   const notifyPlayer   = useAudioPlayer(require('../../assets/sounds/notify.wav'));
   const soundEnabled   = useSettingsStore(s => s.soundEnabled);
@@ -113,29 +115,17 @@ export function EscapeScreen({
     }
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Win / lose fanfares
+  // The win's sound belongs to the getaway scene
   useEffect(() => {
-    if (phase === 'won') {
-      if (soundEnabled) { winPlayer.seekTo(0); winPlayer.play(); }
-    } else if (phase === 'lost') {
-      if (soundEnabled) { losePlayer.seekTo(0); losePlayer.play(); }
+    if (phase === 'lost' && soundEnabled) {
+      losePlayer.seekTo(0);
+      losePlayer.play();
     }
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [helpVisible, setHelpVisible] = useState(false);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
   const [discardModalVisible, setDiscardModalVisible] = useState(false);
-  const [showWinSummary, setShowWinSummary] = useState(false);
-
-  useEffect(() => {
-    if (phase !== 'won') {
-      setShowWinSummary(false);
-      return;
-    }
-    setShowWinSummary(false);
-    const t = setTimeout(() => setShowWinSummary(true), WIN_SUMMARY_DELAY_MS);
-    return () => clearTimeout(t);
-  }, [phase]);
 
   const { width: screenWidth } = useWindowDimensions();
   // 4 cards per row, 3 gaps of 8px, 16px padding each side
@@ -150,7 +140,7 @@ export function EscapeScreen({
   // Reset Act 3 state and silence any lingering audio when leaving the screen.
   useEffect(() => {
     return () => {
-      [fanfarePlayer, winPlayer, losePlayer, notifyPlayer].forEach(player => {
+      [fanfarePlayer, losePlayer, notifyPlayer].forEach(player => {
         try {
           player.pause();
         } catch {
@@ -158,7 +148,7 @@ export function EscapeScreen({
         }
       });
     };
-  }, [fanfarePlayer, winPlayer, losePlayer, notifyPlayer]);
+  }, [fanfarePlayer, losePlayer, notifyPlayer]);
 
   // Police turn driver
   useEffect(() => {
@@ -255,8 +245,7 @@ export function EscapeScreen({
 
   const showContinue =
     phase === 'awaiting_continue' ||
-    phase === 'lost' ||
-    (phase === 'won' && showWinSummary);
+    phase === 'lost';
   const alertSegmentsFilled = Math.min(ESCAPE_POLICE_ALERT_THRESHOLD, policeAlertLevel);
   const alertLevelColor =
     alertSegmentsFilled >= 3
@@ -398,7 +387,6 @@ export function EscapeScreen({
               onPress={() => {
                 if (phase === 'awaiting_continue') endPoliceTurn();
                 else if (phase === 'lost') onGameOver(false);
-                else if (phase === 'won') onGameOver(true);
               }}
             >
               <Text style={styles.btnText}>Continue</Text>
@@ -513,6 +501,9 @@ export function EscapeScreen({
         </ActTutorialOverlay>
       )}
 
+      {phase === 'won' && (
+        <GetawayScene variant="escape" mood={getawayMood({ variant: 'escape', alertMoves, escapeGap })} onContinue={() => onGameOver(true)} />
+      )}
       <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );

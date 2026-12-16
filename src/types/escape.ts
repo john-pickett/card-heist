@@ -51,6 +51,8 @@ export interface EscapeState {
   policeMelds: number;
   policeCardsDrawn: number;
   turnsPlayed: number;
+  // Steps the police were behind just before the winning move
+  escapeGap: number | null;
   turnLog: TurnLogEntry[];
   lastPlayerAction: string | null;
   pendingPoliceAlertAction: string | null;

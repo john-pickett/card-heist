@@ -22,6 +22,8 @@ export interface RooftopState {
   cardsDrawn: number;
   eightsPlayed: number;
   turnsPlayed: number;
+  // Steps the police were behind just before the winning move
+  escapeGap: number | null;
   lastPoliceAction: string | null;
   // A perk that just fired, until the next play or draw
   spiderActive: boolean;

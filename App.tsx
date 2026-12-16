@@ -131,13 +131,15 @@ import { SecondChanceState } from './src/types/secondChance';
 import { WorkshopDrop } from './src/types/hideout';
 import { useTipStore } from './src/store/tipStore';
 import { recentPayouts, tipPayout } from './src/utils/tips';
+import { haulCelebration } from './src/utils/payoutCelebration';
+import { HaulCelebration } from './src/types/celebration';
 import { bankrollRun, bankrollStake } from './src/utils/bankroll';
 import { track, trackScreen } from './src/lib/analytics';
 import theme from './src/theme';
 
 type Tab = 'home' | 'crew' | 'hideout' | 'settings';
 type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro' | 'gear-up' | 'practice-result';
-type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | null;
+type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary' | null;
 type UsedBuff = {
   itemId: string;
   icon: string;
@@ -146,6 +148,7 @@ type UsedBuff = {
   quantity: number;
 };
 type DevSummaryData = {
+  celebration?: HaulCelebration;
   crewIds: CrewMemberId[];
   buffsUsed: UsedBuff[];
   jinxApplied: boolean;
@@ -706,7 +709,7 @@ export default function App() {
     proceedAfterCrewSelection();
   };
 
-  const handleLaunchActForTesting = (act: 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover') => {
+  const handleLaunchActForTesting = (act: 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary') => {
     setDevLaunchAct(act);
     setDevSummaryData(null);
     setActiveTab('home');
@@ -757,10 +760,11 @@ export default function App() {
       return;
     }
 
-    if (act === 'gameover') {
+    if (act === 'gameover' || act === 'gameover-legendary') {
+      const legendary = act === 'gameover-legendary';
       const randomAct1Record = buildRandomAct1Record();
       const randomAct2Summary = buildRandomAct2Summary();
-      const won = randomBool(0.55);
+      const won = legendary || randomBool(0.55);
       const jinxApplied = !won && randomBool(0.35);
       const requiredCrew: CrewMemberId[] = [];
       if (randomAct1Record.ticoApplied) requiredCrew.push('tico');
@@ -779,6 +783,7 @@ export default function App() {
         crewIds: buildRandomCrew(requiredCrew),
         buffsUsed: buildRandomBuffsUsed(),
         jinxApplied,
+        ...(legendary ? { celebration: { tier: 'legendary', record: 'overall' } } : {}),
       });
       setGameFlow('act3-gameover');
       return;
@@ -1475,6 +1480,14 @@ export default function App() {
           : null;
         return (
           <GameOverScreen
+            locationId={runConfigRef.current.locationId}
+            celebration={devSummaryData?.celebration ?? haulCelebration({
+              locationId: runConfigRef.current.locationId,
+              won: heistWon,
+              totalGold: totalGoldWon,
+              tipBonus: tipGold,
+              bankroll: runConfigRef.current.bankroll,
+            }, useHistoryStore.getState().records)}
             variants={runConfigRef.current}
             totalScore={heistHaul}
             payoutMultiplier={getLocation(runConfigRef.current.locationId).payoutMultiplier}

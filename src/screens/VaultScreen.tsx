@@ -10,14 +10,14 @@ import {
   View,
 } from 'react-native';
 import type { HostInstance } from 'react-native';
-import { useAudioPlayer } from 'expo-audio';
 import { AceModal } from '../components/vault/AceModal';
 import { ReckoningHelpModal } from '../components/vault/VaultHelpModal';
 import { VaultColumn } from '../components/vault/VaultColumn';
 import { useReckoningStore } from '../store/vaultStore';
 import { useCrewStore } from '../store/crewStore';
-import { useSettingsStore } from '../store/settingsStore';
 import { useCardSound } from '../hooks/useCardSound';
+import { CelebrationOverlay } from '../components/CelebrationOverlay';
+import { CoinOrigin } from '../types/celebration';
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChipBar, BuffChip } from '../components/BuffChipBar';
 import { PerkCallout } from '../components/PerkCallout';
@@ -39,57 +39,19 @@ const SUIT_SYMBOL: Record<string, string> = {
 const RED_SUITS = new Set(['hearts', 'diamonds']);
 
 type DropRect = { x: number; y: number; width: number; height: number };
-type CoinParticle = {
-  id: number;
-  x: number;
-  y: number;
-  dx: number;
-  peakY: number;
-  endY: number;
-  rotateDeg: string;
-  size: number;
-};
 
 function pointInRect(x: number, y: number, r: DropRect): boolean {
   return x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height;
 }
 
-function buildCoinBurstParticles(
-  vaultRects: Record<number, DropRect>,
-  screenOffset: { x: number; y: number }
-): CoinParticle[] {
-  const particles: CoinParticle[] = [];
-  let id = 0;
-
-  for (const vaultId of [0, 1, 2] as const) {
-    const rect = vaultRects[vaultId];
-    if (!rect) continue;
-
-    const originX = rect.x - screenOffset.x + rect.width / 2;
-    const originY = rect.y - screenOffset.y + Math.min(rect.height * 0.25, 90);
-
-    for (let i = 0; i < 12; i++) {
-      const angle = (-100 + (i / 11) * 200) * (Math.PI / 180);
-      const spread = 60 + Math.random() * 85;
-      const vertical = 70 + Math.random() * 90;
-      const dx = Math.cos(angle) * spread;
-      const peakY = -(vertical + 20 + Math.random() * 24);
-      const endY = peakY + 28 + Math.random() * 54;
-      particles.push({
-        id: id++,
-        x: originX,
-        y: originY,
-        dx,
-        peakY,
-        endY,
-        rotateDeg: `${Math.round(-35 + Math.random() * 70)}deg`,
-        size: 14 + Math.round(Math.random() * 6),
-      });
-    }
-  }
-
-  return particles;
+function vaultCoinOrigins(vaultRects: Record<number, DropRect>, screenOffset: { x: number; y: number }): CoinOrigin[] {
+  return Object.values(vaultRects).map(rect => ({
+    x: rect.x - screenOffset.x + rect.width / 2,
+    y: rect.y - screenOffset.y + Math.min(rect.height * 0.25, 90),
+  }));
 }
+
+const PERFECT_CRACK_COINS = 36;
 
 interface VaultScreenProps {
   onGameEnd: () => void;
@@ -102,8 +64,6 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
   const [helpVisible, setHelpVisible] = useState(false);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
   const { playTap, playLootGain, playLootLoss } = useCardSound();
-  const celebrationPlayer = useAudioPlayer(require('../../assets/sounds/fanfare.wav'));
-  const soundEnabled = useSettingsStore((s) => s.soundEnabled);
 
   // Store reads
   const phase = useReckoningStore((s) => s.phase);
@@ -203,8 +163,6 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
 
   const [holdPerfectFinish, setHoldPerfectFinish] = useState(false);
   const [holdBustEnd, setHoldBustEnd] = useState(false);
-  const [coinParticles, setCoinParticles] = useState<CoinParticle[]>([]);
-  const coinBurstAnim = useRef(new Animated.Value(0)).current;
   const perfectFinishTriggeredRef = useRef(false);
 
   useEffect(() => {
@@ -220,19 +178,6 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
 
         perfectFinishTriggeredRef.current = true;
         setHoldPerfectFinish(true);
-        setCoinParticles(buildCoinBurstParticles(vaultRects, screenOffsetRef.current));
-        coinBurstAnim.setValue(0);
-        Animated.timing(coinBurstAnim, {
-          toValue: 1,
-          duration: 1250,
-          easing: Easing.out(Easing.cubic),
-          useNativeDriver: true,
-        }).start();
-
-        if (soundEnabled) {
-          celebrationPlayer.seekTo(0);
-          celebrationPlayer.play();
-        }
         return;
       }
       if (busts > 0) {
@@ -241,18 +186,15 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
       }
       onGameEnd();
     }
-  }, [phase, exactHits, busts, vaultRects, coinBurstAnim, onGameEnd, celebrationPlayer, soundEnabled]);
+  }, [phase, exactHits, busts, onGameEnd]);
 
   useEffect(() => {
     if (phase !== 'done') {
       perfectFinishTriggeredRef.current = false;
       setHoldPerfectFinish(false);
       setHoldBustEnd(false);
-      setCoinParticles([]);
-      coinBurstAnim.stopAnimation();
-      coinBurstAnim.setValue(0);
     }
-  }, [phase, coinBurstAnim]);
+  }, [phase]);
 
   const prevVaultsRef = useRef(vaults);
   useEffect(() => {
@@ -513,75 +455,17 @@ export function VaultScreen({ onGameEnd, showTutorial, onDismissTutorial }: Vaul
         </Animated.View>
       )}
 
-      {coinParticles.length > 0 && showPerfectFinishOverlay && (
-        <View pointerEvents="none" style={styles.coinBurstLayer}>
-          {coinParticles.map((particle) => {
-            const opacity = coinBurstAnim.interpolate({
-              inputRange: [0, 0.06, 0.82, 1],
-              outputRange: [0, 1, 1, 0],
-              extrapolate: 'clamp',
-            });
-            const translateX = coinBurstAnim.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, particle.dx],
-            });
-            const translateY = coinBurstAnim.interpolate({
-              inputRange: [0, 0.45, 1],
-              outputRange: [0, particle.peakY, particle.endY],
-              extrapolate: 'clamp',
-            });
-            const scale = coinBurstAnim.interpolate({
-              inputRange: [0, 0.12, 1],
-              outputRange: [0.45, 1.12, 0.9],
-              extrapolate: 'clamp',
-            });
-            return (
-              <Animated.View
-                key={particle.id}
-                style={[
-                  styles.coinParticle,
-                  {
-                    left: particle.x - particle.size / 2,
-                    top: particle.y - particle.size / 2,
-                    width: particle.size,
-                    height: particle.size,
-                    borderRadius: particle.size / 2,
-                    opacity,
-                    transform: [
-                      { translateX },
-                      { translateY },
-                      { rotate: particle.rotateDeg },
-                      { scale },
-                    ],
-                  },
-                ]}
-              >
-                <Text style={styles.coinParticleText}>$</Text>
-              </Animated.View>
-            );
-          })}
-        </View>
-      )}
-
       {showPerfectFinishOverlay && (
-        <View style={styles.perfectFinishOverlay}>
-          <View style={styles.perfectFinishPanel}>
-            <Text style={styles.perfectFinishTitle}>PERFECT CRACK</Text>
-            <Text style={styles.perfectFinishBody}>
-              Exact hit on all three vaults!
-            </Text>
-            <TouchableOpacity
-              style={styles.perfectFinishBtn}
-              onPress={() => {
-                setHoldPerfectFinish(false);
-                onGameEnd();
-              }}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.perfectFinishBtnText}>Continue</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+        <CelebrationOverlay
+          title="PERFECT CRACK"
+          body="Exact hit on all three vaults!"
+          origins={vaultCoinOrigins(vaultRects, screenOffsetRef.current)}
+          coins={PERFECT_CRACK_COINS}
+          onContinue={() => {
+            setHoldPerfectFinish(false);
+            onGameEnd();
+          }}
+        />
       )}
 
       <AceModal />
@@ -763,76 +647,6 @@ const baseStyles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.4,
     shadowRadius: 8,
-  },
-  coinBurstLayer: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 60,
-    elevation: 30,
-  },
-  coinParticle: {
-    position: 'absolute',
-    backgroundColor: theme.colors.goldBright,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.goldDim,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowColor: theme.colors.shadow,
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.35,
-    shadowRadius: 2,
-    elevation: 4,
-  },
-  coinParticleText: {
-    color: '#7a5b00',
-    fontSize: theme.fontSizes.xs,
-    fontWeight: theme.fontWeights.black,
-    lineHeight: 12,
-  },
-  perfectFinishOverlay: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 70,
-    elevation: 40,
-    backgroundColor: 'rgba(0,0,0,0.28)',
-    justifyContent: 'flex-end',
-    paddingHorizontal: theme.spacing.lg,
-    paddingBottom: theme.spacing.xl,
-  },
-  perfectFinishPanel: {
-    backgroundColor: theme.colors.bgPanel,
-    borderRadius: theme.radii.lg,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.gold,
-    padding: theme.spacing.lg,
-    gap: theme.spacing.ten,
-  },
-  perfectFinishTitle: {
-    color: theme.colors.goldBright,
-    fontSize: theme.fontSizes.lg,
-    fontWeight: theme.fontWeights.black,
-    letterSpacing: 1.5,
-    textAlign: 'center',
-  },
-  perfectFinishBody: {
-    color: theme.colors.text85,
-    fontSize: theme.fontSizes.md,
-    lineHeight: 18,
-    textAlign: 'center',
-  },
-  perfectFinishBtn: {
-    alignSelf: 'center',
-    backgroundColor: theme.colors.greenPrimary,
-    borderRadius: theme.radii.r12,
-    borderWidth: theme.borderWidths.thin,
-    borderColor: theme.colors.borderMedium,
-    paddingVertical: theme.spacing.ten,
-    paddingHorizontal: theme.spacing.forty,
-    marginTop: theme.spacing.xs,
-  },
-  perfectFinishBtnText: {
-    color: theme.colors.textPrimary,
-    fontSize: theme.fontSizes.subtitle,
-    fontWeight: theme.fontWeights.heavy,
-    letterSpacing: 0.6,
   },
   snapTopRow: {
     flexDirection: 'row',

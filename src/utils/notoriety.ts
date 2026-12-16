@@ -5,7 +5,7 @@ import { LOCATIONS } from '../data/locations';
 import { isLocationReleased } from '../constants/release';
 import { BLACK_MARKET_LEVEL, MARKET_TIER_IDS, MARKET_TIER_LEVELS } from '../data/marketItems';
 import { CREW_HIRE_LEVEL, HIDEOUT_LEVEL } from './crewRules';
-import { HeistRecord } from '../types/history';
+import { ChaseRecord, EscapeRecord, HeistRecord, RooftopRecord, SewerTunnelsRecord } from '../types/history';
 import { LocationId } from '../types/location';
 import { handRankIndex } from './pokerHands';
 import { LadderMilestone, LadderRung, LevelProgress, LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
@@ -44,6 +44,25 @@ const RANKS: { level: number; title: string }[] = [
 
 export type NotorietyInput = Pick<HeistRecord, 'locationId' | 'won' | 'act1' | 'act2' | 'act3' | 'luckyCoinApplied' | 'bankroll'>;
 
+export type EscapeResult =
+  | Pick<EscapeRecord, 'variant' | 'alertMoves'>
+  | Pick<RooftopRecord, 'variant' | 'alertMoves'>
+  | Pick<ChaseRecord, 'variant' | 'policeTricks'>
+  | Pick<SewerTunnelsRecord, 'variant' | 'closestGap'>;
+
+// Whether an escape that was won earns the clean bonus
+export function isCleanEscape(result: EscapeResult): boolean {
+  switch (result.variant) {
+    case 'escape':
+    case 'rooftop-run':
+      return result.alertMoves === 0;
+    case 'the-chase':
+      return result.policeTricks <= CHASE_CLEAN_POLICE_TRICKS;
+    case 'sewer-tunnels':
+      return result.closestGap >= SEWER_CLEAN_GAP;
+  }
+}
+
 export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown {
   const base = Math.round(NOTORIETY_BASE_XP[heist.locationId] * (heist.won || heist.luckyCoinApplied ? 1 : CAUGHT_XP_RATE));
 
@@ -79,22 +98,8 @@ export function computeHeistNotoriety(heist: NotorietyInput): NotorietyBreakdown
       break;
   }
 
-  let cleanEscape = 0;
   // A bought escape counts as a win but never as clean
-  if (heist.won && heist.act3?.won) {
-    switch (heist.act3.variant) {
-      case 'escape':
-      case 'rooftop-run':
-        if (heist.act3.alertMoves === 0) cleanEscape = CLEAN_ESCAPE_XP;
-        break;
-      case 'the-chase':
-        if (heist.act3.policeTricks <= CHASE_CLEAN_POLICE_TRICKS) cleanEscape = CLEAN_ESCAPE_XP;
-        break;
-      case 'sewer-tunnels':
-        if (heist.act3.closestGap >= SEWER_CLEAN_GAP) cleanEscape = CLEAN_ESCAPE_XP;
-        break;
-    }
-  }
+  const cleanEscape = heist.won && heist.act3?.won && isCleanEscape(heist.act3) ? CLEAN_ESCAPE_XP : 0;
 
   const earned = base + fastBreakIn + perfectHits + cleanEscape;
   const bankroll = heist.won && heist.bankroll ? Math.round(earned * BANKROLL_XP_BONUS) : 0;

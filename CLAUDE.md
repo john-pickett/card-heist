@@ -201,6 +201,14 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - `HistoryScreen` — Past heist records and lifetime stats (opened from the Ledger)
 - `DevelopmentScreen` — Dev tools to launch individual acts, reset data
 
+### Celebrations
+- Numbers in `src/constants/celebrationBalance.ts`, copy in `celebrationCopy.ts`. Keep the big ones rare
+- `CelebrationOverlay` is a big moment over an act screen (title, coins, fanfare, buzz; Continue or a tap anywhere moves on): the Bank's Perfect Crack uses it. `CoinBurst` plays once on mount and shows nothing with Reduce Motion (`useReduceMotion`); `useCelebrationCue` is the fanfare and haptic
+- Game Over counts the payout line by line (`PayoutReveal`, `payoutSteps` / `countAt` in `src/utils/payoutCelebration.ts`); a tap skips it, the rest of the summary waits for it, and a level-up shows after it
+- `haulCelebration(heist, previousRecords)`: only wins. The tier (Nice Take 1.4×, Big Score 2×, Legendary Haul 3×) compares the haul, without tip gold or the Bankrolled cut, to the median of the last 10 wins, from the fourth win on. The record (best at the location, or ever) uses total gold and needs an earlier win there
+- `GetawayScene` plays when an escape is won (`phase === 'won'` in Escape, Rooftop Run and The Chase, the Practice Table too), drawn in code per Act 3 game, then Continue or a tap goes to Game Over. `getawayMood` (`src/utils/getaway.ts`): By a Whisker when one more police move would have caught you (`escapeGap === 1`, set by the store on the winning move, or one trick short in The Chase), else Never Saw You when `isCleanEscape` (the Clean Escape bonus rule), else Getaway!. Sewer Tunnels has no scene yet and needs one before the Museum is released
+- Development has a Game Over Legendary Haul button and every getaway scene
+
 ### Practice Table
 - App plays one act through the normal act routing with `practice` set: `practiceRunConfig` puts the game in its act, crew are cleared, no perks are selected
 - Each act end handler checks `practiceRef` first and goes to `practice-result`: no record, gold, Notoriety, Obols or crew streaks

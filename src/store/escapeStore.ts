@@ -211,6 +211,7 @@ const INITIAL_STATE: EscapeState = {
   policeMelds: 0,
   policeCardsDrawn: 0,
   turnsPlayed: 0,
+  escapeGap: null,
   turnLog: [],
   lastPlayerAction: null,
   pendingPoliceAlertAction: null,
@@ -337,6 +338,7 @@ export const useEscapeStore = create<EscapeState & EscapeActions>((set, get) => 
         lastPlayerAction: actionStr,
         pendingPoliceAlertAction: null,
         phase: 'won',
+        escapeGap: policePosition - playerPosition,
         ...meldCounters,
       });
     } else {

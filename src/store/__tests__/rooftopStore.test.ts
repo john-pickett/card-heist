@@ -126,9 +126,11 @@ describe('rooftopStore', () => {
   });
 
   test('reaching the exit or emptying your hand wins', () => {
-    resetStore({ playerPosition: 2 });
+    resetStore({ playerPosition: 2, policePosition: 5 });
+    expect(s().escapeGap).toBeNull();
     s().playCard(idOf('4h'));
     expect(s().phase).toBe('won');
+    expect(s().escapeGap).toBe(3);
     resetStore({ playerHand: cards('4h') });
     s().playCard(idOf('4h'));
     expect(s().phase).toBe('won');

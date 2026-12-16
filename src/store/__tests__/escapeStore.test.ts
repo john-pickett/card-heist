@@ -130,6 +130,7 @@ describe('escapeStore', () => {
 
     resetEscapeStore({
       playerPosition: 3,
+      policePosition: 4,
       playerHand: [...selected, ...others],
       deck: draw,
       selectedIds: selected.map(c => c.instanceId),
@@ -139,6 +140,7 @@ describe('escapeStore', () => {
     const state = useEscapeStore.getState();
 
     expect(state.phase).toBe('won');
+    expect(state.escapeGap).toBe(1);
     expect(state.playerPosition).toBe(1);
     expect(state.playerSets).toBe(1);
     expect(state.playerMelds).toBe(1);
