@@ -1,5 +1,5 @@
 import {
-  CHASE_HAND_SIZE,
+  CHASE_HAND_SIZE, CHASE_MIN_HIGH_CARDS,
   CHASE_POLICE_HAND_SIZE,
   CHASE_TRICKS_TO_CATCH,
   CHASE_TRICKS_TO_ESCAPE,
@@ -61,6 +61,16 @@ describe('chaseStore', () => {
     expect(s().phase).toBe('police_turn');
     expect(s().trick.leader).toBe('police');
     expect(s().trickNumber).toBe(1);
+  });
+
+  test('the opening hand always holds plenty of high cards', () => {
+    for (let i = 0; i < 200; i++) {
+      s().initGame();
+      const high = s().playerHand.filter(x => ['J', 'Q', 'K', 'A'].includes(x.card.rank));
+      expect(high.length).toBeGreaterThanOrEqual(CHASE_MIN_HIGH_CARDS);
+      const all = [...s().playerHand, ...s().policeHand, ...s().hidden].map(x => x.card.id);
+      expect(new Set(all).size).toBe(52);
+    }
   });
 
   test('leading a card hands the turn to the police', () => {

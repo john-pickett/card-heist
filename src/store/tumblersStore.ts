@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { TUMBLER_SAFES } from '../constants/casinoBalance';
+import { TUMBLER_LUCKY_CALL_CHANCE, TUMBLER_SAFES } from '../constants/casinoBalance';
 import { createDeck, shuffleDeck } from '../data/deck';
 import { Card } from '../types/card';
-import { SafeStatus, TumblerCard, TumblerSafe, TumblersActions, TumblersState } from '../types/tumblers';
+import { SafeStatus, TumblerCall, TumblerCard, TumblerSafe, TumblersActions, TumblersState } from '../types/tumblers';
 import { callResult } from '../utils/tumblerRules';
 import { useInventoryStore } from './inventoryStore';
 import { gearActive } from './hideoutStore';
@@ -29,6 +29,17 @@ const INITIAL_STATE: TumblersState = {
   whisperLeft: false,
   secondEarActive: false,
 };
+
+// A call about to jam a safe sometimes finds a right card instead, swapped up from deeper in the shoe
+function luckyDeck(deck: TumblerCard[], current: Card, call: TumblerCall, tiesPush: boolean): TumblerCard[] {
+  const result = callResult(current, deck[0].card, call);
+  if (result === 'right' || (result === 'tie' && tiesPush)) return deck;
+  const right = deck.findIndex(c => callResult(current, c.card, call) === 'right');
+  if (right === -1 || Math.random() >= TUMBLER_LUCKY_CALL_CHANCE) return deck;
+  const lucky = [...deck];
+  [lucky[0], lucky[right]] = [lucky[right], lucky[0]];
+  return lucky;
+}
 
 const allClosed = (safes: TumblerSafe[]) => safes.every(s => s.status !== 'open');
 
@@ -69,7 +80,7 @@ export const useTumblersStore = create<TumblersState & TumblersActions>((set, ge
     const state = get();
     const safe = state.safes.find(s => s.id === safeId);
     if (state.phase !== 'calling' || !state.current || !safe || safe.status !== 'open' || state.deck.length === 0) return;
-    const [card, ...deck] = state.deck;
+    const [card, ...deck] = luckyDeck(state.deck, state.current.card, call, state.tiesPush);
     const result = callResult(state.current.card, card.card, call);
     const pushed = result === 'tie' && state.tiesPush;
     const saved = result !== 'right' && !pushed && state.whisperLeft;

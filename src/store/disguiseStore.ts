@@ -2,10 +2,11 @@ import { create } from 'zustand';
 import {
   DISGUISE_GRID_SIZE,
   DISGUISE_KNUCKLES_PREVIEW,
+  DISGUISE_MIN_TRIPS,
   DISGUISE_PASS_SCORE,
   DISGUISE_TIME_MS,
 } from '../constants/casinoBalance';
-import { createDeck, shuffleDeck } from '../data/deck';
+import { createDeck, shuffleUntil } from '../data/deck';
 import { Card } from '../types/card';
 import { DisguiseActions, DisguiseCard, DisguiseLineRef, DisguiseState } from '../types/disguise';
 import { scoreGrid } from '../utils/disguiseRules';
@@ -18,6 +19,15 @@ import { SHARP_EYES_PASS_RAISE } from '../constants/modifierBalance';
 const CELLS = DISGUISE_GRID_SIZE * DISGUISE_GRID_SIZE;
 
 let instanceCounter = 0;
+function tripsInGrid(shoe: Card[]): number {
+  const counts = new Map<string, number>();
+  for (const { rank } of shoe.slice(0, CELLS)) counts.set(rank, (counts.get(rank) ?? 0) + 1);
+  return [...counts.values()].filter(n => n >= 3).length;
+}
+
+// The cards that will fill the grid hold plenty of three of a kinds to build on
+const luckyShoe = (): Card[] => shuffleUntil(createDeck(), shoe => tripsInGrid(shoe) >= DISGUISE_MIN_TRIPS);
+
 const toInstance = (card: Card): DisguiseCard => ({ instanceId: `dg-${++instanceCounter}`, card });
 
 const INITIAL_STATE: DisguiseState = {
@@ -64,7 +74,7 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
     const selected = (id: string) => selectedPerkIds.includes(id) && owns(id);
     const lanyard = selected('vip-lanyard');
     if (lanyard) useInventoryStore.getState().removeItem('vip-lanyard');
-    const [current, ...deck] = shuffleDeck(createDeck()).map(toInstance);
+    const [current, ...deck] = luckyShoe().map(toInstance);
     set({
       ...INITIAL_STATE,
       grid: new Array(CELLS).fill(null),
@@ -85,7 +95,7 @@ export const useDisguiseStore = create<DisguiseState & DisguiseActions>((set, ge
   redeal: () => {
     const state = get();
     if (state.phase !== 'idle' || state.grid.some(c => c !== null)) return false;
-    const [current, ...deck] = shuffleDeck(createDeck()).map(toInstance);
+    const [current, ...deck] = luckyShoe().map(toInstance);
     set({ current, deck });
     return true;
   },

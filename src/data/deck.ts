@@ -21,3 +21,12 @@ export function shuffleDeck<T>(deck: T[]): T[] {
   }
   return shuffled;
 }
+
+const MAX_LUCKY_SHUFFLES = 500;
+
+// Reshuffles until the deal is lucky enough, giving up after a while so a deal always comes
+export function shuffleUntil(deck: Card[], isLucky: (shuffled: Card[]) => boolean): Card[] {
+  let shuffled = shuffleDeck(deck);
+  for (let i = 1; i < MAX_LUCKY_SHUFFLES && !isLucky(shuffled); i++) shuffled = shuffleDeck(deck);
+  return shuffled;
+}

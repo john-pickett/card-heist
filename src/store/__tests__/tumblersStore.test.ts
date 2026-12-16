@@ -39,6 +39,8 @@ const s = () => useTumblersStore.getState();
 describe('tumblersStore', () => {
   beforeEach(() => {
     jest.restoreAllMocks();
+    // No lucky calls unless a test asks for one
+    jest.spyOn(Math, 'random').mockReturnValue(0.99);
     useInventoryStore.setState({ items: [] });
     resetStore();
   });
@@ -71,6 +73,29 @@ describe('tumblersStore', () => {
     expect(s().safes[0].status).toBe('jammed');
     expect(s().lastFlip?.result).toBe('wrong');
     expect(s().rightCalls).toBe(0);
+  });
+
+  test('a lucky call swaps a right card up instead of jamming', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    resetStore({ deck: cards('3 7 K 2 Q') });
+    s().callSafe(0, 'higher');
+    expect(s().current?.card.rank).toBe('K');
+    expect(s().safes[0]).toMatchObject({ clicks: 1, status: 'open' });
+    expect(s().deck.map(x => x.card.rank)).toEqual(['7', '3', '2', 'Q']);
+  });
+
+  test('luck has nothing to give when no right card is left', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    resetStore({ deck: cards('3 2') });
+    s().callSafe(0, 'higher');
+    expect(s().safes[0].status).toBe('jammed');
+  });
+
+  test('a tie that pushes needs no luck', () => {
+    jest.spyOn(Math, 'random').mockReturnValue(0);
+    resetStore({ deck: cards('7 K'), tiesPush: true });
+    s().callSafe(0, 'higher');
+    expect(s().lastFlip?.result).toBe('tie');
   });
 
   test('a tie jams the safe', () => {

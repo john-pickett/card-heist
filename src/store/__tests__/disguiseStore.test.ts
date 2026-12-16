@@ -1,4 +1,4 @@
-import { DISGUISE_TIME_MS } from '../../constants/casinoBalance';
+import { DISGUISE_MIN_TRIPS, DISGUISE_TIME_MS } from '../../constants/casinoBalance';
 import { useInventoryStore } from '../inventoryStore';
 import { Rank, Suit } from '../../types/card';
 import { DisguiseCard } from '../../types/disguise';
@@ -50,6 +50,19 @@ describe('disguiseStore', () => {
     expect(s().phase).toBe('idle');
     const ids = [s().current!, ...s().deck].map(x => x.card.id);
     expect(new Set(ids).size).toBe(52);
+  });
+
+  test('every deal and redeal holds plenty of three of a kinds to build on', () => {
+    const trips = () => {
+      const ranks = [s().current!, ...s().deck].slice(0, 25).map(x => x.card.rank);
+      return [...new Set(ranks)].filter(r => ranks.filter(x => x === r).length >= 3).length;
+    };
+    for (let i = 0; i < 30; i++) {
+      s().initGame();
+      expect(trips()).toBeGreaterThanOrEqual(DISGUISE_MIN_TRIPS);
+      expect(s().redeal()).toBe(true);
+      expect(trips()).toBeGreaterThanOrEqual(DISGUISE_MIN_TRIPS);
+    }
   });
 
   test('placing a card fills the cell, deals the next and starts the clock', () => {

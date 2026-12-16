@@ -39,3 +39,11 @@ export const DISGUISE_KNUCKLES_PREVIEW = 5;
 export const DISGUISE_LANYARD_MULTIPLIER = 2;
 export const TUMBLER_BISHOP_MULTIPLIER = 2.5;
 // Deep Pockets: a safe banked with at least this many clicks moves one step further up its ladder
+
+// Player luck: quiet thumbs on the scale so the Casino deals good hands and good runs
+// Chance a call about to jam a safe finds a right card instead
+export const TUMBLER_LUCKY_CALL_CHANCE = 0.4;
+// The opening Chase hand holds at least this many jacks or better (a fair deal averages about 3)
+export const CHASE_MIN_HIGH_CARDS = 4;
+// The 25 cards that fill the Disguise grid hold at least this many ranks three or four times over (a fair shoe averages about 4)
+export const DISGUISE_MIN_TRIPS = 6;

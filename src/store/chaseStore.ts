@@ -1,12 +1,13 @@
 import { create } from 'zustand';
 import {
   CHASE_HAND_SIZE,
+  CHASE_MIN_HIGH_CARDS,
   CHASE_POLICE_HAND_SIZE,
   CHASE_TRICKS_PER_ROUTE,
   CHASE_TRICKS_TO_CATCH,
   CHASE_TRICKS_TO_ESCAPE,
 } from '../constants/casinoBalance';
-import { createDeck, shuffleDeck } from '../data/deck';
+import { createDeck, shuffleDeck, shuffleUntil } from '../data/deck';
 import { Card, Suit } from '../types/card';
 import { ChaseActions, ChaseCard, ChaseSide, ChaseState, ChaseTrick } from '../types/chase';
 import { followerWins, legalPlays, policeChoice, rankValue, trumpForTrick } from '../utils/chaseRules';
@@ -19,6 +20,15 @@ const SUITS: Suit[] = ['spades', 'hearts', 'diamonds', 'clubs'];
 
 let instanceCounter = 0;
 const toInstance = (card: Card): ChaseCard => ({ instanceId: `ch-${++instanceCounter}`, card });
+
+const JACK = 11;
+
+// The player's hand comes off the top and holds plenty of high cards
+const luckyDeal = (): Card[] =>
+  shuffleUntil(
+    createDeck(),
+    deck => deck.slice(0, CHASE_HAND_SIZE).filter(c => rankValue(c) >= JACK).length >= CHASE_MIN_HIGH_CARDS,
+  );
 
 const openTrick = (leader: ChaseSide): ChaseTrick => ({ leader, playerCard: null, policeCard: null, winner: null });
 
@@ -106,7 +116,7 @@ export const useChaseStore = create<ChaseState & ChaseActions>((set, get) => {
       const nitroActive = usePerk('nitro');
       const headStartActive = usePerk('head-start');
       const fingersActive = activeCrewIds.includes('fingers');
-      const deck = shuffleDeck(createDeck()).map(toInstance);
+      const deck = luckyDeal().map(toInstance);
       const route = shuffleDeck(SUITS);
       const policeHandSize = CHASE_POLICE_HAND_SIZE + (modifierActive('roadblock') ? ROADBLOCK_EXTRA_POLICE_CARDS : 0);
       let playerHand = deck.slice(0, CHASE_HAND_SIZE);
