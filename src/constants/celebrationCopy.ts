@@ -1,4 +1,4 @@
-import { ActHonor, GetawayMood, HaulRecord, HaulTier } from '../types/celebration';
+import { ActHonor, GetawayMood, HaulRecord, HaulTier, LossTier } from '../types/celebration';
 import { Act3VariantId } from '../types/location';
 
 export const HAUL_TIER_TITLES: Record<HaulTier, string> = {
@@ -11,6 +11,33 @@ export function haulRecordText(record: HaulRecord | null, locationName: string):
   if (!record) return null;
   return record === 'overall' ? 'NEW RECORD · YOUR BEST EVER' : `NEW RECORD · ${locationName.toUpperCase()}`;
 }
+
+export const LOSS_COPY: Record<LossTier, { title: string; lines: string[] }> = {
+  sting: {
+    title: 'THAT STINGS',
+    lines: [
+      'That was good money. There will be more of it.',
+      'Somebody at the precinct is counting your gold right now.',
+      'You got out with your hands and your name. The rest can be earned again.',
+    ],
+  },
+  heartbreak: {
+    title: 'HEARTBREAKER',
+    lines: [
+      'You did the hard part. The last hundred yards did the rest.',
+      'Nobody at the table will say the number out loud tonight.',
+      'The Notary pours you a drink and, for once, does not write it down.',
+    ],
+  },
+  brutal: {
+    title: 'THE ONE THAT GOT AWAY',
+    lines: [
+      'Crews retire on less than what you just dropped in the street.',
+      'It took four officers to carry your bags into evidence.',
+      'Years from now you will still be telling people how close this one was.',
+    ],
+  },
+};
 
 export const GETAWAY_TITLES: Record<GetawayMood, string> = {
   whisker: 'BY A WHISKER',

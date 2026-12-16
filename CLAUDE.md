@@ -118,6 +118,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 
 ### Release Gate
 - `src/constants/release.ts` says what ships: `RELEASED_LOCATIONS` (Bank, Jewelry, Casino) and `RELEASE_FEATURES` (Hideout Rooms with crew gear, the Trophy Room, the Practice Table and the Ledger). Read them through `isLocationReleased` / `featureReleased`, never the constants
+- Dev builds open every location from the start, held-back ones included, with no entry fee (`devUnlocksLocations`; the save's level is untouched). Set `DEV_UNLOCK_LOCATIONS` to false to test the real unlocks. `?clip=` replays keep the real rules
 - Held back: the Museum and the Mint, Bankrolled jobs (no Job Board toggle), location perk prices (`perkPrice` = base cost)
 - The Hideout costs `HIDEOUT_PRICE` (20,000) once L2 is reached (`hideoutPrice`, `hideoutOwned`); the Notary's intro shows the offer and paying sets `hideoutIntroSeen`. Inside: the crew roster, Rooms, the Trophy Room, the Practice Table and the Ledger (Settings has no Ledger button)
 - Hideout tiles and the Settings Ledger button follow their feature. Jest runs the full game (`src/__mocks__/fullGameRelease.ts`); release tests call `restoreRelease()`. The sim plays the release unless `--unreleased` (or a held-back `--location`) calls `releaseFullGame()`
@@ -204,12 +205,12 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 ### Celebrations
 - Numbers in `src/constants/celebrationBalance.ts`, copy in `celebrationCopy.ts`. Keep the big ones rare
 - `CelebrationOverlay` is a big moment over an act screen (title, coins, fanfare, buzz; Continue or a tap anywhere moves on): the Bank's Perfect Crack uses it. `CoinBurst` plays once on mount and shows nothing with Reduce Motion (`useReduceMotion`); `useCelebrationCue` is the fanfare and haptic
-- Game Over counts the payout line by line (`PayoutReveal`, `payoutSteps` / `countAt` in `src/utils/payoutCelebration.ts`); a tap skips it, the rest of the summary waits for it, and a level-up shows after it
+- Game Over counts the payout as a ledger under the big number (`PayoutReveal`, `PayoutLedgerRow`, `payoutSteps` / `countAt` in `src/utils/payoutCelebration.ts`): the three acts, then adjustments, then gold paid up front, which never moves the big number (that is the gold paid out) and closes on Taking home. Each line lands with a buzz; losses are red and Left behind is highlighted. A big loss gets a stamped `commiseration` (`LOSS_TIERS`, `LOSS_COPY`). A tap skips the count, the rest of the summary waits for it, and a level-up shows after it
 - `haulCelebration(heist, previousRecords)`: only wins. The tier (Nice Take 1.4×, Big Score 2×, Legendary Haul 3×) compares the haul, without tip gold or the Bankrolled cut, to the median of the last 10 wins, from the fourth win on. The record (best at the location, or ever) uses total gold and needs an earlier win there
 - The house style is the stamp (`Stamp`: slams its children onto the page, once) on Game Over. No separate animated scenes
 - `GetawayBanner` tops Game Over when the escape game itself was won (not when bought out): a stamp for how close it was and the margin. `getawayMood` / `getawayGapText` (`src/utils/getaway.ts`): By a Whisker when one more police move would have caught you (`escapeGap === 1`, set by the store on the winning move; one trick short in The Chase; within a section in the Sewers), else Never Saw You when `isCleanEscape` (the Clean Escape bonus rule), else Getaway!. It plays the win fanfare (`useGetawayCue`), so act screens don't
 - `HonorStamps` follow the payout: one per act played perfectly (`heistHonors` in `src/utils/honors.ts`, copy in `HONOR_COPY`), kept on a loss, and The Perfect Heist when both are perfect and the escape was won. A new Act 1 or 2 game needs a case and copy
-- Development has a Game Over: Legendary + Perfect Heist button; its plain Game Over rolls a random getaway
+- Development has Game Over: Legendary + Perfect Heist and Game Over: Caught buttons; its plain Game Over rolls a random getaway
 
 ### Practice Table
 - App plays one act through the normal act routing with `practice` set: `practiceRunConfig` puts the game in its act, crew are cleared, no perks are selected

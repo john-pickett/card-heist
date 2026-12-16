@@ -1,5 +1,7 @@
 import { COUNT_HOLD_MS, COUNT_STEP_MS } from '../../constants/celebrationBalance';
-import { haulCelebration, countAt, payoutSteps } from '../payoutCelebration';
+import { LOSS_COPY } from '../../constants/celebrationCopy';
+import { PayoutStep } from '../../types/celebration';
+import { commiseration, haulCelebration, countAt, payoutSteps } from '../payoutCelebration';
 
 type Heist = Parameters<typeof haulCelebration>[0];
 const heist = (totalGold: number, over: Partial<Heist> = {}): Heist => ({ locationId: 'bank', won: true, totalGold, ...over });
@@ -47,34 +49,84 @@ describe('haulCelebration', () => {
 });
 
 describe('payoutSteps', () => {
-  const base = { act1Gold: 400, act2Gold: 600, haul: 1000, totalGold: 1000, tipGold: 0, won: true, locationLabel: 'Location payout' };
+  const base: Parameters<typeof payoutSteps>[0] = {
+    variants: { act1: 'showroom', act2: 'jewel-cases', act3: 'rooftop-run' },
+    act1Gold: 400, act2Gold: 600, haul: 1000, totalGold: 1000, tipGold: 0, won: true, boughtOut: false,
+    jinxApplied: false, locationLabel: 'Location payout', entryFee: 0, bankroll: 0, rerollGold: 0,
+  };
+  const rows = (over: Partial<typeof base>) =>
+    payoutSteps({ ...base, ...over }).map(s => [s.label, s.result ?? s.amount, s.total]);
 
-  test('leaves out lines that change nothing', () => {
-    expect(payoutSteps(base).map(s => s.label)).toEqual(['Act One', 'Act Two']);
-    expect(payoutSteps({ ...base, act1Gold: 0, haul: 600, totalGold: 600 })).toEqual([{ label: 'Act Two', total: 600 }]);
-  });
-
-  test('counts the location, the Bankrolled cut and the tip', () => {
-    expect(payoutSteps({ ...base, haul: 2000, totalGold: 3500, tipGold: 500 })).toEqual([
-      { label: 'Act One', total: 400 },
-      { label: 'Act Two', total: 1000 },
-      { label: 'Location payout', total: 2000 },
-      { label: 'Bankrolled cut', total: 3000 },
-      { label: 'Tip', total: 3500 },
+  test('names every act, even one that paid nothing, and leaves out empty adjustments', () => {
+    expect(rows({ act1Gold: 0, haul: 600, totalGold: 600 })).toEqual([
+      ['Act One · The Showroom', 0, 0],
+      ['Act Two · Jewel Cases', 600, 600],
+      ['Act Three · Rooftop Run', 'Escaped', 600],
     ]);
   });
 
-  test('a loss ends on the dropped bags', () => {
-    expect(payoutSteps({ ...base, won: false, totalGold: 330 }).at(-1)).toEqual({ label: 'Dropped bags', total: 330 });
+  test('adds the location, the Bankrolled cut and the tip after the acts', () => {
+    expect(rows({ haul: 2000, totalGold: 3500, tipGold: 500 }).slice(3)).toEqual([
+      ['Location payout', 1000, 2000],
+      ['Bankrolled cut', 1000, 3000],
+      ['Tip', 500, 3500],
+    ]);
   });
 
-  test('an empty-handed heist has nothing to count', () => {
-    expect(payoutSteps({ ...base, act1Gold: 0, act2Gold: 0, haul: 0, totalGold: 0 })).toEqual([]);
+  test('a loss shows what was left behind', () => {
+    const steps = payoutSteps({ ...base, won: false, haul: 2000, totalGold: 660 });
+    expect(steps[2].result).toBe('Caught');
+    expect(steps.at(-1)).toEqual({
+      kind: 'left-behind', label: 'Left behind', amount: -1340, total: 660, detail: `You kept 33% of ${(2000).toLocaleString()}`,
+    });
+    expect(payoutSteps({ ...base, won: false, jinxApplied: true, totalGold: 800 }).at(-1)?.detail).toMatch(/^Jinx kept 80%/);
+  });
+
+  test('a bought escape leaves nothing behind', () => {
+    expect(rows({ boughtOut: true }).at(-1)).toEqual(['Act Three · Rooftop Run', 'Bought out', 1000]);
+  });
+
+  test('gold paid up front leaves the payout alone and closes on the take home', () => {
+    expect(rows({ entryFee: 300, bankroll: 500, rerollGold: 1000 }).slice(3)).toEqual([
+      ["Notary's fee", -300, 1000],
+      ['Bankroll stake', -500, 1000],
+      ['Reworking the job', -1000, 1000],
+      ['Taking home', -800, 1000],
+    ]);
+  });
+
+  test('a lost Bankrolled job shows the stake but no cut', () => {
+    expect(rows({ won: false, totalGold: 330, bankroll: 500 }).slice(3)).toEqual([
+      ['Left behind', -670, 330],
+      ['Bankroll stake', -500, 330],
+      ['Taking home', -170, 330],
+    ]);
+  });
+});
+
+describe('commiseration', () => {
+  test.each([
+    [0, undefined],
+    [749, undefined],
+    [750, LOSS_COPY.sting.title],
+    [2000, LOSS_COPY.heartbreak.title],
+    [4000, LOSS_COPY.brutal.title],
+  ])('%i gold left behind', (gold, title) => {
+    expect(commiseration(gold)?.title).toBe(title);
+  });
+
+  test('picks any of the lines for the tier', () => {
+    const { lines } = LOSS_COPY.brutal;
+    expect(commiseration(9000, () => 0)?.line).toBe(lines[0]);
+    expect(commiseration(9000, () => 0.999)?.line).toBe(lines.at(-1));
   });
 });
 
 describe('countAt', () => {
-  const steps = [{ label: 'a', total: 100 }, { label: 'b', total: 40 }];
+  const steps: PayoutStep[] = [
+    { kind: 'gold', label: 'a', amount: 100, total: 100 },
+    { kind: 'left-behind', label: 'b', amount: -60, total: 40 },
+  ];
   const line = COUNT_STEP_MS + COUNT_HOLD_MS;
 
   test('counts up, holds, then counts down to the last total', () => {

@@ -9,7 +9,7 @@ import theme from '../theme';
 interface Props {
   onBack: () => void;
   onResetHeistData: () => Promise<void>;
-  onLaunchAct: (act: 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary') => void;
+  onLaunchAct: (act: 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary' | 'gameover-caught') => void;
 }
 
 type SimPreset = 100 | 1000 | 10000;
@@ -119,6 +119,9 @@ export function DevelopmentScreen({ onBack, onResetHeistData, onLaunchAct }: Pro
           </TouchableOpacity>
           <TouchableOpacity style={styles.jumpBtn} onPress={() => onLaunchAct('gameover-legendary')}>
             <Text style={styles.resetBtnText}>Game Over: Legendary + Perfect Heist</Text>
+          </TouchableOpacity>
+          <TouchableOpacity style={styles.jumpBtn} onPress={() => onLaunchAct('gameover-caught')}>
+            <Text style={styles.resetBtnText}>Game Over: Caught</Text>
           </TouchableOpacity>
         </View>
       </View>

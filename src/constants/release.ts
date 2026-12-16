@@ -35,11 +35,21 @@ const FULL_GAME_FEATURES: ReleaseFeatures = {
 
 const ALL_LOCATIONS: readonly LocationId[] = ['bank', 'jewelry', 'casino', 'museum', 'mint'];
 
+// Dev builds start with every location open, held-back ones included, whatever the save's level or Hideout.
+// Turn off to test the real unlocks in a dev build.
+const DEV_UNLOCK_LOCATIONS = true;
+
+// ?clip= replays stay on the real rules: the recorder expects Start Heist to go straight to the Bank
+export function devUnlocksLocations(): boolean {
+  if (!__DEV__ || !DEV_UNLOCK_LOCATIONS) return false;
+  return typeof document === 'undefined' || !new URLSearchParams(window.location.search).has('clip');
+}
+
 let locationsOverride: readonly LocationId[] | null = null;
 let featuresOverride: ReleaseFeatures | null = null;
 
 export function isLocationReleased(id: LocationId): boolean {
-  return (locationsOverride ?? RELEASED_LOCATIONS).includes(id);
+  return devUnlocksLocations() || (locationsOverride ?? RELEASED_LOCATIONS).includes(id);
 }
 
 export function featureReleased(feature: keyof ReleaseFeatures): boolean {

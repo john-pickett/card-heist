@@ -310,18 +310,15 @@ export function computeHeistPayout(params: {
 
 // Game Over's take: on a loss nothing else touches the haul (no tip, no bankroll cut), so the gap is the bags dropped
 export function heistTake(params: {
-  act1Gold: number;
-  act2Gold: number;
   haul: number;
   payoutGold: number;
   won: boolean;
   entryFee: number;
   bankroll: number;
   rerollGold: number;
-}): { subtotal: number; caughtDeduction: number; takeHome: number } {
-  const { act1Gold, act2Gold, haul, payoutGold, won, entryFee, bankroll, rerollGold } = params;
+}): { caughtDeduction: number; takeHome: number } {
+  const { haul, payoutGold, won, entryFee, bankroll, rerollGold } = params;
   return {
-    subtotal: act1Gold + act2Gold,
     caughtDeduction: won ? 0 : Math.max(0, haul - payoutGold),
     takeHome: payoutGold - entryFee - bankroll - rerollGold,
   };

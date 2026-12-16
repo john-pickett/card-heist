@@ -10,7 +10,7 @@ import {
   RunConfig,
 } from '../types/location';
 import { getJobModifier, rollJobModifier } from './jobModifiers';
-import { isLocationReleased } from '../constants/release';
+import { devUnlocksLocations, isLocationReleased } from '../constants/release';
 
 export const ACT1_VARIANTS: Act1VariantId[] = ['sneak-in', 'showroom', 'disguise', 'tripwires'];
 export const ACT2_VARIANTS: Act2VariantId[] = ['crack-the-vaults', 'jewel-cases', 'tumblers', 'combination'];
@@ -61,7 +61,7 @@ export const LOCATIONS: HeistLocation[] = [
     id: 'jewelry',
     name: 'Ashgrove Fine Jewelers',
     notorietyLevel: 5,
-    entryFee: 300,
+    entryFee: __DEV__ ? 0 : 300,
     payoutMultiplier: 1.6,
     riskStars: 2,
     tagline: 'Glass cases, a back-room safe and a fence who answers to the wrong people.',
@@ -71,7 +71,7 @@ export const LOCATIONS: HeistLocation[] = [
     id: 'casino',
     name: 'The Golden Meridian',
     notorietyLevel: 12,
-    entryFee: 1_000,
+    entryFee: __DEV__ ? 0 : 1_000,
     payoutMultiplier: 2.75,
     riskStars: 3,
     needsHideout: true,
@@ -82,7 +82,7 @@ export const LOCATIONS: HeistLocation[] = [
     id: 'museum',
     name: 'The Halloway Museum of Art',
     notorietyLevel: 18,
-    entryFee: 2_500,
+    entryFee: __DEV__ ? 0 : 2_500,
     payoutMultiplier: 4,
     riskStars: 4,
     needsHideout: true,
@@ -93,7 +93,7 @@ export const LOCATIONS: HeistLocation[] = [
     id: 'mint',
     name: 'The Mint',
     notorietyLevel: 25,
-    entryFee: 4_000,
+    entryFee: __DEV__ ? 0 : 4_000,
     payoutMultiplier: 6,
     riskStars: 5,
     needsHideout: true,
@@ -118,6 +118,7 @@ export function isLocationPlayable(id: LocationId): boolean {
 
 // Held-back locations (src/constants/release.ts) show as coming soon once reached; the bigger ones also wait for the Hideout
 export function locationStatus(id: LocationId, notorietyLevel: number, hideoutOwned: boolean): LocationStatus {
+  if (devUnlocksLocations() && isLocationPlayable(id)) return 'open';
   if (notorietyLevel < getLocation(id).notorietyLevel) return 'locked';
   if (!isLocationPlayable(id) || !isLocationReleased(id)) return 'coming-soon';
   return getLocation(id).needsHideout && !hideoutOwned ? 'needs-hideout' : 'open';

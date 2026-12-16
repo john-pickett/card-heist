@@ -6,10 +6,11 @@ import { HAUL_TIER_TITLES } from '../constants/celebrationCopy';
 import { useCardSound } from '../hooks/useCardSound';
 import { useCelebrationCue } from '../hooks/useCelebrationCue';
 import { useReduceMotion } from '../hooks/useReduceMotion';
-import { CoinOrigin, HaulCelebration, HaulTier, PayoutStep } from '../types/celebration';
+import { CoinOrigin, Commiseration, HaulCelebration, HaulTier, PayoutStep } from '../types/celebration';
 import { countAt } from '../utils/payoutCelebration';
 import theme from '../theme';
 import { CoinBurst } from './CoinBurst';
+import { PayoutLedgerRow } from './PayoutLedgerRow';
 import { Stamp } from './Stamp';
 
 interface Props {
@@ -18,22 +19,23 @@ interface Props {
   won: boolean;
   celebration: HaulCelebration;
   recordText: string | null;
+  commiseration: Commiseration | null;
   startDelayMs?: number;
   // Turns true when the player taps past the count
   skipped: boolean;
   onDone: () => void;
-  // Notes under the total, shown once the count is over
+  // Notes under the ledger, shown once the count is over
   children?: React.ReactNode;
 }
 
 // Where the coins start, across the panel's width
 const ORIGINS: Record<HaulTier, number[]> = { nice: [0.5], big: [0.3, 0.7], legendary: [0.2, 0.5, 0.8] };
 
-export function PayoutReveal({ steps, totalGold, won, celebration, recordText, startDelayMs = 0, skipped, onDone, children }: Props) {
+export function PayoutReveal({ steps, totalGold, won, celebration, recordText, commiseration, startDelayMs = 0, skipped, onDone, children }: Props) {
   const reduceMotion = useReduceMotion();
   const { playLootGain, playLootLoss } = useCardSound();
   const playCue = useCelebrationCue();
-  const [shown, setShown] = useState({ index: 0, gold: 0 });
+  const [shown, setShown] = useState({ landed: 0, gold: 0 });
   const [done, setDone] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const doneRef = useRef(false);
@@ -67,12 +69,14 @@ export function PayoutReveal({ steps, totalGold, won, celebration, recordText, s
       const at = countAt(steps, now - startedAt);
       if (at.index !== line && steps.length > 0) {
         line = at.index;
-        const before = line === 0 ? 0 : steps[line - 1].total;
-        if (steps[line].total < before) latest.current.playLootLoss();
-        else latest.current.playLootGain();
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+        const { kind, amount, result } = steps[line];
+        if (amount < 0 || result === 'Caught') latest.current.playLootLoss();
+        else if (amount > 0 || result) latest.current.playLootGain();
+        Haptics.impactAsync(
+          kind === 'left-behind' ? Haptics.ImpactFeedbackStyle.Heavy : Haptics.ImpactFeedbackStyle.Medium,
+        ).catch(() => {});
       }
-      setShown({ index: at.index, gold: at.gold });
+      setShown({ landed: at.index + 1, gold: at.gold });
       if (at.done) latest.current.finish();
       else frame = requestAnimationFrame(tick);
     };
@@ -86,7 +90,8 @@ export function PayoutReveal({ steps, totalGold, won, celebration, recordText, s
   }, [skipped, reduceMotion, steps, startDelayMs]);
 
   const gold = done ? totalGold : shown.gold;
-  const falling = !done && shown.index > 0 && steps[shown.index].total < steps[shown.index - 1].total;
+  const landed = done ? steps.length : shown.landed;
+  const falling = landed > 1 && steps[landed - 1].total < steps[landed - 2].total;
   const origins: CoinOrigin[] = size
     ? ORIGINS[tier ?? 'nice'].map(x => ({ x: size.width * x, y: size.height }))
     : [];
@@ -97,7 +102,7 @@ export function PayoutReveal({ steps, totalGold, won, celebration, recordText, s
       onLayout={({ nativeEvent: { layout } }) => setSize(s => s ?? { width: layout.width, height: layout.height })}
     >
       <View style={[styles.panel, done && tier === 'legendary' && styles.panelLegendary]}>
-        <Text style={styles.label}>{done || steps.length === 0 ? 'Heist payout' : steps[shown.index].label}</Text>
+        <Text style={styles.label}>Heist payout</Text>
         <Text
           style={[styles.gold, ((done && !won) || falling) && styles.goldLost]}
           accessibilityLabel={`${totalGold} gold`}
@@ -106,6 +111,15 @@ export function PayoutReveal({ steps, totalGold, won, celebration, recordText, s
         >
           {gold.toLocaleString()} gold
         </Text>
+        <View style={styles.ledger}>
+          {steps.map((step, i) => <PayoutLedgerRow key={step.label} step={step} landed={i < landed} />)}
+        </View>
+        {done && commiseration && (
+          <Stamp style={styles.stamps}>
+            <Text style={styles.lossTitle}>{commiseration.title}</Text>
+            <Text style={styles.lossLine}>{commiseration.line}</Text>
+          </Stamp>
+        )}
         {done && (tier || recordText) && (
           <Stamp style={styles.stamps}>
             {tier && <Text style={[styles.tier, tier === 'legendary' && styles.tierLegendary]}>{HAUL_TIER_TITLES[tier]}</Text>}
@@ -149,6 +163,22 @@ const styles = StyleSheet.create({
   },
   goldLost: {
     color: theme.colors.errorRed,
+  },
+  ledger: {
+    alignSelf: 'stretch',
+    marginTop: theme.spacing.sm,
+  },
+  lossTitle: {
+    color: theme.colors.errorRed,
+    fontSize: theme.fontSizes.title,
+    fontWeight: theme.fontWeights.black,
+    letterSpacing: 2,
+    textAlign: 'center',
+  },
+  lossLine: {
+    color: theme.colors.text85,
+    fontSize: theme.fontSizes.md,
+    textAlign: 'center',
   },
   stamps: {
     alignItems: 'center',

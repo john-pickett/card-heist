@@ -1,4 +1,4 @@
-import { HaulTier } from '../types/celebration';
+import { HaulTier, LossTier } from '../types/celebration';
 
 // A winning haul against the median of the player's recent wins, best tier first
 export const HAUL_TIER_RATIOS: { tier: HaulTier; ratio: number }[] = [
@@ -12,9 +12,19 @@ export const HAUL_TIER_MIN_WINS = 3;
 export const HAUL_TIER_COINS: Record<HaulTier, number> = { nice: 12, big: 24, legendary: 40 };
 export const RECORD_COINS = 18;
 
+// Gold left with the police before Game Over commiserates, worst first. Sim losses: the Bank leaves about 350-950,
+// the Jewelers 1,250-3,800 and the Casino 1,150-6,000
+export const LOSS_TIERS: { tier: LossTier; gold: number }[] = [
+  { tier: 'brutal', gold: 4_000 },
+  { tier: 'heartbreak', gold: 2_000 },
+  { tier: 'sting', gold: 750 },
+];
+
 // Game Over's gold count-up: each line counts, then holds so it can be read
 export const COUNT_STEP_MS = 450;
 export const COUNT_HOLD_MS = 300;
+
+export const LEDGER_ROW_LAND_MS = 160;
 
 export const COIN_BURST_MS = 1250;
 

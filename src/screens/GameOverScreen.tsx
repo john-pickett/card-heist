@@ -4,7 +4,7 @@ import { Act1Record, Act2Record } from '../types/history';
 import { getLocation, VARIANT_NAMES } from '../data/locations';
 import { getJobModifier } from '../data/jobModifiers';
 import { JobModifierId } from '../types/jobModifier';
-import { heistTake, MintRates } from '../utils/heistPayout';
+import { MintRates } from '../utils/heistPayout';
 import { ActVariants, LocationId } from '../types/location';
 import { POKER_HAND_LABELS } from '../utils/pokerHands';
 import { MarketAct } from '../types/market';
@@ -19,7 +19,7 @@ import { Getaway, HaulCelebration } from '../types/celebration';
 import { heistHonors } from '../utils/honors';
 import { GetawayBanner } from '../components/GetawayBanner';
 import { HonorStamps } from '../components/HonorStamps';
-import { payoutSteps } from '../utils/payoutCelebration';
+import { commiseration, payoutSteps } from '../utils/payoutCelebration';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
 import { SecondChanceState } from '../types/secondChance';
@@ -27,7 +27,6 @@ import { HeistTip } from '../types/tip';
 import { WorkshopDrop } from '../types/hideout';
 import { workshopDropText } from '../utils/hideoutRules';
 import { SafeStatus } from '../types/tumblers';
-import { BANKROLL_PAYOUT_MULTIPLIER } from '../constants/bankrollBalance';
 import theme from '../theme';
 
 type Act2VaultResult = {
@@ -153,14 +152,21 @@ export function GameOverScreen({
   // Set on arrival: recording the heist on the way out must not judge it against itself
   const [haulCelebration] = useState(celebration);
   const [steps] = useState(() => payoutSteps({
+    variants,
     act1Gold,
     act2Gold,
     haul: totalScore,
     totalGold: totalGoldWon,
     tipGold: won && tip ? tip.bonus : 0,
     won,
+    boughtOut: secondChance.boughtOut,
+    jinxApplied: !!jinxApplied,
+    entryFee,
+    bankroll,
+    rerollGold,
     locationLabel: mintRates ? 'Location payout' : `Location payout ×${payoutMultiplier}`,
   }));
+  const [lossNote] = useState(() => commiseration(-(steps.find(step => step.kind === 'left-behind')?.amount ?? 0)));
   const [escape] = useState(getaway);
   const [honors] = useState(() => heistHonors(act1Record, act2Record, getaway !== null));
   const [skipped, setSkipped] = useState(false);
@@ -192,9 +198,6 @@ export function GameOverScreen({
     return sum + (item?.cost ?? 0) * buff.quantity;
   }, 0);
   const netResult = totalGoldWon - totalBuffInvestment;
-  const { subtotal: runSubtotal, caughtDeduction, takeHome } = heistTake({
-    act1Gold, act2Gold, haul: totalScore, payoutGold: totalGoldWon, won, entryFee, bankroll, rerollGold,
-  });
 
   const solvedAllAreas = act1Record ? !act1Record.timedOut : false;
   const act1Time = act1Record ? formatElapsed(act1Record.elapsedMs) : '—';
@@ -248,23 +251,14 @@ export function GameOverScreen({
           won={won}
           celebration={haulCelebration}
           recordText={haulRecordText(haulCelebration.record, getLocation(locationId).name)}
+          commiseration={lossNote}
           startDelayMs={escape ? GETAWAY_LEAD_MS : 0}
           skipped={skipped}
           onDone={onRevealed}
         >
-          <Text style={styles.panelNote}>
-            {won
-              ? '🏆 100% kept'
-              : jinxApplied
-                ? `🃏 80% kept from ${totalScore} total potential`
-                : `🧯 33% kept from ${totalScore} total potential`}
-          </Text>
-          {tip && (
-            <Text style={[styles.tipNote, !won && styles.tipNoteLost]}>
-              {won
-                ? `💼 Tip: +${tip.bonus.toLocaleString()} gold on top`
-                : `💼 The ${tip.bonus.toLocaleString()} gold tip stayed behind`}
-            </Text>
+          {won && <Text style={styles.panelNote}>🏆 100% kept</Text>}
+          {tip && !won && (
+            <Text style={styles.tipNoteLost}>💼 The {tip.bonus.toLocaleString()} gold tip stayed behind</Text>
           )}
           {workshopDrop && (
             <Text style={styles.dropNote}>🔧 Workshop: {workshopDropText(workshopDrop)}</Text>
@@ -309,26 +303,15 @@ export function GameOverScreen({
             </View>
           </View>
         )}
-        <View style={styles.section}>
-            <Text style={styles.sectionTitle}>🧾 The Take</Text>
+        {(modifiers.length > 0 || mintRates) && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>📋 Job Terms</Text>
             {modifiers.map(getJobModifier).map(m => (
               <View key={m.id} style={styles.statRow}>
                 <Text style={styles.statLabel}>🔥 {m.name} ({VARIANT_NAMES[m.variant]})</Text>
                 <Text style={[styles.statValue, styles.statValueWrap]}>{m.effect}</Text>
               </View>
             ))}
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Act One: {VARIANT_NAMES[variants.act1]}</Text>
-              <Text style={styles.statValue}>+{act1Gold} gold</Text>
-            </View>
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Act Two: {VARIANT_NAMES[variants.act2]}</Text>
-              <Text style={styles.statValue}>+{act2Gold} gold</Text>
-            </View>
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Run subtotal</Text>
-              <Text style={styles.statGold}>{runSubtotal} gold</Text>
-            </View>
             {mintRates && (
               <>
                 <View style={styles.statRow}>
@@ -339,56 +322,14 @@ export function GameOverScreen({
                   <Text style={styles.statLabel}>Mint rate: {VARIANT_NAMES[variants.act2]}</Text>
                   <Text style={styles.statValue}>×{mintRates.act2}</Text>
                 </View>
+                <View style={styles.statRow}>
+                  <Text style={styles.statLabel}>Location payout</Text>
+                  <Text style={styles.statValue}>×{payoutMultiplier}</Text>
+                </View>
               </>
             )}
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Location payout</Text>
-              <Text style={styles.statValue}>×{payoutMultiplier}</Text>
-            </View>
-            {entryFee > 0 && (
-              <View style={styles.statRow}>
-                <Text style={styles.statLabel}>Notary's fee (paid up front)</Text>
-                <Text style={styles.statValue}>−{entryFee} gold</Text>
-              </View>
-            )}
-            {bankroll > 0 && (
-              <View style={styles.statRow}>
-                <Text style={styles.statLabel}>💰 Bankroll stake (paid up front)</Text>
-                <Text style={styles.statValue}>−{bankroll} gold</Text>
-              </View>
-            )}
-            {bankroll > 0 && (
-              <View style={styles.statRow}>
-                <Text style={styles.statLabel}>Bankrolled cut</Text>
-                <Text style={styles.statValue}>{won ? `×${BANKROLL_PAYOUT_MULTIPLIER}` : 'Stake lost'}</Text>
-              </View>
-            )}
-            {rerollGold > 0 && (
-              <View style={styles.statRow}>
-                <Text style={styles.statLabel}>Reworking the job</Text>
-                <Text style={styles.statValue}>−{rerollGold} gold</Text>
-              </View>
-            )}
-            {caughtDeduction > 0 && (
-              <View style={styles.statRow}>
-                <Text style={styles.statLabel}>Caught: dropped bags ({jinxApplied ? '80%' : '33%'} kept)</Text>
-                <Text style={styles.statValue}>−{caughtDeduction} gold</Text>
-              </View>
-            )}
-            {won && tip && (
-              <View style={styles.statRow}>
-                <Text style={styles.statLabel}>💼 Tip</Text>
-                <Text style={styles.statValue}>+{tip.bonus} gold</Text>
-              </View>
-            )}
-            <View style={styles.divider} />
-            <View style={styles.statRow}>
-              <Text style={styles.statLabel}>Taking home</Text>
-              <Text style={[styles.netValue, takeHome >= 0 ? styles.statGold : styles.netNegative]}>
-                {takeHome >= 0 ? '' : '−'}{Math.abs(takeHome)} gold
-              </Text>
-            </View>
           </View>
+        )}
         <TouchableOpacity style={styles.copyButton} onPress={shareResults}>
           <Text style={styles.copyButtonText}>Share Results</Text>
         </TouchableOpacity>
@@ -576,14 +517,11 @@ export function GameOverScreen({
 }
 
 const styles = StyleSheet.create({
-  tipNote: {
-    color: theme.colors.gold,
+  tipNoteLost: {
+    color: theme.colors.textMuted,
     fontSize: theme.fontSizes.md,
     fontWeight: theme.fontWeights.bold,
     marginTop: theme.spacing.xs,
-  },
-  tipNoteLost: {
-    color: theme.colors.textMuted,
   },
   dropNote: {
     color: theme.colors.textMuted,

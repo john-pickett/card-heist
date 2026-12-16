@@ -140,7 +140,7 @@ import theme from './src/theme';
 
 type Tab = 'home' | 'crew' | 'hideout' | 'settings';
 type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro' | 'gear-up' | 'practice-result';
-type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary' | null;
+type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary' | 'gameover-caught' | null;
 type UsedBuff = {
   itemId: string;
   icon: string;
@@ -720,7 +720,7 @@ export default function App() {
     proceedAfterCrewSelection();
   };
 
-  const handleLaunchActForTesting = (act: 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary') => {
+  const handleLaunchActForTesting = (act: 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary' | 'gameover-caught') => {
     setDevLaunchAct(act);
     setDevSummaryData(null);
     setActiveTab('home');
@@ -771,11 +771,12 @@ export default function App() {
       return;
     }
 
-    if (act === 'gameover' || act === 'gameover-legendary') {
+    if (act === 'gameover' || act === 'gameover-legendary' || act === 'gameover-caught') {
       const legendary = act === 'gameover-legendary';
       const randomAct1Record = buildRandomAct1Record();
       const randomAct2Summary = buildRandomAct2Summary();
-      const won = legendary || randomBool(0.55);
+      const caught = act === 'gameover-caught';
+      const won = legendary || (!caught && randomBool(0.55));
       const jinxApplied = !won && randomBool(0.35);
       const requiredCrew: CrewMemberId[] = [];
       if (randomAct1Record.ticoApplied) requiredCrew.push('tico');
@@ -786,7 +787,8 @@ export default function App() {
       setCampaignStartTime(Date.now() - randomInt(3 * 60_000, 14 * 60_000));
       setAct1TimeBonus(randomAct1Record.timingBonus);
       setAct1Record(legendary ? { ...randomAct1Record, variant: 'sneak-in', timedOut: false, elapsedMs: 12_000 } as Act1Record : randomAct1Record);
-      setAct2Score(randomAct2Summary.act2Gold);
+      // Enough gold for any of the commiserations
+      setAct2Score(caught ? randomInt(1_000, 9_000) : randomAct2Summary.act2Gold);
       setAct2Record(legendary ? { ...randomAct2Summary.act2Record, exactHits: 3 } as Act2Record : randomAct2Summary.act2Record);
       setAct2VaultResults(randomAct2Summary.vaultResults);
       setAct3Won(won);

@@ -1,6 +1,10 @@
-import { COUNT_HOLD_MS, COUNT_STEP_MS, HAUL_TIER_MIN_WINS, HAUL_TIER_RATIOS } from '../constants/celebrationBalance';
-import { HaulCelebration, HaulRecord, PayoutStep } from '../types/celebration';
+import { COUNT_HOLD_MS, COUNT_STEP_MS, HAUL_TIER_MIN_WINS, HAUL_TIER_RATIOS, LOSS_TIERS } from '../constants/celebrationBalance';
+import { LOSS_COPY } from '../constants/celebrationCopy';
+import { VARIANT_NAMES } from '../data/locations';
+import { Commiseration, HaulCelebration, HaulRecord, PayoutStep } from '../types/celebration';
 import { HeistRecord } from '../types/history';
+import { ActVariants } from '../types/location';
+import { heistTake, JINX_LOSS_PAYOUT_RATE, LOSS_PAYOUT_RATE } from './heistPayout';
 import { median, recentPayouts } from './tips';
 
 type FinishedHeist = Pick<HeistRecord, 'locationId' | 'won' | 'totalGold' | 'tipBonus' | 'bankroll'>;
@@ -28,25 +32,66 @@ function haulRecord(heist: FinishedHeist, wins: readonly FinishedHeist[]): HaulR
   return heist.totalGold > best(wins) ? 'overall' : 'location';
 }
 
-// The lines Game Over counts through; a line that changes nothing is left out
+// Game Over's ledger, in the order it lands: the three acts, then whatever else changed the payout, then what was
+// paid before the job. An adjustment that changes nothing is left out
 export function payoutSteps(params: {
+  variants: ActVariants;
   act1Gold: number;
   act2Gold: number;
   haul: number;
   totalGold: number;
   tipGold: number;
   won: boolean;
+  boughtOut: boolean;
+  jinxApplied: boolean;
   locationLabel: string;
+  entryFee: number;
+  bankroll: number;
+  rerollGold: number;
 }): PayoutStep[] {
-  const { act1Gold, act2Gold, haul, totalGold, tipGold, won, locationLabel } = params;
-  const steps: PayoutStep[] = [
-    { label: 'Act One', total: act1Gold },
-    { label: 'Act Two', total: act1Gold + act2Gold },
-    { label: locationLabel, total: haul },
-    { label: won ? 'Bankrolled cut' : 'Dropped bags', total: totalGold - tipGold },
-    { label: 'Tip', total: totalGold },
+  const { variants, act1Gold, act2Gold, haul, totalGold, tipGold, won, boughtOut, jinxApplied, locationLabel, entryFee, bankroll, rerollGold } = params;
+  const { caughtDeduction, takeHome } = heistTake({ haul, payoutGold: totalGold, won, entryFee, bankroll, rerollGold });
+  const scored = act1Gold + act2Gold;
+  const keptRate = Math.round((jinxApplied ? JINX_LOSS_PAYOUT_RATE : LOSS_PAYOUT_RATE) * 100);
+
+  const acts: PayoutStep[] = [
+    { kind: 'gold', label: `Act One · ${VARIANT_NAMES[variants.act1]}`, amount: act1Gold, total: act1Gold },
+    { kind: 'gold', label: `Act Two · ${VARIANT_NAMES[variants.act2]}`, amount: act2Gold, total: scored },
+    {
+      kind: 'result',
+      label: `Act Three · ${VARIANT_NAMES[variants.act3]}`,
+      amount: 0,
+      total: scored,
+      result: boughtOut ? 'Bought out' : won ? 'Escaped' : 'Caught',
+    },
   ];
-  return steps.filter((step, i) => step.total !== (i === 0 ? 0 : steps[i - 1].total));
+  const adjustments: PayoutStep[] = [
+    { kind: 'gold', label: locationLabel, amount: haul - scored, total: haul },
+    { kind: 'gold', label: 'Bankrolled cut', amount: won ? totalGold - tipGold - haul : 0, total: totalGold - tipGold },
+    { kind: 'gold', label: 'Tip', amount: tipGold, total: totalGold },
+    {
+      kind: 'left-behind',
+      label: 'Left behind',
+      amount: -caughtDeduction,
+      total: totalGold,
+      detail: `${jinxApplied ? 'Jinx kept' : 'You kept'} ${keptRate}% of ${haul.toLocaleString()}`,
+    },
+    { kind: 'cost', label: "Notary's fee", amount: -entryFee, total: totalGold, detail: 'Paid up front' },
+    { kind: 'cost', label: 'Bankroll stake', amount: -bankroll, total: totalGold, detail: 'Paid up front' },
+    { kind: 'cost', label: 'Reworking the job', amount: -rerollGold, total: totalGold, detail: 'Paid up front' },
+  ];
+  const steps = [...acts, ...adjustments.filter(step => step.amount !== 0)];
+  return steps.some(step => step.kind === 'cost')
+    ? [...steps, { kind: 'net', label: 'Taking home', amount: takeHome, total: totalGold }]
+    : steps;
+}
+
+// Kind words when the police kept a lot; small losses pass without comment
+export function commiseration(goldLeft: number, random: () => number = Math.random): Commiseration | null {
+  const tier = LOSS_TIERS.find(t => goldLeft >= t.gold)?.tier;
+  if (!tier) return null;
+  const { title, lines } = LOSS_COPY[tier];
+  return { title, line: lines[Math.floor(random() * lines.length)] };
 }
 
 // Where the count-up stands at a moment: which line, and the gold showing

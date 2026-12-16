@@ -45,8 +45,24 @@ export interface CoinParticle extends CoinOrigin {
   size: number;
 }
 
+// gold moves the payout; result is how Act Three ended; left-behind is what the police kept;
+// cost was paid before the job, so it leaves the payout alone; net closes the ledger
+export type PayoutStepKind = 'gold' | 'result' | 'left-behind' | 'cost' | 'net';
+
 export interface PayoutStep {
+  kind: PayoutStepKind;
   label: string;
-  // The running total once this line has counted
+  amount: number;
+  // The running payout once this line has counted
   total: number;
+  // Shown in place of the amount
+  result?: 'Escaped' | 'Bought out' | 'Caught';
+  detail?: string;
+}
+
+export type LossTier = 'sting' | 'heartbreak' | 'brutal';
+
+export interface Commiseration {
+  title: string;
+  line: string;
 }

@@ -457,11 +457,10 @@ describe('computeCombinationPayout', () => {
 });
 
 describe('heistTake', () => {
-  const base = { act1Gold: 400, act2Gold: 600, entryFee: 250, bankroll: 0, rerollGold: 0 };
+  const base = { entryFee: 250, bankroll: 0, rerollGold: 0 };
 
   test('a won heist drops nothing and takes home the payout less the fee', () => {
     expect(heistTake({ ...base, haul: 1600, payoutGold: 1600, won: true })).toEqual({
-      subtotal: 1000,
       caughtDeduction: 0,
       takeHome: 1350,
     });
