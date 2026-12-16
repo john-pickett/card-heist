@@ -13,9 +13,12 @@ import { crewMembers } from '../data/crew';
 import { CrewMemberId } from '../types/crew';
 import { CrewBonusesPanel } from '../components/CrewBonusesPanel';
 import { PayoutReveal } from '../components/PayoutReveal';
-import { LEVEL_UP_DELAY_MS } from '../constants/celebrationBalance';
+import { GETAWAY_LEAD_MS, HONOR_STEP_MS, LEVEL_UP_DELAY_MS } from '../constants/celebrationBalance';
 import { haulRecordText } from '../constants/celebrationCopy';
-import { HaulCelebration } from '../types/celebration';
+import { Getaway, HaulCelebration } from '../types/celebration';
+import { heistHonors } from '../utils/honors';
+import { GetawayBanner } from '../components/GetawayBanner';
+import { HonorStamps } from '../components/HonorStamps';
 import { payoutSteps } from '../utils/payoutCelebration';
 import { LevelUpModal } from '../components/LevelUpModal';
 import { LevelUpReward, NotorietyBreakdown } from '../types/notoriety';
@@ -60,6 +63,8 @@ interface Props {
   workshopDrop?: WorkshopDrop | null;
   totalGoldWon: number;
   celebration: HaulCelebration;
+  // Set when the escape itself was won; null when caught or bought out
+  getaway: Getaway | null;
   won: boolean;
   secondChance: SecondChanceState;
   jinxApplied?: boolean;
@@ -128,6 +133,7 @@ export function GameOverScreen({
   workshopDrop = null,
   totalGoldWon,
   celebration,
+  getaway,
   won,
   secondChance,
   jinxApplied,
@@ -155,6 +161,8 @@ export function GameOverScreen({
     won,
     locationLabel: mintRates ? 'Location payout' : `Location payout ×${payoutMultiplier}`,
   }));
+  const [escape] = useState(getaway);
+  const [honors] = useState(() => heistHonors(act1Record, act2Record, getaway !== null));
   const [skipped, setSkipped] = useState(false);
   const [revealed, setRevealed] = useState(false);
   const [levelUpReady, setLevelUpReady] = useState(false);
@@ -162,11 +170,12 @@ export function GameOverScreen({
   const leveledUp = !!notoriety && notoriety.reward.toLevel > notoriety.reward.fromLevel;
   const levelUpWaiting = leveledUp && !levelUpDismissed;
 
+  const stampCount = honors.acts.length + (honors.perfectHeist ? 1 : 0);
   useEffect(() => {
     if (!revealed) return;
-    const timer = setTimeout(() => setLevelUpReady(true), LEVEL_UP_DELAY_MS);
+    const timer = setTimeout(() => setLevelUpReady(true), LEVEL_UP_DELAY_MS + stampCount * HONOR_STEP_MS);
     return () => clearTimeout(timer);
-  }, [revealed]);
+  }, [revealed, stampCount]);
 
   // Leaving early still shows a level-up first
   const leave = (go: () => void) => {
@@ -215,18 +224,23 @@ export function GameOverScreen({
     <View style={styles.screen}>
       <View style={styles.summary}>
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.heading, won ? styles.headingGold : styles.headingRed]}>
-          {secondChance.boughtOut ? 'PAID THE FERRYMAN' : won ? 'ESCAPED! 🏁' : 'CAUGHT! 🚨'}
-        </Text>
-        <Text style={styles.subheading}>
-          {secondChance.boughtOut
-            ? 'Five Obols and one phone call. The cuffs came off and the haul walked out with you.'
-            : won && secondChance.retried
-              ? 'You slipped the cuffs and made it out on the second run.'
-              : won
-                ? 'You slipped past the police and kept the full haul.'
+        {escape ? (
+          <GetawayBanner
+            getaway={escape}
+            line={secondChance.retried ? 'You slipped the cuffs and made it out on the second run.' : undefined}
+          />
+        ) : (
+          <>
+            <Text style={[styles.heading, won ? styles.headingGold : styles.headingRed]}>
+              {secondChance.boughtOut ? 'PAID THE FERRYMAN' : 'CAUGHT! 🚨'}
+            </Text>
+            <Text style={styles.subheading}>
+              {secondChance.boughtOut
+                ? 'Five Obols and one phone call. The cuffs came off and the haul walked out with you.'
                 : 'The police got too close. You dropped bags to get away with part of the haul.'}
-        </Text>
+            </Text>
+          </>
+        )}
 
         <PayoutReveal
           steps={steps}
@@ -234,6 +248,7 @@ export function GameOverScreen({
           won={won}
           celebration={haulCelebration}
           recordText={haulRecordText(haulCelebration.record, getLocation(locationId).name)}
+          startDelayMs={escape ? GETAWAY_LEAD_MS : 0}
           skipped={skipped}
           onDone={onRevealed}
         >
@@ -255,6 +270,7 @@ export function GameOverScreen({
             <Text style={styles.dropNote}>🔧 Workshop: {workshopDropText(workshopDrop)}</Text>
           )}
         </PayoutReveal>
+        {revealed && <HonorStamps honors={honors} />}
         <View style={!revealed && styles.hidden}>
         {notoriety && (
           <View style={styles.section}>

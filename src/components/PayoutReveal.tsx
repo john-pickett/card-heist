@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { HAUL_TIER_COINS, RECORD_COINS } from '../constants/celebrationBalance';
 import { HAUL_TIER_TITLES } from '../constants/celebrationCopy';
 import { useCardSound } from '../hooks/useCardSound';
@@ -10,6 +10,7 @@ import { CoinOrigin, HaulCelebration, HaulTier, PayoutStep } from '../types/cele
 import { countAt } from '../utils/payoutCelebration';
 import theme from '../theme';
 import { CoinBurst } from './CoinBurst';
+import { Stamp } from './Stamp';
 
 interface Props {
   steps: PayoutStep[];
@@ -17,6 +18,7 @@ interface Props {
   won: boolean;
   celebration: HaulCelebration;
   recordText: string | null;
+  startDelayMs?: number;
   // Turns true when the player taps past the count
   skipped: boolean;
   onDone: () => void;
@@ -27,7 +29,7 @@ interface Props {
 // Where the coins start, across the panel's width
 const ORIGINS: Record<HaulTier, number[]> = { nice: [0.5], big: [0.3, 0.7], legendary: [0.2, 0.5, 0.8] };
 
-export function PayoutReveal({ steps, totalGold, won, celebration, recordText, skipped, onDone, children }: Props) {
+export function PayoutReveal({ steps, totalGold, won, celebration, recordText, startDelayMs = 0, skipped, onDone, children }: Props) {
   const reduceMotion = useReduceMotion();
   const { playLootGain, playLootLoss } = useCardSound();
   const playCue = useCelebrationCue();
@@ -35,7 +37,6 @@ export function PayoutReveal({ steps, totalGold, won, celebration, recordText, s
   const [done, setDone] = useState(false);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const doneRef = useRef(false);
-  const stamp = useRef(new Animated.Value(0)).current;
 
   const { tier, record } = celebration;
   const coins = tier ? HAUL_TIER_COINS[tier] : record ? RECORD_COINS : 0;
@@ -45,10 +46,8 @@ export function PayoutReveal({ steps, totalGold, won, celebration, recordText, s
     doneRef.current = true;
     setDone(true);
     if (tier || record) playCue(tier === 'big' || tier === 'legendary' || record === 'overall');
-    if (reduceMotion) stamp.setValue(1);
-    else Animated.spring(stamp, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }).start();
     onDone();
-  }, [tier, record, playCue, reduceMotion, stamp, onDone]);
+  }, [tier, record, playCue, onDone]);
 
   // Read through a ref so a re-render never restarts the count
   const latest = useRef({ finish, playLootGain, playLootLoss });
@@ -77,16 +76,20 @@ export function PayoutReveal({ steps, totalGold, won, celebration, recordText, s
       if (at.done) latest.current.finish();
       else frame = requestAnimationFrame(tick);
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [skipped, reduceMotion, steps]);
+    const timer = setTimeout(() => {
+      frame = requestAnimationFrame(tick);
+    }, startDelayMs);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [skipped, reduceMotion, steps, startDelayMs]);
 
   const gold = done ? totalGold : shown.gold;
   const falling = !done && shown.index > 0 && steps[shown.index].total < steps[shown.index - 1].total;
   const origins: CoinOrigin[] = size
     ? ORIGINS[tier ?? 'nice'].map(x => ({ x: size.width * x, y: size.height }))
     : [];
-  const stampScale = stamp.interpolate({ inputRange: [0, 1], outputRange: [1.8, 1] });
 
   return (
     <View
@@ -104,10 +107,10 @@ export function PayoutReveal({ steps, totalGold, won, celebration, recordText, s
           {gold.toLocaleString()} gold
         </Text>
         {done && (tier || recordText) && (
-          <Animated.View style={[styles.stamps, { opacity: stamp, transform: [{ scale: stampScale }] }]}>
+          <Stamp style={styles.stamps}>
             {tier && <Text style={[styles.tier, tier === 'legendary' && styles.tierLegendary]}>{HAUL_TIER_TITLES[tier]}</Text>}
             {recordText && <Text style={styles.record}>{recordText}</Text>}
-          </Animated.View>
+          </Stamp>
         )}
         <View style={[styles.notes, !done && styles.hidden]}>{children}</View>
       </View>

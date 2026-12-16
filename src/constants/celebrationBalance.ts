@@ -18,9 +18,8 @@ export const COUNT_HOLD_MS = 300;
 
 export const COIN_BURST_MS = 1250;
 
-export const GETAWAY_SCENE_MS = 2200;
-// The winning move lands on the table before the scene covers it
-export const GETAWAY_DELAY_MS = 800;
+// Head start the getaway stamp gets before the gold starts counting
+export const GETAWAY_LEAD_MS = 1000;
 // On a close call the police sting plays first, and the win fanfare comes in over the escape
 export const CLOSE_CALL_FANFARE_DELAY_MS = 900;
 export const QUIET_WIN_VOLUME = 0.35;
@@ -28,3 +27,15 @@ export const QUIET_WIN_VOLUME = 0.35;
 export const LEVEL_UP_DELAY_MS = 1400;
 // Taps this soon after a celebration opens were meant for the table
 export const CELEBRATION_TAP_GUARD_MS = 600;
+
+// What earns an act its stamp
+export const SNEAK_IN_HONOR_MS = 15_000;
+export const SHOWROOM_HONOR_MISSES = 3;
+export const DISGUISE_HONOR_OVER = 80;
+export const VAULTS_HONOR_EXACT = 3;
+export const TUMBLERS_HONOR_CRACKED = 2;
+
+// Stamps wait for the payout to land, then follow one by one
+export const HONOR_LEAD_MS = 600;
+export const HONOR_STEP_MS = 500;
+export const PERFECT_HEIST_COINS = 40;

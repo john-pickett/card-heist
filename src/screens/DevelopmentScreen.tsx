@@ -1,16 +1,10 @@
 import React, { useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { runSimulation, runSweep, SimulationResult, SweepEntry } from '../utils/escapeSimulation';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useObolStore } from '../store/obolStore';
 import { levelForXp, rankTitle, xpForLevel } from '../utils/notoriety';
-import { GetawayScene } from '../components/GetawayScene';
-import { VARIANT_NAMES } from '../data/locations';
-import { GetawayMood, GetawayVariant } from '../types/celebration';
 import theme from '../theme';
-
-const GETAWAYS: GetawayVariant[] = ['escape', 'rooftop-run', 'the-chase'];
-const GETAWAY_MOODS: GetawayMood[] = ['usual', 'whisker', 'clean'];
 
 interface Props {
   onBack: () => void;
@@ -30,7 +24,6 @@ function SimStatRow({ label, value }: { label: string; value: string }) {
 }
 
 export function DevelopmentScreen({ onBack, onResetHeistData, onLaunchAct }: Props) {
-  const [getaway, setGetaway] = useState<{ variant: GetawayVariant; mood: GetawayMood } | null>(null);
   const [resetMessage, setResetMessage] = useState<string | null>(null);
   const notorietyXp = useNotorietyStore(s => s.xp);
   const awardXp = useNotorietyStore(s => s.awardXp);
@@ -125,24 +118,9 @@ export function DevelopmentScreen({ onBack, onResetHeistData, onLaunchAct }: Pro
             <Text style={styles.resetBtnText}>Game Over</Text>
           </TouchableOpacity>
           <TouchableOpacity style={styles.jumpBtn} onPress={() => onLaunchAct('gameover-legendary')}>
-            <Text style={styles.resetBtnText}>Game Over Legendary Haul</Text>
+            <Text style={styles.resetBtnText}>Game Over: Legendary + Perfect Heist</Text>
           </TouchableOpacity>
         </View>
-      </View>
-
-      <View style={[styles.panel, styles.panelSpaced]}>
-        <Text style={styles.settingTitle}>Getaway Scenes</Text>
-        <Text style={styles.settingDesc}>Play a winning escape's scene.</Text>
-        <View style={styles.jumpRow}>
-          {GETAWAYS.flatMap(variant => GETAWAY_MOODS.map(mood => (
-            <TouchableOpacity key={`${variant}-${mood}`} style={styles.jumpBtn} onPress={() => setGetaway({ variant, mood })}>
-              <Text style={styles.resetBtnText}>{VARIANT_NAMES[variant]}: {mood}</Text>
-            </TouchableOpacity>
-          )))}
-        </View>
-        <Modal visible={getaway !== null} animationType="none" onRequestClose={() => setGetaway(null)}>
-          {getaway && <GetawayScene {...getaway} onContinue={() => setGetaway(null)} />}
-        </Modal>
       </View>
 
       <View style={[styles.panel, styles.panelSpaced]}>

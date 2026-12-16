@@ -5,7 +5,7 @@ import { CLOSE_CALL_FANFARE_DELAY_MS, QUIET_WIN_VOLUME } from '../constants/cele
 import { useSettingsStore } from '../store/settingsStore';
 import { GetawayMood } from '../types/celebration';
 
-// Plays once, when the getaway scene opens: a sting then the fanfare on a close call, a quiet fanfare on a clean one
+// Plays once, when Game Over opens on a won escape: a sting then the fanfare on a close call, a quiet fanfare on a clean one
 export function useGetawayCue(mood: GetawayMood) {
   const winPlayer = useAudioPlayer(require('../../assets/sounds/win-fanfare.wav'));
   const stingPlayer = useAudioPlayer(require('../../assets/sounds/police-sting.wav'));

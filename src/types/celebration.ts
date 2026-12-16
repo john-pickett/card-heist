@@ -1,4 +1,4 @@
-import { Act3VariantId } from './location';
+import { Act1VariantId, Act2VariantId, Act3VariantId } from './location';
 
 export type HaulTier = 'nice' | 'big' | 'legendary';
 
@@ -13,8 +13,23 @@ export interface HaulCelebration {
 // How close the police were: a move away, never close, or somewhere between
 export type GetawayMood = 'whisker' | 'clean' | 'usual';
 
-// Act 3 games with a getaway scene; Sewer Tunnels needs one before the Museum is released
-export type GetawayVariant = Exclude<Act3VariantId, 'sewer-tunnels'>;
+export interface Getaway {
+  variant: Act3VariantId;
+  mood: GetawayMood;
+  // How far ahead you finished
+  gapText: string;
+}
+
+export interface ActHonor {
+  variant: Act1VariantId | Act2VariantId;
+  title: string;
+  detail: string;
+}
+
+export interface HeistHonors {
+  acts: ActHonor[];
+  perfectHeist: boolean;
+}
 
 export interface CoinOrigin {
   x: number;

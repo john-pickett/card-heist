@@ -1,4 +1,5 @@
-import { GetawayMood, GetawayVariant, HaulRecord, HaulTier } from '../types/celebration';
+import { ActHonor, GetawayMood, HaulRecord, HaulTier } from '../types/celebration';
+import { Act3VariantId } from '../types/location';
 
 export const HAUL_TIER_TITLES: Record<HaulTier, string> = {
   nice: 'NICE TAKE',
@@ -17,7 +18,7 @@ export const GETAWAY_TITLES: Record<GetawayMood, string> = {
   usual: 'GETAWAY!',
 };
 
-export const GETAWAY_LINES: Record<GetawayVariant, Record<GetawayMood, string>> = {
+export const GETAWAY_LINES: Record<Act3VariantId, Record<GetawayMood, string>> = {
   escape: {
     whisker: 'One more step and they had you. The van doors shut in their faces.',
     clean: 'No sirens, no shouting. The van pulls away like any other.',
@@ -33,4 +34,22 @@ export const GETAWAY_LINES: Record<GetawayVariant, Record<GetawayMood, string>> 
     clean: 'They never got close. Nothing in the mirror but neon.',
     usual: 'The blue lights shrink in the mirror until they are gone.',
   },
+  'sewer-tunnels': {
+    whisker: 'Torches at your heels all the way to the ladder.',
+    clean: 'A manhole lifts three streets away. Nobody sees it.',
+    usual: 'Up the ladder and out, with the shouting far below.',
+  },
 };
+
+export const HONOR_COPY: Record<ActHonor['variant'], Pick<ActHonor, 'title' | 'detail'>> = {
+  'sneak-in': { title: 'LIGHTNING FINGERS', detail: 'In and solved within 15 seconds' },
+  showroom: { title: 'PHOTOGRAPHIC MEMORY', detail: 'Every pair, barely a miss' },
+  disguise: { title: 'MASTER OF DISGUISE', detail: 'Their own mothers would wave you through' },
+  tripwires: { title: 'LIKE A GHOST', detail: 'Every sensor down with time to spare' },
+  'crack-the-vaults': { title: 'PERFECT CRACK', detail: 'All three vaults exact' },
+  'jewel-cases': { title: 'CROWN JEWELS', detail: 'The best of the cases is in your bag' },
+  tumblers: { title: 'SAFECRACKER', detail: 'Two or more safes cracked to the top' },
+  combination: { title: 'CODE BREAKER', detail: 'Every vault cracked within par' },
+};
+
+export const PERFECT_HEIST = { title: 'THE PERFECT HEIST', detail: 'Three acts, every one a masterpiece.' };

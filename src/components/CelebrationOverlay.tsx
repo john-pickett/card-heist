@@ -11,22 +11,17 @@ interface Props {
   body: string;
   origins: CoinOrigin[];
   coins: number;
-  // Fills the screen above the panel in place of the table
-  scene?: React.ReactNode;
-  // For a scene that plays its own sound
-  silent?: boolean;
-  loud?: boolean;
   onContinue: () => void;
 }
 
 // A big moment over an act screen: coins, fanfare and a buzz. Continue or a tap anywhere moves on
-export function CelebrationOverlay({ title, body, origins, coins, scene, silent = false, loud = false, onContinue }: Props) {
+export function CelebrationOverlay({ title, body, origins, coins, onContinue }: Props) {
   const playCue = useCelebrationCue();
   const openedAt = useRef(Date.now());
   const leftRef = useRef(false);
 
   useEffect(() => {
-    if (!silent) playCue();
+    playCue();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const leave = () => {
@@ -41,10 +36,9 @@ export function CelebrationOverlay({ title, body, origins, coins, scene, silent 
 
   return (
     <View style={styles.layer} accessibilityViewIsModal>
-      <Pressable style={[styles.backdrop, !!scene && styles.backdropScene]} onPress={tapAnywhere} accessible={false}>
-        {scene && <View style={styles.scene}>{scene}</View>}
+      <Pressable style={styles.backdrop} onPress={tapAnywhere} accessible={false}>
         <View style={styles.panel}>
-          <Text style={[styles.title, loud && styles.titleLoud]}>{title}</Text>
+          <Text style={styles.title}>{title}</Text>
           <Text style={styles.body}>{body}</Text>
           <TouchableOpacity style={styles.button} onPress={leave} activeOpacity={0.85}>
             <Text style={styles.buttonText}>Continue</Text>
@@ -68,13 +62,6 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     paddingBottom: theme.spacing.xl,
   },
-  backdropScene: {
-    backgroundColor: theme.colors.nightSky,
-  },
-  scene: {
-    flex: 1,
-    overflow: 'hidden',
-  },
   panel: {
     marginHorizontal: theme.spacing.lg,
     backgroundColor: theme.colors.bgPanel,
@@ -90,9 +77,6 @@ const styles = StyleSheet.create({
     fontWeight: theme.fontWeights.black,
     letterSpacing: 1.5,
     textAlign: 'center',
-  },
-  titleLoud: {
-    fontSize: theme.fontSizes.h1,
   },
   body: {
     color: theme.colors.text85,

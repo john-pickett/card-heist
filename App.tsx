@@ -132,7 +132,8 @@ import { WorkshopDrop } from './src/types/hideout';
 import { useTipStore } from './src/store/tipStore';
 import { recentPayouts, tipPayout } from './src/utils/tips';
 import { haulCelebration } from './src/utils/payoutCelebration';
-import { HaulCelebration } from './src/types/celebration';
+import { Getaway, GetawayMood, HaulCelebration } from './src/types/celebration';
+import { getawayGapText, getawayMood, GetawayResult } from './src/utils/getaway';
 import { bankrollRun, bankrollStake } from './src/utils/bankroll';
 import { track, trackScreen } from './src/lib/analytics';
 import theme from './src/theme';
@@ -149,6 +150,7 @@ type UsedBuff = {
 };
 type DevSummaryData = {
   celebration?: HaulCelebration;
+  getaway: Getaway | null;
   crewIds: CrewMemberId[];
   buffsUsed: UsedBuff[];
   jinxApplied: boolean;
@@ -201,6 +203,15 @@ function buildRandomAct1Record(): Act1Record {
     bonusCutApplied,
     ticoApplied,
     totalMoves: randomInt(6, 18),
+  };
+}
+
+function buildRandomGetaway(): Getaway {
+  const pick = <T,>(options: T[]): T => options[randomInt(0, options.length - 1)];
+  return {
+    variant: pick<Getaway['variant']>(['escape', 'rooftop-run', 'the-chase']),
+    mood: pick<GetawayMood>(['whisker', 'clean', 'usual']),
+    gapText: 'Test margin',
   };
 }
 
@@ -774,15 +785,16 @@ export default function App() {
 
       setCampaignStartTime(Date.now() - randomInt(3 * 60_000, 14 * 60_000));
       setAct1TimeBonus(randomAct1Record.timingBonus);
-      setAct1Record(randomAct1Record);
+      setAct1Record(legendary ? { ...randomAct1Record, variant: 'sneak-in', timedOut: false, elapsedMs: 12_000 } as Act1Record : randomAct1Record);
       setAct2Score(randomAct2Summary.act2Gold);
-      setAct2Record(randomAct2Summary.act2Record);
+      setAct2Record(legendary ? { ...randomAct2Summary.act2Record, exactHits: 3 } as Act2Record : randomAct2Summary.act2Record);
       setAct2VaultResults(randomAct2Summary.vaultResults);
       setAct3Won(won);
       setDevSummaryData({
         crewIds: buildRandomCrew(requiredCrew),
         buffsUsed: buildRandomBuffsUsed(),
         jinxApplied,
+        getaway: won ? buildRandomGetaway() : null,
         ...(legendary ? { celebration: { tier: 'legendary', record: 'overall' } } : {}),
       });
       setGameFlow('act3-gameover');
@@ -1099,6 +1111,31 @@ export default function App() {
     if (!useObolStore.getState().spendObols(BUYOUT_OBOL_COST)) return;
     setSecondChance(applyBuyout(secondChance));
     setGameFlow('act3-gameover');
+  };
+
+  const act3GetawayResult = (): GetawayResult => {
+    switch (runConfigRef.current.act3) {
+      case 'rooftop-run': {
+        const { alertMoves, escapeGap } = useRooftopStore.getState();
+        return { variant: 'rooftop-run', alertMoves, escapeGap };
+      }
+      case 'the-chase': {
+        const { playerTricks, policeTricks } = useChaseStore.getState();
+        return { variant: 'the-chase', playerTricks, policeTricks };
+      }
+      case 'sewer-tunnels':
+        return { variant: 'sewer-tunnels', closestGap: useSewerTunnelsStore.getState().closestGap };
+      default: {
+        const { alertMoves, escapeGap } = useEscapeStore.getState();
+        return { variant: 'escape', alertMoves, escapeGap };
+      }
+    }
+  };
+
+  const act3Getaway = (): Getaway | null => {
+    if (!act3Won) return null;
+    const result = act3GetawayResult();
+    return { variant: result.variant, mood: getawayMood(result), gapText: getawayGapText(result) };
   };
 
   const act3GameWon = () => {
@@ -1488,6 +1525,7 @@ export default function App() {
               tipBonus: tipGold,
               bankroll: runConfigRef.current.bankroll,
             }, useHistoryStore.getState().records)}
+            getaway={devSummaryData ? devSummaryData.getaway : act3Getaway()}
             variants={runConfigRef.current}
             totalScore={heistHaul}
             payoutMultiplier={getLocation(runConfigRef.current.locationId).payoutMultiplier}

@@ -3,8 +3,6 @@ import { ScrollView, StyleSheet, Text, TouchableOpacity, View, useWindowDimensio
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChip, BuffChipBar } from '../components/BuffChipBar';
 import { PerkCallout } from '../components/PerkCallout';
-import { GetawayScene } from '../components/GetawayScene';
-import { getawayMood } from '../utils/getaway';
 import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfo, BuffInfoModal } from '../components/BuffInfoModal';
 import { PlayingCard } from '../components/jewelry/PlayingCard';
@@ -53,8 +51,6 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
   const playerPosition = useRooftopStore(s => s.playerPosition);
   const policePosition = useRooftopStore(s => s.policePosition);
   const alertLevel = useRooftopStore(s => s.alertLevel);
-  const alertMoves = useRooftopStore(s => s.alertMoves);
-  const escapeGap = useRooftopStore(s => s.escapeGap);
   const lastPoliceAction = useRooftopStore(s => s.lastPoliceAction);
   const fireEscapeActive = useRooftopStore(s => s.fireEscapeActive);
   const fireEscapeReady = useRooftopStore(s => s.fireEscapeReady);
@@ -84,6 +80,7 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
 
   const top = discard[discard.length - 1]?.card;
   const isPlayerTurn = phase === 'player_turn';
+  const over = phase === 'won' || phase === 'lost';
   const selected = playerHand.find(c => c.instanceId === selectedId) ?? null;
   const selectedPlayable = !!(selected && top && canPlayOn(selected.card, top, activeSuit));
   const anyPlayable = !!top && playerHand.some(c => canPlayOn(c.card, top, activeSuit));
@@ -219,9 +216,9 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
       </ScrollView>
 
       <View style={styles.dock}>
-        {phase === 'lost' ? (
+        {over ? (
           <View style={styles.actionRow}>
-            <TouchableOpacity style={styles.btnPrimary} onPress={() => onGameOver(false)}>
+            <TouchableOpacity style={styles.btnPrimary} onPress={() => onGameOver(phase === 'won')}>
               <Text style={styles.btnPrimaryText}>Continue</Text>
             </TouchableOpacity>
           </View>
@@ -273,9 +270,6 @@ export function RooftopRunScreen({ onGameOver, showTutorial, onDismissTutorial }
             <PlayingCard card={{ rank: '8', suit: 'clubs', id: 't3' }} width={44} />
           </View>
         </ActTutorialOverlay>
-      )}
-      {phase === 'won' && (
-        <GetawayScene variant="rooftop-run" mood={getawayMood({ variant: 'rooftop-run', alertMoves, escapeGap })} onContinue={() => onGameOver(true)} />
       )}
       <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>

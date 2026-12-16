@@ -22,8 +22,6 @@ import {
 import { ActTutorialOverlay } from '../components/ActTutorialOverlay';
 import { BuffChipBar, BuffChip } from '../components/BuffChipBar';
 import { PerkCallout } from '../components/PerkCallout';
-import { GetawayScene } from '../components/GetawayScene';
-import { getawayMood } from '../utils/getaway';
 import { usePerkCallout } from '../hooks/usePerkCallout';
 import { BuffInfoModal, BuffInfo } from '../components/BuffInfoModal';
 import { crewMembers } from '../data/crew';
@@ -55,6 +53,7 @@ export function EscapeScreen({
   onDismissTutorial,
 }: Props) {
   const styles = useTableStyles(baseStyles, 'bank');
+  const WIN_SUMMARY_DELAY_MS = 800;
   const {
     phase,
     deck,
@@ -80,8 +79,6 @@ export function EscapeScreen({
     falseTrailActive,
     markedDeckActive,
     returnMarkedCard,
-    alertMoves,
-    escapeGap,
   } = useEscapeStore();
 
   const activeHeistCrew = useCrewStore(s => s.activeHeistCrew);
@@ -115,7 +112,7 @@ export function EscapeScreen({
     }
   }, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // The win's sound belongs to the getaway scene
+  // Game Over's getaway stamp brings the win fanfare
   useEffect(() => {
     if (phase === 'lost' && soundEnabled) {
       losePlayer.seekTo(0);
@@ -126,6 +123,17 @@ export function EscapeScreen({
   const [helpVisible, setHelpVisible] = useState(false);
   const [buffInfoVisible, setBuffInfoVisible] = useState(false);
   const [discardModalVisible, setDiscardModalVisible] = useState(false);
+  const [showWinSummary, setShowWinSummary] = useState(false);
+
+  useEffect(() => {
+    if (phase !== 'won') {
+      setShowWinSummary(false);
+      return;
+    }
+    setShowWinSummary(false);
+    const t = setTimeout(() => setShowWinSummary(true), WIN_SUMMARY_DELAY_MS);
+    return () => clearTimeout(t);
+  }, [phase]);
 
   const { width: screenWidth } = useWindowDimensions();
   // 4 cards per row, 3 gaps of 8px, 16px padding each side
@@ -245,7 +253,8 @@ export function EscapeScreen({
 
   const showContinue =
     phase === 'awaiting_continue' ||
-    phase === 'lost';
+    phase === 'lost' ||
+    (phase === 'won' && showWinSummary);
   const alertSegmentsFilled = Math.min(ESCAPE_POLICE_ALERT_THRESHOLD, policeAlertLevel);
   const alertLevelColor =
     alertSegmentsFilled >= 3
@@ -387,6 +396,7 @@ export function EscapeScreen({
               onPress={() => {
                 if (phase === 'awaiting_continue') endPoliceTurn();
                 else if (phase === 'lost') onGameOver(false);
+                else if (phase === 'won') onGameOver(true);
               }}
             >
               <Text style={styles.btnText}>Continue</Text>
@@ -501,9 +511,6 @@ export function EscapeScreen({
         </ActTutorialOverlay>
       )}
 
-      {phase === 'won' && (
-        <GetawayScene variant="escape" mood={getawayMood({ variant: 'escape', alertMoves, escapeGap })} onContinue={() => onGameOver(true)} />
-      )}
       <PerkCallout callout={perkCallout} onDismiss={dismissPerkCallout} />
     </View>
   );
