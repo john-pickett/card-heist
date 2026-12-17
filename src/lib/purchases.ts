@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import Purchases, { CustomerInfo, PURCHASES_ERROR_CODE, PurchasesStoreProduct } from 'react-native-purchases';
-import { OBOL_PACKS, ObolPack } from '../data/obolPacks';
+import { ObolPack, PACKS_ON_SALE } from '../data/obolPacks';
 import { useObolStore } from '../store/obolStore';
 import { unpaidPurchases } from '../utils/obolPurchases';
 import { providers } from './account';
@@ -19,7 +19,7 @@ const apiKey = Platform.select({
 // Off in dev: Expo Go has no native store. A development build can opt in to test sandbox purchases
 const enabled = !__DEV__ || process.env.EXPO_PUBLIC_DEV_PURCHASES === '1';
 
-const PRODUCT_IDS = OBOL_PACKS.map(p => p.productId);
+const PRODUCT_IDS = PACKS_ON_SALE.map(p => p.productId);
 
 let configured = false;
 let products: Record<string, PurchasesStoreProduct> = {};

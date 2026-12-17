@@ -62,12 +62,12 @@ export const WHATS_NEW_1_1: WhatsNewItem[] = [
 
 const CLOUD_SAVES: WhatsNewItem = {
   heading: 'Back Up Your Progress',
-  text: 'Sign in from Settings and your gold, crew, Obols and Hideout follow you to a new phone.',
+  text: 'Sign in from Settings (the gear at the top of the screen) and your gold, crew, Obols and Hideout follow you to a new phone.',
 };
 
 const OBOL_STORE: WhatsNewItem = {
   heading: 'More Obols',
-  text: 'Running short when the cuffs go on? Tap your Obols at the top of the screen to buy more. You still earn them with every Notoriety level.',
+  text: 'Running short when the cuffs go on? Buy more in the new Store tab. You still earn them with every Notoriety level.',
 };
 
 // Cloud saves and the Obol store are news only in a build that has their keys

@@ -88,7 +88,7 @@ Navigation lives in `App.tsx` as a state machine with a `screen` prop. No React 
 ```
 home → [job-board] → [location-intro] → [gear-up] → act1 → act1bridge → act2 → act2bridge → act3 → [second-chance] → gameover → home
                          ↗
-             (crew tab from L8, hideout, settings tabs; history lives in the Hideout's Ledger)
+             (crew tab from L8, hideout, store tabs; settings from the gear in the top bar; history lives in the Hideout's Ledger)
 ```
 
 ### Locations & RunConfig
@@ -156,7 +156,8 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 - Obols are never bought with gold. Grant through `grantObols(amount, source)` and spend through `spendObols` (returns false if short)
 
 ### Obol Store (real money)
-- `ObolStoreModal` opens over the current screen from the Obols in the top bar (never mid-job) and from Second Chance. Packs in `src/data/obolPacks.ts`; the stores set prices
+- The Store tab (`ObolStoreScreen`, shown when `purchasesAvailable()`) sells Obols; the Obols in the top bar open it too, never mid-job. Second Chance opens the same store over the screen as `ObolStoreModal`. Packs in `src/data/obolPacks.ts`; the stores set prices
+- Only `PACKS_ON_SALE` are shown and fetched (1.3 sells just the small pack). The rest stay in `OBOL_PACKS` so old purchases still pay out
 - `src/lib/purchases.ts` wraps RevenueCat. It needs a RevenueCat key and sign-in (`providers()`), or the store is hidden. Dev builds (`__DEV__`) skip it unless `EXPO_PUBLIC_DEV_PURCHASES=1`, for sandbox purchases in a development build. `purchases.web.ts` is a pretend store: open the web dev build with `?obols`
 - Bought Obols are paid only in `payOut`, from RevenueCat's customer record, through `obolStore.payPurchase(transactionId, obols)`. `obolStore.transactions` makes each pay once; `unpaidPurchases` skips purchases older than this install (`purchasesFrom`, device only), which come back with the cloud save. Never use `grantObols` for purchases
 - Cloud merges count a transaction paid on both phones once; dropping a save moves its bought Obols to the one kept (`carryPurchases`)

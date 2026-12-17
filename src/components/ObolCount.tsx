@@ -4,7 +4,8 @@ import theme from '../theme';
 
 interface Props {
   count: number;
-  size?: 'sm' | 'lg';
+  // 'bar': small coin, figure the size of the top bar's gold
+  size?: 'sm' | 'bar' | 'lg';
 }
 
 export function ObolCount({ count, size = 'sm' }: Props) {
@@ -14,7 +15,7 @@ export function ObolCount({ count, size = 'sm' }: Props) {
       <View style={[styles.coin, large && styles.coinLarge]}>
         <Text style={[styles.mark, large && styles.markLarge]}>✦</Text>
       </View>
-      <Text style={[styles.count, large && styles.countLarge]}>{count}</Text>
+      <Text style={[styles.count, size === 'bar' && styles.countBar, large && styles.countLarge]}>{count}</Text>
     </View>
   );
 }
@@ -52,6 +53,11 @@ const styles = StyleSheet.create({
     color: theme.colors.gold,
     fontSize: theme.fontSizes.m,
     fontWeight: theme.fontWeights.heavy,
+  },
+  countBar: {
+    fontSize: theme.fontSizes.xxl2,
+    fontWeight: theme.fontWeights.black,
+    fontVariant: ['tabular-nums'],
   },
   countLarge: {
     fontSize: theme.fontSizes.xxl,

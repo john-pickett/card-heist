@@ -25,7 +25,8 @@ import { DevelopmentScreen } from './src/screens/DevelopmentScreen';
 import { providers } from './src/lib/account';
 import { useCloudSync } from './src/lib/cloud';
 import { initPurchases, purchasesAvailable, purchasesReady } from './src/lib/purchases';
-import { ObolStoreModal } from './src/components/ObolStoreModal';
+import { ObolCount } from './src/components/ObolCount';
+import { ObolStoreModal, ObolStoreScreen } from './src/components/ObolStoreModal';
 import { SettingsScreen } from './src/screens/SettingsScreen';
 import { SneakInScreen } from './src/screens/SneakInScreen';
 import { ShowroomScreen } from './src/screens/ShowroomScreen';
@@ -139,7 +140,7 @@ import { bankrollRun, bankrollStake } from './src/utils/bankroll';
 import { track, trackScreen } from './src/lib/analytics';
 import theme from './src/theme';
 
-type Tab = 'home' | 'crew' | 'hideout' | 'settings';
+type Tab = 'home' | 'crew' | 'hideout' | 'store' | 'settings';
 type GameFlow = 'home' | 'act1' | 'act1-bridge' | 'act2' | 'act2-bridge' | 'act3' | 'act3-second-chance' | 'act3-gameover' | 'job-board' | 'location-intro' | 'gear-up' | 'practice-result';
 type DevLaunchTarget = 'act1' | 'act2' | 'act2-stacked' | 'act3' | 'act1-summary' | 'act2-summary' | 'gameover' | 'gameover-legendary' | 'gameover-caught' | null;
 type UsedBuff = {
@@ -341,6 +342,11 @@ export default function App() {
   const openObolStore = (from: string) => {
     track('obol_store_opened', { from });
     setObolStoreVisible(true);
+  };
+  const openStoreTab = (from: string) => {
+    if (activeTab === 'store') return;
+    track('obol_store_opened', { from });
+    setActiveTab('store');
   };
   // Practice Table: one act, no stakes. The ref is for end handlers that screens call from effects
   const [practice, setPractice] = useState<PracticeGame | null>(null);
@@ -1629,6 +1635,7 @@ export default function App() {
         />
       );
     }
+    if (activeTab === 'store') return <ObolStoreScreen />;
     if (activeTab === 'crew') return <CrewScreen mode="hire" />;
     if (activeTab === 'hideout') {
       const level = levelForXp(notorietyXp);
@@ -1662,24 +1669,39 @@ export default function App() {
           <View style={styles.appShell}>
           <View style={styles.topAppBar}>
             <View style={styles.currencyRow}>
-              <View style={styles.goldWrap}>
+              <View style={[styles.goldWrap, styles.goldShrinks]}>
                 <Text style={styles.goldLabel}>Gold</Text>
-                <Text style={styles.goldValue}>{availableGold.toLocaleString()}</Text>
+                <Text style={[styles.goldValue, styles.goldShrinks]} numberOfLines={1} adjustsFontSizeToFit>{availableGold.toLocaleString()}</Text>
               </View>
               <TouchableOpacity
-                style={styles.goldWrap}
-                onPress={() => openObolStore('top-bar')}
+                style={styles.obolWrap}
+                onPress={() => openStoreTab('top-bar')}
                 disabled={!obolStoreInBar}
                 activeOpacity={0.7}
-                hitSlop={theme.spacing.md}
+                hitSlop={{ top: theme.spacing.md, bottom: theme.spacing.md }}
                 accessibilityRole={obolStoreInBar ? 'button' : undefined}
-                accessibilityLabel={obolStoreInBar ? `${obolBalance} Obols. Get more` : undefined}
+                accessibilityLabel={obolStoreInBar ? `${obolBalance} Obols. Get more` : `${obolBalance} Obols`}
               >
-                <Text style={styles.goldLabel}>Obols</Text>
-                <Text style={styles.goldValue}>{obolBalance.toLocaleString()}</Text>
+                <ObolCount count={obolBalance} size="bar" />
                 {obolStoreInBar && <Text style={styles.obolPlus}>+</Text>}
               </TouchableOpacity>
             </View>
+
+            {!isInHeist && (
+              <TouchableOpacity
+                onPress={() => {
+                  setSettingsScreen('main');
+                  setActiveTab('settings');
+                }}
+                activeOpacity={0.7}
+                style={styles.settingsButton}
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+                accessibilityState={{ selected: activeTab === 'settings' }}
+              >
+                <Text style={[styles.settingsIcon, activeTab === 'settings' && styles.settingsIconActive]}>{'\u2699\uFE0E'}</Text>
+              </TouchableOpacity>
+            )}
 
             {practice && gameFlow !== 'practice-result' && (
               <TouchableOpacity style={styles.devBackButton} onPress={leavePractice} activeOpacity={0.85}>
@@ -1730,19 +1752,16 @@ export default function App() {
                 Hideout
               </Text>
             </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.tabItem, activeTab === 'settings' && styles.tabItemActive]}
-              onPress={() => {
-                setSettingsScreen('main');
-                setActiveTab('settings');
-              }}
-            >
-              <Text
-                style={[styles.tabLabel, activeTab === 'settings' && styles.tabLabelActive]}
+            {purchasesAvailable() && (
+              <TouchableOpacity
+                style={[styles.tabItem, activeTab === 'store' && styles.tabItemActive]}
+                onPress={() => openStoreTab('tab')}
               >
-                Settings
-              </Text>
-            </TouchableOpacity>
+                <Text style={[styles.tabLabel, activeTab === 'store' && styles.tabLabelActive]}>
+                  Store
+                </Text>
+              </TouchableOpacity>
+            )}
           </View>}
         </View>
 
@@ -1784,12 +1803,21 @@ const styles = StyleSheet.create({
   },
   currencyRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: theme.spacing.xl,
+    alignItems: 'center',
+    gap: theme.spacing.lg,
+    flexShrink: 1,
   },
   goldWrap: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    gap: theme.spacing.sm,
+  },
+  goldShrinks: {
+    flexShrink: 1,
+  },
+  obolWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: theme.spacing.sm,
   },
   goldLabel: {
@@ -1809,6 +1837,20 @@ const styles = StyleSheet.create({
     color: theme.colors.greenPastel,
     fontSize: theme.fontSizes.xxl2,
     fontWeight: theme.fontWeights.black,
+  },
+  settingsButton: {
+    minWidth: 44,
+    minHeight: 44,
+    marginRight: -theme.spacing.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingsIcon: {
+    color: theme.colors.textSoft,
+    fontSize: theme.fontSizes.h1,
+  },
+  settingsIconActive: {
+    color: theme.colors.gold,
   },
   devBackButton: {
     borderRadius: theme.radii.r8,

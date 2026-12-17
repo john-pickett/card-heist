@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
-import { OBOL_PACKS, ObolPack, ObolPackId } from '../data/obolPacks';
+import { ObolPack, ObolPackId, PACKS_ON_SALE } from '../data/obolPacks';
 import { useAccount } from '../lib/account';
 import { buyPack, PurchaseResult, usePrices } from '../lib/purchases';
 import { useObolStore } from '../store/obolStore';
@@ -21,6 +21,16 @@ export const RESULT_TEXT: Record<PurchaseResult, string | null> = {
   cancelled: null,
   failed: "That didn't go through, and you weren't handed any Obols. Try again in a minute.",
 };
+
+// The Store tab
+export function ObolStoreScreen() {
+  const [buying, setBuying] = useState<ObolPackId | null>(null);
+  return (
+    <View style={styles.screen}>
+      <ObolStore buying={buying} setBuying={setBuying} />
+    </View>
+  );
+}
 
 // Opens over whatever is on screen, so a Second Chance is still there when it closes
 export function ObolStoreModal({ visible, onClose }: Props) {
@@ -45,7 +55,7 @@ export function ObolStoreModal({ visible, onClose }: Props) {
 function ObolStore({ buying, setBuying, onClose }: {
   buying: ObolPackId | null;
   setBuying: (id: ObolPackId | null) => void;
-  onClose: () => void;
+  onClose?: () => void;
 }) {
   const balance = useObolStore(s => s.balance);
   const account = useAccount();
@@ -78,7 +88,7 @@ function ObolStore({ buying, setBuying, onClose }: {
           ferryman and keep the whole haul. You also earn one or more with every Notoriety level.
         </Text>
 
-        {OBOL_PACKS.map(pack => {
+        {PACKS_ON_SALE.map(pack => {
           const price = prices[pack.productId];
           const disabled = !price || buying !== null;
           return (
@@ -116,7 +126,7 @@ function ObolStore({ buying, setBuying, onClose }: {
         )}
       </ScrollView>
 
-      <View style={styles.footer}>
+      {onClose && <View style={styles.footer}>
         <TouchableOpacity
           style={[styles.closeBtn, buying !== null && styles.priceDisabled]}
           onPress={onClose}
@@ -125,7 +135,7 @@ function ObolStore({ buying, setBuying, onClose }: {
         >
           <Text style={styles.closeBtnText}>Done</Text>
         </TouchableOpacity>
-      </View>
+      </View>}
     </>
   );
 }

@@ -15,8 +15,12 @@ export const OBOL_PACKS: ObolPack[] = [
   { id: 'obolsLarge', productId: 'cardheist.obols_large', name: 'A Strongbox', obols: 60, tag: 'Best value' },
 ];
 
+// What the store sells. The other packs stay in OBOL_PACKS so a purchase of one is still paid out;
+// add them here once their products are approved in both stores
+export const PACKS_ON_SALE: ObolPack[] = OBOL_PACKS.filter(p => p.id === 'obolsSmall');
+
 // Sold right on the ferryman when a caught player is short, so it must always cover his fare
-export const RESCUE_PACK = OBOL_PACKS[0];
+export const RESCUE_PACK = PACKS_ON_SALE[0];
 
 export function obolPackForProduct(productId: string): ObolPack | undefined {
   return OBOL_PACKS.find(p => p.productId === productId);
