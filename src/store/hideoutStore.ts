@@ -7,7 +7,6 @@ import { CardBackId, GearId, HideoutRoomId, WorkshopDrop } from '../types/hideou
 import { LocationId } from '../types/location';
 import { canBuyGear, gearOnJob, nextRoomTier, RoomTiers, roomOpen, roomTier, workshopReturns } from '../utils/hideoutRules';
 import { canBuyTrophy, cardBackOwned } from '../utils/trophyRules';
-import { useCrewStore } from './crewStore';
 import { useHistoryStore } from './historyStore';
 import { useInventoryStore } from './inventoryStore';
 
@@ -22,7 +21,7 @@ interface HideoutState {
   cardBacks: CardBackId[];
   cardBack: CardBackId;
   buyRoomTier: (id: HideoutRoomId, notorietyLevel: number) => boolean;
-  buyGear: (id: GearId) => boolean;
+  buyGear: (id: GearId, hiredCrew: readonly string[]) => boolean;
   buyTrophy: (id: LocationId) => boolean;
   buyCardBack: (id: CardBackId) => boolean;
   selectCardBack: (id: CardBackId) => void;
@@ -53,9 +52,9 @@ export const useHideoutStore = create<HideoutState>()(
         return true;
       },
 
-      buyGear: id => {
+      buyGear: (id, hiredCrew) => {
         const { roomTiers, ownedGear } = get();
-        if (!canBuyGear({ tiers: roomTiers, ownedGear, hiredCrew: useCrewStore.getState().unlockedIds, id })) return false;
+        if (!canBuyGear({ tiers: roomTiers, ownedGear, hiredCrew, id })) return false;
         const cost = getGear(id).cost;
         const history = useHistoryStore.getState();
         if (history.lifetimeGold - history.spentGold < cost) return false;

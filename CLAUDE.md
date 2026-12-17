@@ -157,7 +157,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 
 ### Obol Store (real money)
 - `ObolStoreModal` opens over the current screen from the Obols in the top bar (never mid-job) and from Second Chance. Packs in `src/data/obolPacks.ts`; the stores set prices
-- `src/lib/purchases.ts` wraps RevenueCat. It needs a RevenueCat key and sign-in (`providers()`), or the store is hidden. `purchases.web.ts` is a pretend store: open the web dev build with `?obols`
+- `src/lib/purchases.ts` wraps RevenueCat. It needs a RevenueCat key and sign-in (`providers()`), or the store is hidden. Dev builds (`__DEV__`) skip it unless `EXPO_PUBLIC_DEV_PURCHASES=1`, for sandbox purchases in a development build. `purchases.web.ts` is a pretend store: open the web dev build with `?obols`
 - Bought Obols are paid only in `payOut`, from RevenueCat's customer record, through `obolStore.payPurchase(transactionId, obols)`. `obolStore.transactions` makes each pay once; `unpaidPurchases` skips purchases older than this install (`purchasesFrom`, device only), which come back with the cloud save. Never use `grantObols` for purchases
 - Cloud merges count a transaction paid on both phones once; dropping a save moves its bought Obols to the one kept (`carryPurchases`)
 - `whatsNewItems` only announces cloud saves and the Obol store in builds that have them

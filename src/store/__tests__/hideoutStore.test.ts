@@ -1,11 +1,9 @@
-import { useCrewStore } from '../crewStore';
 import { gearActive, useHideoutStore } from '../hideoutStore';
 import { useHistoryStore } from '../historyStore';
 import { useInventoryStore } from '../inventoryStore';
 
 function resetStore(gold = 100_000) {
   useHideoutStore.setState({ roomTiers: {}, ownedGear: [], lastDrop: null });
-  useCrewStore.setState({ unlockedIds: [] });
   useHistoryStore.setState({ lifetimeGold: gold, spentGold: 0 });
   useInventoryStore.setState({ items: [] });
 }
@@ -62,20 +60,18 @@ describe('hideoutStore', () => {
 
   test('buyGear charges for gear once the Armory is built and the crew member is hired', () => {
     useHideoutStore.setState({ roomTiers: { armory: 1 } });
-    useCrewStore.setState({ unlockedIds: ['bishop'] });
-    expect(useHideoutStore.getState().buyGear('signet-ring')).toBe(true);
+    expect(useHideoutStore.getState().buyGear('signet-ring', ['bishop'])).toBe(true);
     expect(useHideoutStore.getState().ownedGear).toEqual(['signet-ring']);
     expect(useHistoryStore.getState().spentGold).toBe(7_000);
-    expect(useHideoutStore.getState().buyGear('signet-ring')).toBe(false);
+    expect(useHideoutStore.getState().buyGear('signet-ring', ['bishop'])).toBe(false);
   });
 
   test('buyGear refuses without the Armory, the hire or the gold', () => {
-    useCrewStore.setState({ unlockedIds: ['bishop'] });
-    expect(useHideoutStore.getState().buyGear('signet-ring')).toBe(false);
+    expect(useHideoutStore.getState().buyGear('signet-ring', ['bishop'])).toBe(false);
     useHideoutStore.setState({ roomTiers: { armory: 1 } });
-    expect(useHideoutStore.getState().buyGear('gold-watch')).toBe(false);
+    expect(useHideoutStore.getState().buyGear('gold-watch', ['bishop'])).toBe(false);
     useHistoryStore.setState({ lifetimeGold: 6_999, spentGold: 0 });
-    expect(useHideoutStore.getState().buyGear('signet-ring')).toBe(false);
+    expect(useHideoutStore.getState().buyGear('signet-ring', ['bishop'])).toBe(false);
     expect(useHistoryStore.getState().spentGold).toBe(0);
   });
 

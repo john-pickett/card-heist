@@ -403,7 +403,7 @@ function shop(policy: ShopPolicy, campaign: CampaignResult, heistIndex: number):
       const cost = getGear(id).cost;
       const buyable = canBuyGear({ tiers: hideout.roomTiers, ownedGear: hideout.ownedGear, hiredCrew: useCrewStore.getState().unlockedIds, id });
       if (!buyable || availableGold() - cost < reserve) continue;
-      hideout.buyGear(id);
+      hideout.buyGear(id, useCrewStore.getState().unlockedIds);
       campaign.spend.hideout += cost;
     }
     const { roomTiers: tiers, ownedGear } = useHideoutStore.getState();

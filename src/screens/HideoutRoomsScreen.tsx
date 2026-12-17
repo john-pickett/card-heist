@@ -52,7 +52,7 @@ export function HideoutRoomsScreen({ onBack }: Props) {
       return;
     }
     setConfirming(null);
-    if (!buyGear(gear.id)) return;
+    if (!buyGear(gear.id, hiredCrew)) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     playPurchase();
   }

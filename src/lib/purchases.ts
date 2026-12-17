@@ -16,6 +16,9 @@ const apiKey = Platform.select({
   android: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY,
 });
 
+// Off in dev: Expo Go has no native store. A development build can opt in to test sandbox purchases
+const enabled = !__DEV__ || process.env.EXPO_PUBLIC_DEV_PURCHASES === '1';
+
 const PRODUCT_IDS = OBOL_PACKS.map(p => p.productId);
 
 let configured = false;
@@ -38,7 +41,7 @@ function payOut(info: CustomerInfo, justBought?: string) {
 // Obols are only sold where they can be backed up, so a build without sign-in has no store.
 // Call once the Obol store has loaded its save: paying out before that would be overwritten
 export function initPurchases() {
-  if (configured || !apiKey || providers().length === 0) return;
+  if (configured || !enabled || !apiKey || providers().length === 0) return;
   try {
     Purchases.configure({ apiKey });
   } catch (e) {
