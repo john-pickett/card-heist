@@ -1,12 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ObolCount } from '../components/ObolCount';
+import { RESULT_TEXT } from '../components/ObolStoreModal';
+import { RESCUE_PACK } from '../data/obolPacks';
+import { useAccount } from '../lib/account';
+import { buyPack, usePrices } from '../lib/purchases';
 import { SecondChanceOptions } from '../types/secondChance';
 import { BUYOUT_OBOL_COST, RETRY_OBOL_COST } from '../utils/secondChance';
 import theme from '../theme';
 
 interface Props {
-  totalScore: number;
+  // What paying the ferryman brings home, tip gold included
+  walkOutGold: number;
   takeFallGold: number;
   takeFallRateLabel: string;
   obolBalance: number;
@@ -14,6 +19,8 @@ interface Props {
   onRetry: () => void;
   onBuyout: () => void;
   onTakeFall: () => void;
+  // The haul is big enough to sell the fare on the ferryman himself
+  pitchRescue: boolean;
   // Set when this build can sell Obols
   onGetObols?: () => void;
 }
@@ -21,7 +28,7 @@ interface Props {
 const obolsShort = (n: number) => `Need ${n} more ${n === 1 ? 'Obol' : 'Obols'}`;
 
 export function SecondChanceScreen({
-  totalScore,
+  walkOutGold,
   takeFallGold,
   takeFallRateLabel,
   obolBalance,
@@ -29,8 +36,26 @@ export function SecondChanceScreen({
   onRetry,
   onBuyout,
   onTakeFall,
+  pitchRescue,
   onGetObols,
 }: Props) {
+  const { prices } = usePrices();
+  const account = useAccount();
+  const [buying, setBuying] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const price = prices[RESCUE_PACK.productId];
+  const sellFare = pitchRescue && !options.canBuyout && !!price;
+  const ferrymanLit = options.canBuyout || sellFare;
+
+  const buyFare = async () => {
+    if (buying) return;
+    setBuying(true);
+    setMessage(null);
+    const result = await buyPack(RESCUE_PACK, 'ferryman');
+    setBuying(false);
+    setMessage(result === 'bought' ? 'Your Obols are here. The ferryman is waiting.' : RESULT_TEXT[result]);
+  };
+
   return (
     <View style={styles.screen}>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -43,14 +68,14 @@ export function SecondChanceScreen({
 
         <View style={styles.haulPanel}>
           <Text style={styles.haulLabel}>Haul at stake</Text>
-          <Text style={styles.haulAmount}>{totalScore} gold</Text>
+          <Text style={styles.haulAmount}>{walkOutGold.toLocaleString()} gold</Text>
         </View>
 
         {options.retryOffered && (
           <TouchableOpacity
             style={[styles.option, !options.canRetry && styles.optionDisabled]}
             onPress={onRetry}
-            disabled={!options.canRetry}
+            disabled={!options.canRetry || buying}
             activeOpacity={0.85}
           >
             <ObolCount count={RETRY_OBOL_COST} />
@@ -63,25 +88,42 @@ export function SecondChanceScreen({
         )}
 
         <TouchableOpacity
-          style={[styles.option, !options.canBuyout && styles.optionDisabled]}
-          onPress={onBuyout}
-          disabled={!options.canBuyout}
+          style={[styles.option, !ferrymanLit && styles.optionDisabled]}
+          onPress={sellFare ? buyFare : onBuyout}
+          disabled={!ferrymanLit || buying}
           activeOpacity={0.85}
+          accessibilityRole="button"
+          accessibilityLabel={sellFare
+            ? `Pay the ferryman: ${BUYOUT_OBOL_COST} Obols. Buy ${RESCUE_PACK.obols} Obols for ${price}`
+            : `Pay the ferryman: ${BUYOUT_OBOL_COST} Obols. Walk out with ${walkOutGold.toLocaleString()} gold`}
         >
           <ObolCount count={BUYOUT_OBOL_COST} />
           <View style={styles.optionBody}>
-            <Text style={[styles.optionTitle, !options.canBuyout && styles.textDisabled]}>Pay the ferryman</Text>
-            <Text style={styles.optionDesc}>Walk out with 100% of the haul: {totalScore} gold.</Text>
-            {!options.canBuyout && (
+            <Text style={[styles.optionTitle, !ferrymanLit && styles.textDisabled]}>Pay the ferryman</Text>
+            <Text style={styles.optionDesc}>Walk out with all {walkOutGold.toLocaleString()} gold.</Text>
+            {sellFare && (
+              <View style={styles.fare}>
+                <Text style={styles.fareText}>{buying ? '…' : `Get ${RESCUE_PACK.obols} Obols · ${price}`}</Text>
+              </View>
+            )}
+            {!ferrymanLit && (
               <Text style={styles.optionWarning}>{obolsShort(BUYOUT_OBOL_COST - obolBalance)}</Text>
             )}
           </View>
         </TouchableOpacity>
 
-        <TouchableOpacity style={[styles.option, styles.optionPlain]} onPress={onTakeFall} activeOpacity={0.85}>
+        {message && <Text style={styles.message}>{message}</Text>}
+        {sellFare && !account && (
+          <Text style={styles.backupNote}>Obols are kept with your save. Sign in from Settings to back them up.</Text>
+        )}
+
+        <TouchableOpacity style={[styles.option, styles.optionPlain]} onPress={onTakeFall} disabled={buying} activeOpacity={0.85}>
           <View style={styles.optionBody}>
             <Text style={styles.optionTitle}>Take the fall</Text>
-            <Text style={styles.optionDesc}>Keep {takeFallGold} gold ({takeFallRateLabel}).</Text>
+            <Text style={styles.optionDesc}>Keep {takeFallGold.toLocaleString()} gold ({takeFallRateLabel}).</Text>
+            {walkOutGold > takeFallGold && (
+              <Text style={styles.optionLoss}>Lose {(walkOutGold - takeFallGold).toLocaleString()} gold</Text>
+            )}
           </View>
         </TouchableOpacity>
       </ScrollView>
@@ -90,7 +132,7 @@ export function SecondChanceScreen({
         <Text style={styles.balanceLabel}>Your Obols</Text>
         <ObolCount count={obolBalance} />
         {onGetObols && (
-          <TouchableOpacity style={styles.getObols} onPress={onGetObols} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.getObols} onPress={onGetObols} disabled={buying} activeOpacity={0.85}>
             <Text style={styles.getObolsText}>Get Obols</Text>
           </TouchableOpacity>
         )}
@@ -185,6 +227,38 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.sm,
     fontWeight: theme.fontWeights.bold,
     marginTop: theme.spacing.xs,
+  },
+  optionLoss: {
+    color: theme.colors.errorRed,
+    fontSize: theme.fontSizes.md,
+    fontWeight: theme.fontWeights.bold,
+    marginTop: theme.spacing.xs,
+  },
+  fare: {
+    alignSelf: 'flex-start',
+    backgroundColor: theme.colors.gold,
+    borderRadius: theme.radii.md,
+    paddingVertical: theme.spacing.sm,
+    paddingHorizontal: theme.spacing.fourteen,
+    marginTop: theme.spacing.sm,
+  },
+  fareText: {
+    color: theme.colors.cardText,
+    fontSize: theme.fontSizes.md,
+    fontWeight: theme.fontWeights.black,
+  },
+  message: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.md,
+    fontWeight: theme.fontWeights.bold,
+    textAlign: 'center',
+    marginBottom: theme.spacing.md,
+  },
+  backupNote: {
+    color: theme.colors.textMuted,
+    fontSize: theme.fontSizes.md,
+    textAlign: 'center',
+    marginBottom: theme.spacing.md,
   },
   textDisabled: {
     color: theme.colors.textDisabled,

@@ -8,7 +8,10 @@ import {
   retryPerkIds,
   secondChanceOptions,
   shouldOfferSecondChance,
+  worthRescuing,
 } from '../secondChance';
+
+import { RESCUE_PACK } from '../../data/obolPacks';
 
 describe('secondChance', () => {
   test('costs are 2 to retry and 5 to buy out', () => {
@@ -45,10 +48,28 @@ describe('secondChance', () => {
     expect(shouldOfferSecondChance(applyRetry(NO_SECOND_CHANCE), 4)).toBe(false);
   });
 
-  test('with the Obol store open, a player who is short still gets the offer', () => {
+  test('with a rescue to sell, a player who is short still gets the offer', () => {
     expect(shouldOfferSecondChance(NO_SECOND_CHANCE, 0, true)).toBe(true);
     expect(shouldOfferSecondChance(applyRetry(NO_SECOND_CHANCE), 0, true)).toBe(true);
     expect(shouldOfferSecondChance(applyBuyout(NO_SECOND_CHANCE), 0, true)).toBe(false);
+  });
+
+  test('the pack sold on the ferryman covers his fare on its own', () => {
+    expect(RESCUE_PACK.obols).toBeGreaterThanOrEqual(BUYOUT_OBOL_COST);
+  });
+
+  test('a haul is worth rescuing only when it beats the usual win', () => {
+    const win = (totalGold: number, extra = {}) => ({ won: true, totalGold, ...extra });
+    const loss = { won: false, totalGold: 100 };
+    const records = [win(1_000), loss, loss, loss, loss, win(2_000), win(3_000)];
+    expect(worthRescuing(2_001, records)).toBe(true);
+    expect(worthRescuing(2_000, records)).toBe(false);
+    expect(worthRescuing(2_001, [win(1_000), win(5_000, { tipBonus: 3_000 }), win(4_500, { bankroll: 500 })])).toBe(true);
+  });
+
+  test('no pitch before the third win', () => {
+    expect(worthRescuing(9_000, [])).toBe(false);
+    expect(worthRescuing(9_000, [{ won: true, totalGold: 500 }, { won: true, totalGold: 500 }])).toBe(false);
   });
 
   test('after a buyout nothing is offered', () => {

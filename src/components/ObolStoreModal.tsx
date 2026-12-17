@@ -15,7 +15,7 @@ interface Props {
   onClose: () => void;
 }
 
-const RESULT_TEXT: Record<PurchaseResult, string | null> = {
+export const RESULT_TEXT: Record<PurchaseResult, string | null> = {
   bought: 'Counted, wrapped and yours. The Notary does not ask what they are for.',
   pending: 'The payment is still clearing. Your Obols will arrive on their own when it does.',
   cancelled: null,
@@ -58,7 +58,7 @@ function ObolStore({ buying, setBuying, onClose }: {
     if (buying) return;
     setBuying(pack.id);
     setMessage(null);
-    const result = await buyPack(pack);
+    const result = await buyPack(pack, 'store');
     setBuying(null);
     setMessage(RESULT_TEXT[result]);
   };

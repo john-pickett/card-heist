@@ -100,10 +100,10 @@ export function usePrices(): { prices: Partial<Record<string, string>>; loading:
   return { prices, loading: configured && Object.keys(prices).length === 0 && !failed };
 }
 
-export async function buyPack(pack: ObolPack): Promise<PurchaseResult> {
+export async function buyPack(pack: ObolPack, from: string): Promise<PurchaseResult> {
   const product = products[pack.productId];
   if (!configured || !product) return 'failed';
-  track('iap_started', { offer: pack.id });
+  track('iap_started', { offer: pack.id, from });
   const paidBefore = Object.keys(useObolStore.getState().transactions).length;
   try {
     const { customerInfo } = await Purchases.purchaseStoreProduct(product);

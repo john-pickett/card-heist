@@ -126,6 +126,7 @@ import {
   RETRY_OBOL_COST,
   secondChanceOptions,
   shouldOfferSecondChance,
+  worthRescuing,
 } from './src/utils/secondChance';
 import { SecondChanceState } from './src/types/secondChance';
 import { WorkshopDrop } from './src/types/hideout';
@@ -1094,7 +1095,8 @@ export default function App() {
       return;
     }
     setAct3Won(won);
-    const offer = !won && shouldOfferSecondChance(secondChance, useObolStore.getState().balance, purchasesReady() && heistHaul > 0);
+    const canPitch = purchasesReady() && worthRescuing(heistHaul, useHistoryStore.getState().records);
+    const offer = !won && shouldOfferSecondChance(secondChance, useObolStore.getState().balance, canPitch);
     setGameFlow(offer ? 'act3-second-chance' : 'act3-gameover');
   };
 
@@ -1486,7 +1488,10 @@ export default function App() {
         const jinxOnLoss = activeHeistCrew.includes('jinx');
         return (
           <SecondChanceScreen
-            totalScore={heistHaul}
+            walkOutGold={
+              computeHeistPayout({ totalScore: heistHaul, won: true, jinxActive: jinxOnLoss, bankrolled: !!runConfigRef.current.bankroll }).payoutGold
+              + tipPayout(activeTip, runConfigRef.current.locationId, true)
+            }
             takeFallGold={computeHeistPayout({ totalScore: heistHaul, won: false, jinxActive: jinxOnLoss }).payoutGold}
             takeFallRateLabel={`${Math.round((jinxOnLoss ? JINX_LOSS_PAYOUT_RATE : LOSS_PAYOUT_RATE) * 100)}% kept${jinxOnLoss ? ' with Jinx' : ''}`}
             obolBalance={obolBalance}
@@ -1494,6 +1499,7 @@ export default function App() {
             onRetry={handleSlipTheCuffs}
             onBuyout={handlePayTheFerryman}
             onTakeFall={() => setGameFlow('act3-gameover')}
+            pitchRescue={worthRescuing(heistHaul, useHistoryStore.getState().records)}
             onGetObols={purchasesAvailable() ? () => openObolStore('second-chance') : undefined}
           />
         );

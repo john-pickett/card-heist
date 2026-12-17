@@ -10,10 +10,13 @@ export interface ObolPack {
 }
 
 export const OBOL_PACKS: ObolPack[] = [
-  { id: 'obolsSmall', productId: 'cardheist.obols_small', name: 'A Pocketful', obols: 3 },
-  { id: 'obolsMedium', productId: 'cardheist.obols_medium', name: 'A Pouch', obols: 10 },
-  { id: 'obolsLarge', productId: 'cardheist.obols_large', name: 'A Strongbox', obols: 30, tag: 'Best value' },
+  { id: 'obolsSmall', productId: 'cardheist.obols_small', name: 'A Pocketful', obols: 8 },
+  { id: 'obolsMedium', productId: 'cardheist.obols_medium', name: 'A Pouch', obols: 30 },
+  { id: 'obolsLarge', productId: 'cardheist.obols_large', name: 'A Strongbox', obols: 60, tag: 'Best value' },
 ];
+
+// Sold right on the ferryman when a caught player is short, so it must always cover his fare
+export const RESCUE_PACK = OBOL_PACKS[0];
 
 export function obolPackForProduct(productId: string): ObolPack | undefined {
   return OBOL_PACKS.find(p => p.productId === productId);
