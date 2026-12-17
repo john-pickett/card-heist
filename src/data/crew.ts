@@ -117,6 +117,7 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 9000,
         locationId: 'casino',
         variant: 'disguise',
+        imageSource: require('../../assets/images/crew/velvet.png'),
     },
     {
         id: 'whisper',
@@ -129,6 +130,7 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 10500,
         locationId: 'casino',
         variant: 'tumblers',
+        imageSource: require('../../assets/images/crew/whisper.png'),
     },
     {
         id: 'wheels',
@@ -141,6 +143,7 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 10500,
         locationId: 'casino',
         variant: 'the-chase',
+        imageSource: require('../../assets/images/crew/delgado.png'),
     },
     {
         id: 'lacey',
@@ -153,6 +156,7 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 11250,
         locationId: 'museum',
         variant: 'tripwires',
+        imageSource: require('../../assets/images/crew/lacey.png'),
     },
     {
         id: 'rat-king',
@@ -165,6 +169,7 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 12000,
         locationId: 'museum',
         variant: 'sewer-tunnels',
+        imageSource: require('../../assets/images/crew/rat-king.png'),
     },
     {
         id: 'professor',
@@ -177,5 +182,6 @@ export const crewMembers: CrewMember[] = [
         cost: __DEV__ ? 1 : 13500,
         locationId: 'museum',
         variant: 'combination',
+        imageSource: require('../../assets/images/crew/crane.png'),
     },
 ];

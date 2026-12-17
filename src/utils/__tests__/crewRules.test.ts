@@ -70,8 +70,8 @@ describe('crewRules', () => {
     expect(crewMet(magpie, 12, false)).toBe(true);
   });
 
-  test('every specialist without art still has a nickname for its placeholder', () => {
-    for (const m of crewMembers.filter(c => !c.imageSource)) expect(m.nickname.length).toBeGreaterThan(0);
+  test('every crew member has a portrait', () => {
+    expect(crewMembers.filter(m => !m.imageSource).map(m => m.id)).toEqual([]);
   });
 
   test('every crew member this release can hire has a story', () => {
