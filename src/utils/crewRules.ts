@@ -1,5 +1,5 @@
 import { getLocation } from '../data/locations';
-import { isLocationReleased } from '../constants/release';
+import { devUnlocksCrew, isLocationReleased } from '../constants/release';
 import { crewMembers } from '../data/crew';
 import { CrewMember, CrewMemberId } from '../types/crew';
 import { LocationId, RunConfig } from '../types/location';
@@ -38,11 +38,12 @@ export function crewMeetLevel(member: Pick<CrewMember, 'locationId'>): number {
 }
 
 export function crewHiringOpen(notorietyLevel: number): boolean {
-  return notorietyLevel >= CREW_HIRE_LEVEL;
+  return devUnlocksCrew() || notorietyLevel >= CREW_HIRE_LEVEL;
 }
 
 // Specialists stay unmet until their location is released and, if it needs the Hideout, the Hideout is bought
 export function crewMet(member: Pick<CrewMember, 'locationId'>, notorietyLevel: number, hideoutBought: boolean): boolean {
+  if (devUnlocksCrew()) return true;
   if (member.locationId && !isLocationReleased(member.locationId)) return false;
   if (member.locationId && getLocation(member.locationId).needsHideout && !hideoutBought) return false;
   return notorietyLevel >= crewMeetLevel(member);

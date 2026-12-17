@@ -38,11 +38,21 @@ const ALL_LOCATIONS: readonly LocationId[] = ['bank', 'jewelry', 'casino', 'muse
 // Dev builds start with every location open, held-back ones included, whatever the save's level or Hideout.
 // Turn off to test the real unlocks in a dev build.
 const DEV_UNLOCK_LOCATIONS = true;
+// The same for crew: hiring opens at once and nobody is an empty chair
+const DEV_UNLOCK_CREW = true;
 
 // ?clip= replays stay on the real rules: the recorder expects Start Heist to go straight to the Bank
-export function devUnlocksLocations(): boolean {
-  if (!__DEV__ || !DEV_UNLOCK_LOCATIONS) return false;
+function devUnlocksAllowed(): boolean {
+  if (!__DEV__) return false;
   return typeof document === 'undefined' || !new URLSearchParams(window.location.search).has('clip');
+}
+
+export function devUnlocksLocations(): boolean {
+  return DEV_UNLOCK_LOCATIONS && devUnlocksAllowed();
+}
+
+export function devUnlocksCrew(): boolean {
+  return DEV_UNLOCK_CREW && devUnlocksAllowed();
 }
 
 let locationsOverride: readonly LocationId[] | null = null;

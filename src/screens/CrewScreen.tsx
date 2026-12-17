@@ -19,7 +19,7 @@ import { getLocation } from '../data/locations';
 import { isLocationReleased } from '../constants/release';
 import { useNotorietyStore } from '../store/notorietyStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { CREW_HIRE_LEVEL, crewByMeetLevel, crewMeetLevel, crewOnRoster, hideoutOwned } from '../utils/crewRules';
+import { CREW_HIRE_LEVEL, crewByMeetLevel, crewHiringOpen, crewMeetLevel, crewOnRoster, hideoutOwned } from '../utils/crewRules';
 import { levelForXp } from '../utils/notoriety';
 import { crewStory } from '../utils/crewIntros';
 import { CrewIntroScreen } from './CrewIntroScreen';
@@ -117,7 +117,7 @@ export function CrewScreen({ mode, onBack }: Props) {
           <View style={[styles.card, styles.emptyChair]}>
             <Text style={styles.emptyChairTitle}>No one on the crew yet</Text>
             <Text style={styles.emptyChairText}>
-              {notorietyLevel >= CREW_HIRE_LEVEL
+              {crewHiringOpen(notorietyLevel)
                 ? 'Hire crew from the Crew tab. Once they sign on, you can check on them here.'
                 : `The Notary will send word at Notoriety L${CREW_HIRE_LEVEL}.`}
             </Text>

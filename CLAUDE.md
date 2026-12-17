@@ -118,7 +118,7 @@ Heists run at a location (`src/data/locations.ts`): Bank, Jewelry, Casino, Museu
 
 ### Release Gate
 - `src/constants/release.ts` says what ships: `RELEASED_LOCATIONS` (Bank, Jewelry, Casino) and `RELEASE_FEATURES` (Hideout Rooms with crew gear, the Trophy Room, the Practice Table and the Ledger). Read them through `isLocationReleased` / `featureReleased`, never the constants
-- Dev builds open every location from the start, held-back ones included, with no entry fee (`devUnlocksLocations`; the save's level is untouched). Set `DEV_UNLOCK_LOCATIONS` to false to test the real unlocks. `?clip=` replays keep the real rules
+- Dev builds open every location from the start, held-back ones included, with no entry fee (`devUnlocksLocations`; the save's level is untouched). Crew hiring is open too, with every crew member for hire (`devUnlocksCrew`). Set `DEV_UNLOCK_LOCATIONS` / `DEV_UNLOCK_CREW` to false to test the real unlocks. `?clip=` replays keep the real rules
 - Held back: the Museum and the Mint, Bankrolled jobs (no Job Board toggle), location perk prices (`perkPrice` = base cost)
 - The Hideout costs `HIDEOUT_PRICE` (20,000) once L2 is reached (`hideoutPrice`, `hideoutOwned`); the Notary's intro shows the offer and paying sets `hideoutIntroSeen`. Inside: the crew roster, Rooms, the Trophy Room, the Practice Table and the Ledger (Settings has no Ledger button)
 - Hideout tiles and the Settings Ledger button follow their feature. Jest runs the full game (`src/__mocks__/fullGameRelease.ts`); release tests call `restoreRelease()`. The sim plays the release unless `--unreleased` (or a held-back `--location`) calls `releaseFullGame()`
