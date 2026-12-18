@@ -91,6 +91,7 @@ const theme = {
     houndstooth: { base: '#2b2b2b', ink: '#f2efe6' },
     gilded: { base: '#151515', ink: '#d4af37' },
     'black-velvet': { base: '#24102a', ink: '#e3bdf0' },
+    'collectors-mark': { base: '#0f3b3a', ink: '#e8c872' },
   },
   locationAccents: {
     bank: '#40916c',

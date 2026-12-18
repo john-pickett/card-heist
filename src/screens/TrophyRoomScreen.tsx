@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { CardBack } from '../components/CardBack';
@@ -10,7 +10,7 @@ import { useCardSound } from '../hooks/useCardSound';
 import { useHideoutStore } from '../store/hideoutStore';
 import { useHistoryStore } from '../store/historyStore';
 import { CardBackDesign, LocationTrophy } from '../types/hideout';
-import { cardBackOwned, locationTrophies } from '../utils/trophyRules';
+import { cardBackOwned, locationTrophies, SHELF_REWARD_BACK } from '../utils/trophyRules';
 import theme from '../theme';
 
 const PREVIEW_WIDTH = 60;
@@ -26,11 +26,18 @@ export function TrophyRoomScreen({ onBack }: Props) {
   const buyTrophy = useHideoutStore(s => s.buyTrophy);
   const buyCardBack = useHideoutStore(s => s.buyCardBack);
   const selectCardBack = useHideoutStore(s => s.selectCardBack);
+  const claimShelfReward = useHideoutStore(s => s.claimShelfReward);
   const records = useHistoryStore(s => s.records);
   const lifetimeGold = useHistoryStore(s => s.lifetimeGold);
   const spentGold = useHistoryStore(s => s.spentGold);
   const { playPurchase } = useCardSound();
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [rewardJustGiven, setRewardJustGiven] = useState(false);
+
+  // A shelf filled before the reward existed is paid on the next visit
+  useEffect(() => {
+    if (claimShelfReward()) setRewardJustGiven(true);
+  }, []);
 
   const availableGold = lifetimeGold - spentGold;
 
@@ -79,7 +86,12 @@ export function TrophyRoomScreen({ onBack }: Props) {
         ) : (
           <TouchableOpacity
             style={[styles.buyButton, !canAfford && styles.buyButtonDisabled]}
-            onPress={() => confirmThen(key, () => buyTrophy(locationId))}
+            onPress={() => confirmThen(key, () => {
+              const hadReward = useHideoutStore.getState().cardBacks.includes(SHELF_REWARD_BACK);
+              if (!buyTrophy(locationId)) return false;
+              if (!hadReward && useHideoutStore.getState().cardBacks.includes(SHELF_REWARD_BACK)) setRewardJustGiven(true);
+              return true;
+            })}
             disabled={!canAfford}
             activeOpacity={0.75}
           >
@@ -101,7 +113,9 @@ export function TrophyRoomScreen({ onBack }: Props) {
       ? 'In use'
       : owned
         ? 'Use it'
-        : confirming === key
+        : back.shelfReward
+          ? 'Fill the shelf'
+          : confirming === key
           ? `Pay ${back.cost.toLocaleString()}?`
           : `◆ ${back.cost.toLocaleString()}`;
     return (
@@ -109,14 +123,14 @@ export function TrophyRoomScreen({ onBack }: Props) {
         key={back.id}
         style={[styles.backTile, inUse && styles.backTileInUse]}
         onPress={() => (owned ? selectCardBack(back.id) : confirmThen(key, () => buyCardBack(back.id)))}
-        disabled={inUse || (!owned && !canAfford)}
+        disabled={inUse || (!owned && (back.shelfReward || !canAfford))}
         activeOpacity={0.75}
       >
         <View style={styles.preview}>
           <CardBack width={PREVIEW_WIDTH} design={back.id} />
         </View>
         <Text style={styles.backName}>{back.name}</Text>
-        <Text style={[styles.backStatus, inUse && styles.backStatusInUse, !owned && !canAfford && styles.dim]}>{label}</Text>
+        <Text style={[styles.backStatus, inUse && styles.backStatusInUse, !owned && (back.shelfReward || !canAfford) && styles.dim]}>{label}</Text>
       </TouchableOpacity>
     );
   }
@@ -128,6 +142,12 @@ export function TrophyRoomScreen({ onBack }: Props) {
       <ScrollView style={styles.list} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
         <Text style={styles.heading}>THE SHELF</Text>
         {locationTrophies(records).map(shelfCard)}
+        {rewardJustGiven && (
+          <View style={styles.reward}>
+            <Text style={styles.rewardTitle}>♛ The shelf is full</Text>
+            <Text style={styles.rewardText}>A deck turns up with a note: “For the collector.” Collector's Mark is yours, and it's on the table now.</Text>
+          </View>
+        )}
         <Text style={styles.heading}>CARD BACKS · dealt at every table</Text>
         <View style={styles.backGrid}>{CARD_BACKS.map(backTile)}</View>
       </ScrollView>
@@ -276,6 +296,23 @@ const styles = StyleSheet.create({
   },
   backStatusInUse: {
     color: theme.colors.successTeal,
+  },
+  reward: {
+    backgroundColor: theme.colors.bgStory,
+    borderRadius: theme.radii.xl,
+    borderWidth: theme.borderWidths.thin,
+    borderColor: theme.colors.gold,
+    padding: theme.spacing.lg,
+    gap: theme.spacing.xs,
+  },
+  rewardTitle: {
+    color: theme.colors.gold,
+    fontSize: theme.fontSizes.basePlus,
+    fontWeight: theme.fontWeights.black,
+  },
+  rewardText: {
+    color: theme.colors.textBody,
+    fontSize: theme.fontSizes.md,
   },
   dim: {
     color: theme.colors.textDim,

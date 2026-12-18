@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NotorietyBar } from '../components/NotorietyBar';
+import { TrophyShelfRow } from '../components/TrophyShelfRow';
 import theme from '../theme';
 
 interface Props {
@@ -17,6 +18,8 @@ export function HomeScreen({ onStartGame }: Props) {
       <Text style={styles.title}>CARD HEIST</Text>
 
       <NotorietyBar />
+
+      <TrophyShelfRow />
 
       <View style={styles.introBox}>
         <Text style={styles.introTitle}>Welcome to the crew.</Text>

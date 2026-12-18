@@ -6,7 +6,7 @@ import { getCardBack, getTrophyPiece } from '../data/cosmetics';
 import { CardBackId, GearId, HideoutRoomId, WorkshopDrop } from '../types/hideout';
 import { LocationId } from '../types/location';
 import { canBuyGear, gearOnJob, nextRoomTier, RoomTiers, roomOpen, roomTier, workshopReturns } from '../utils/hideoutRules';
-import { canBuyTrophy, cardBackOwned } from '../utils/trophyRules';
+import { canBuyTrophy, cardBackOwned, SHELF_REWARD_BACK, shelfComplete } from '../utils/trophyRules';
 import { useHistoryStore } from './historyStore';
 import { useInventoryStore } from './inventoryStore';
 
@@ -25,6 +25,8 @@ interface HideoutState {
   buyTrophy: (id: LocationId) => boolean;
   buyCardBack: (id: CardBackId) => boolean;
   selectCardBack: (id: CardBackId) => void;
+  // Gives the Collector's Mark once the shelf is full and puts it on the table; true when it was just given
+  claimShelfReward: () => boolean;
   // The Workshop's Supplier and Salvage put their items in the inventory
   afterHeist: (params: { notorietyLevel: number; won: boolean; usedItems: Record<string, number>; random?: () => number }) => WorkshopDrop;
   applyDrop: (drop: WorkshopDrop) => void;
@@ -71,13 +73,15 @@ export const useHideoutStore = create<HideoutState>()(
         if (history.lifetimeGold - history.spentGold < cost) return false;
         history.spendGold(cost);
         set({ trophies: [...trophies, id] });
+        get().claimShelfReward();
         return true;
       },
 
       buyCardBack: id => {
         const { cardBacks } = get();
-        if (cardBackOwned(id, cardBacks)) return false;
-        const cost = getCardBack(id).cost;
+        const back = getCardBack(id);
+        if (cardBackOwned(id, cardBacks) || back.shelfReward) return false;
+        const cost = back.cost;
         const history = useHistoryStore.getState();
         if (history.lifetimeGold - history.spentGold < cost) return false;
         history.spendGold(cost);
@@ -87,6 +91,13 @@ export const useHideoutStore = create<HideoutState>()(
 
       selectCardBack: id => {
         if (cardBackOwned(id, get().cardBacks)) set({ cardBack: id });
+      },
+
+      claimShelfReward: () => {
+        const { trophies, cardBacks } = get();
+        if (cardBacks.includes(SHELF_REWARD_BACK) || !shelfComplete(trophies)) return false;
+        set({ cardBacks: [...cardBacks, SHELF_REWARD_BACK], cardBack: SHELF_REWARD_BACK });
+        return true;
       },
 
       afterHeist: ({ notorietyLevel, won, usedItems, random }) => {

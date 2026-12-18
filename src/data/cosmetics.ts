@@ -8,6 +8,7 @@ export const CARD_BACKS: CardBackDesign[] = [
   { id: 'houndstooth', name: 'Houndstooth', glyph: '▚', checker: false, cost: __DEV__ ? 1 : 10_000 },
   { id: 'gilded', name: 'Gilded', glyph: '✦', checker: true, cost: __DEV__ ? 1 : 18_000 },
   { id: 'black-velvet', name: 'Black Velvet', glyph: '♠', checker: true, cost: __DEV__ ? 1 : 25_000 },
+  { id: 'collectors-mark', name: "Collector's Mark", glyph: '♛', checker: true, cost: 0, shelfReward: true },
 ];
 
 export const TROPHY_PIECES: TrophyPiece[] = [

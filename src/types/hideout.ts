@@ -51,7 +51,7 @@ export interface CrewShift {
   restHeists: number;
 }
 
-export type CardBackId = 'classic' | 'pinstripe' | 'bank-note' | 'houndstooth' | 'gilded' | 'black-velvet';
+export type CardBackId = 'classic' | 'pinstripe' | 'bank-note' | 'houndstooth' | 'gilded' | 'black-velvet' | 'collectors-mark';
 
 export interface CardBackDesign {
   id: CardBackId;
@@ -60,6 +60,8 @@ export interface CardBackDesign {
   // Alternate glyphs fade in a checkerboard; otherwise every glyph is drawn the same
   checker: boolean;
   cost: number;
+  // Never sold: given when every released location's display piece is on the shelf
+  shelfReward?: boolean;
 }
 
 // A display piece for the Trophy Room shelf; one per location, bought after the first win there

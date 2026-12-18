@@ -1,6 +1,7 @@
 import { HeistRecord } from '../../types/history';
 import { LocationId } from '../../types/location';
-import { canBuyTrophy, cardBackOwned, cosmeticsForSale, locationTrophies } from '../trophyRules';
+import { releaseFullGame, restoreRelease } from '../../constants/release';
+import { canBuyTrophy, cardBackOwned, cosmeticsForSale, locationTrophies, shelfComplete, shelfRow } from '../trophyRules';
 
 function record(locationId: LocationId, won: boolean, totalGold: number): HeistRecord {
   return { locationId, won, totalGold } as HeistRecord;
@@ -43,5 +44,28 @@ describe('cosmeticsForSale', () => {
     expect(offers.map(o => o.id)).toEqual(['bank', 'bank-note', 'houndstooth', 'gilded', 'black-velvet']);
     expect(offers[0]).toEqual({ kind: 'trophy', id: 'bank', cost: 2_000 });
     expect(offers.every((o, i) => i === 0 || offers[i - 1].cost <= o.cost)).toBe(true);
+  });
+});
+
+describe('the shelf', () => {
+  beforeEach(restoreRelease);
+
+  test('is full with every released location on it', () => {
+    expect(shelfComplete(['bank', 'jewelry'])).toBe(false);
+    expect(shelfComplete(['casino', 'bank', 'jewelry'])).toBe(true);
+  });
+
+  test('the row shows released spots in ladder order, dimming the ones still to buy', () => {
+    expect(shelfRow(['casino'])).toEqual([
+      { locationId: 'bank', icon: '🪙', displayed: false },
+      { locationId: 'jewelry', icon: '💎', displayed: false },
+      { locationId: 'casino', icon: '🎰', displayed: true },
+    ]);
+  });
+
+  test('the full game needs the Museum and the Mint too', () => {
+    releaseFullGame();
+    expect(shelfComplete(['bank', 'jewelry', 'casino'])).toBe(false);
+    expect(shelfRow([]).map(p => p.locationId)).toEqual(['bank', 'jewelry', 'casino', 'museum', 'mint']);
   });
 });
