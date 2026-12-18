@@ -9,32 +9,30 @@ interface Props {
   rightElement?: React.ReactNode;
 }
 
+// The back link gets its own line so a long title never runs into it
 export function HideoutSubBar({ title, onBack, backLabel = 'Hideout', rightElement }: Props) {
   return (
     <View style={styles.bar}>
-      <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7}>
-        <Text style={styles.backArrow}>‹</Text>
-        <Text style={styles.backLabel}>{backLabel}</Text>
-      </TouchableOpacity>
-      {/* Absolutely positioned so it centres across the full bar width */}
-      <View style={styles.titleWrap} pointerEvents="none">
-        <Text style={styles.title}>{title}</Text>
+      <View style={styles.topRow}>
+        <TouchableOpacity style={styles.backBtn} onPress={onBack} activeOpacity={0.7} hitSlop={theme.spacing.sm}>
+          <Text style={styles.backArrow}>‹</Text>
+          <Text style={styles.backLabel}>{backLabel}</Text>
+        </TouchableOpacity>
+        {rightElement && <View style={styles.rightSlot}>{rightElement}</View>}
       </View>
-      {rightElement && (
-        <View style={styles.rightSlot}>
-          {rightElement}
-        </View>
-      )}
+      <Text style={styles.title} numberOfLines={1} adjustsFontSizeToFit>{title}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
     alignSelf: 'stretch',
     marginBottom: theme.spacing.xl,
+  },
+  topRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
   },
   backBtn: {
     flexDirection: 'row',
@@ -53,19 +51,15 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSizes.base,
     fontWeight: theme.fontWeights.bold,
   },
-  titleWrap: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   rightSlot: {
     marginLeft: 'auto',
-    paddingVertical: theme.spacing.xs,
   },
   title: {
     color: theme.colors.textPrimary,
     fontSize: theme.fontSizes.xl,
     fontWeight: theme.fontWeights.black,
     letterSpacing: 3,
+    textAlign: 'center',
+    marginTop: theme.spacing.xs,
   },
 });

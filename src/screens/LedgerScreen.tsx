@@ -162,12 +162,13 @@ const styles = StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: theme.colors.bgPrimary,
+    paddingTop: theme.spacing.fourteen,
+    paddingHorizontal: theme.spacing.xl,
   },
   scroll: {
     flex: 1,
   },
   content: {
-    paddingHorizontal: theme.spacing.xl,
     paddingTop: theme.spacing.md,
     paddingBottom: theme.spacing.xxl,
     gap: theme.spacing.md,
