@@ -288,11 +288,13 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: theme.fontSizes.md,
     fontWeight: theme.fontWeights.heavy,
+    textAlign: 'center',
   },
   backStatus: {
     color: theme.colors.gold,
     fontSize: theme.fontSizes.s,
     fontWeight: theme.fontWeights.bold,
+    textAlign: 'center',
   },
   backStatusInUse: {
     color: theme.colors.successTeal,

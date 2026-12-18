@@ -112,11 +112,6 @@ export function SecondChanceScreen({
           </View>
         </TouchableOpacity>
 
-        {message && <Text style={styles.message}>{message}</Text>}
-        {sellFare && !account && (
-          <Text style={styles.backupNote}>Obols are kept with your save. Sign in from Settings to back them up.</Text>
-        )}
-
         <TouchableOpacity style={[styles.option, styles.optionPlain]} onPress={onTakeFall} disabled={buying} activeOpacity={0.85}>
           <View style={styles.optionBody}>
             <Text style={styles.optionTitle}>Take the fall</Text>

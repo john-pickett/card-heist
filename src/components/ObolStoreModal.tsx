@@ -115,15 +115,7 @@ function ObolStore({ buying, setBuying, onClose }: {
         })}
 
         {message && <Text style={styles.message}>{message}</Text>}
-
-        {!account && (
-          <View style={styles.backup}>
-            <Text style={styles.backupNote}>
-              Obols are kept with your save. Without a backup, deleting the app deletes them too.
-            </Text>
-            <AccountCard />
-          </View>
-        )}
+        
       </ScrollView>
 
       {onClose && <View style={styles.footer}>
