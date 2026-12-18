@@ -120,7 +120,7 @@ export const useJewelCasesStore = create<JewelCasesState & JewelCasesActions>((s
     const drawsLeft = current.drawsLeft - 1;
 
     if (drawsLeft > 0) {
-      const updated = { ...current, hand: first.hand, held: first.hand.map(() => false), drawsLeft };
+      const updated = { ...current, hand: first.hand, drawsLeft };
       set({ cases: cases.map((c, i) => (i === caseIndex ? updated : c)), deck: first.deck });
       return;
     }

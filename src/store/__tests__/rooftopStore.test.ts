@@ -1,5 +1,6 @@
 import {
   ROOFTOP_ALERT_THRESHOLD,
+  ROOFTOP_EXIT_POSITION,
   ROOFTOP_HAND_SIZE,
   ROOFTOP_MIN_PLAYABLE,
   ROOFTOP_PLAYER_START,
@@ -142,7 +143,11 @@ describe('rooftopStore', () => {
     expect(s().escapeGap).toBe(3);
     resetStore({ playerHand: cards('4h') });
     s().playCard(idOf('4h'));
-    expect(s().phase).toBe('won');
+    expect(s()).toMatchObject({ phase: 'won', playerPosition: ROOFTOP_EXIT_POSITION });
+  });
+
+  test('a full hand played without a draw reaches the exit on its last card', () => {
+    expect(ROOFTOP_PLAYER_START - ROOFTOP_EXIT_POSITION).toBe(ROOFTOP_HAND_SIZE);
   });
 
   test('drawing raises the alert, and the threshold moves the police', () => {
@@ -260,11 +265,20 @@ describe('rooftopStore', () => {
   });
 
   describe('Fire Escape', () => {
-    test('the first time you have no play, drawing goes down the fire escape: quiet, and your turn stays', () => {
+    test('the first time you have no play, the fire escape draws one card you can play: quiet, and your turn stays', () => {
       resetStore({ fireEscapeActive: true, fireEscapeReady: true, playerHand: cards('Kc 2s'), deck: cards('2c 3c 7h 5c') });
       s().drawCard();
-      expect(s().playerHand.slice(-3).map(x => x.card.rank)).toEqual(['2', '3', '7']);
-      expect(s()).toMatchObject({ phase: 'player_turn', alertLevel: 0, cardsDrawn: 3, fireEscapeReady: false });
+      expect(s().playerHand.map(x => x.card.rank)).toEqual(['K', '2', '7']);
+      expect(s().deck.map(x => x.card.rank)).toEqual(['2', '3', '5']);
+      expect(s()).toMatchObject({ phase: 'player_turn', alertLevel: 0, cardsDrawn: 1, fireEscapeReady: false });
+    });
+
+    test('with no play left in the deck, the fire escape finds one in the pile', () => {
+      resetStore({ fireEscapeActive: true, fireEscapeReady: true, playerHand: cards('Kc'), deck: cards('2c 3c'), discard: cards('4h 5h 9h') });
+      s().drawCard();
+      const drawn = s().playerHand[s().playerHand.length - 1].card;
+      expect(drawn.suit).toBe('hearts');
+      expect(s()).toMatchObject({ phase: 'player_turn', cardsDrawn: 1, fireEscapeReady: false });
     });
 
     test('it waits while you still hold a play, and fires only once', () => {

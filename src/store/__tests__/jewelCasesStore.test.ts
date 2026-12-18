@@ -188,13 +188,15 @@ describe('jewelCasesStore', () => {
     expect(useInventoryStore.getState().items).toHaveLength(0);
   });
 
-  test('a case with two draws resets its holds after the first', () => {
+  test('a case with two draws keeps its holds for the second', () => {
     resetStore({ cases: [jcase('Ks Kh 4c 5d Jc', { drawsLeft: 2 }), jcase(''), jcase('')] });
     s().toggleHold(0);
+    s().toggleHold(1);
     s().draw();
     expect(s().caseIndex).toBe(0);
     expect(s().cases[0].result).toBeNull();
-    expect(s().cases[0].held.every(h => !h)).toBe(true);
+    expect(s().cases[0].held).toEqual([true, true, false, false, false]);
+    expect(s().cases[0].hand.slice(0, 2).map(c => c.card.rank)).toEqual(['K', 'K']);
     s().draw();
     expect(s().phase).toBe('revealed');
     expect(s().cases[0].result).not.toBeNull();

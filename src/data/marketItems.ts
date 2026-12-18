@@ -113,7 +113,7 @@ export const MARKET_ITEMS: MarketItemDefinition[] = [
     icon: '🪜',
     title: 'Fire Escape',
     flavor: 'Duck out of sight for a beat.',
-    effect: 'The first time you have no play on the Rooftop Run, you draw until you can, without raising the alert.',
+    effect: 'The first time you have no play on the Rooftop Run, the card you draw is one you can play, without raising the alert.',
     cost: 300,
     variants: ['rooftop-run'],
   },

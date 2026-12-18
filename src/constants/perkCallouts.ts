@@ -26,7 +26,7 @@ export const PERK_DEAL_LINES: Record<string, string> = {
 // What a perk that fires itself just did
 export const PERK_FIRED_LINES: Record<string, string> = {
   'spare-pick': "That jam didn't stick: the safe reopens from its first tumbler. Its bag is gone.",
-  'fire-escape': 'You slip down a level and draw until you can play, without a sound.',
+  'fire-escape': 'You slip down a level and draw a card you can play, without a sound.',
   'rat-bait': 'The police chase the rats down a side tunnel and fall back.',
 };
 

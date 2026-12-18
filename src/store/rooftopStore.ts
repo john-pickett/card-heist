@@ -1,7 +1,6 @@
 import { create } from 'zustand';
 import {
   ROOFTOP_ALERT_THRESHOLD,
-  ROOFTOP_FIRE_ESCAPE_MAX_DRAW,
   ROOFTOP_EXIT_POSITION,
   ROOFTOP_HAND_SIZE,
   ROOFTOP_MIN_PLAYABLE,
@@ -123,8 +122,9 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
     const ids = played.map(c => c.instanceId);
     const last = played[played.length - 1].card;
     const playerHand = state.playerHand.filter(c => !ids.includes(c.instanceId));
-    const playerPosition = Math.max(ROOFTOP_EXIT_POSITION, state.playerPosition - steps);
-    const escaped = playerPosition <= ROOFTOP_EXIT_POSITION || playerHand.length === 0;
+    // Playing your last card is an escape, so it lands you on the exit
+    const playerPosition = playerHand.length === 0 ? ROOFTOP_EXIT_POSITION : Math.max(ROOFTOP_EXIT_POSITION, state.playerPosition - steps);
+    const escaped = playerPosition <= ROOFTOP_EXIT_POSITION;
     set({
       playerHand,
       discard: [...state.discard, ...played],
@@ -139,26 +139,21 @@ export const useRooftopStore = create<RooftopState & RooftopActions>((set, get) 
     });
   };
 
-  // Fire Escape: the first time there's no play, draw quietly until one turns up; the turn stays yours
+  // Fire Escape: the first time there's no play, the card you draw plays, quietly; the turn stays yours
   const fireEscape = () => {
     const state = get();
-    let { deck, discard } = state;
-    const drawn: RooftopCard[] = [];
-    for (let i = 0; i < ROOFTOP_FIRE_ESCAPE_MAX_DRAW; i++) {
-      const result = drawFrom(deck, discard);
-      deck = result.deck;
-      discard = result.discard;
-      if (!result.card) break;
-      drawn.push(result.card);
-      if (canPlayOn(result.card.card, top(), state.activeSuit)) break;
-    }
+    const reshuffle = !state.deck.some(playableNow);
+    const { card, deck, discard } = drawFrom(
+      reshuffle ? shuffleDeck([...state.deck, ...state.discard.slice(0, -1)]) : state.deck,
+      reshuffle ? state.discard.slice(-1) : state.discard,
+      playableNow,
+    );
     set({
       deck,
       discard,
-      playerHand: [...state.playerHand, ...drawn],
-      cardsDrawn: state.cardsDrawn + drawn.length,
+      playerHand: card ? [...state.playerHand, card] : state.playerHand,
+      cardsDrawn: state.cardsDrawn + (card ? 1 : 0),
       fireEscapeReady: false,
-      stuckDraw: true,
     });
   };
 

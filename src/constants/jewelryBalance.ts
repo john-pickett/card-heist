@@ -36,8 +36,8 @@ export const DEADLOCK_PAYS_AS = 'two-pair' as const;
 export const ROOFTOP_EXIT_POSITION = 1;
 export const ROOFTOP_PLAYER_START = 9;
 export const ROOFTOP_POLICE_START = 11;
-export const ROOFTOP_HAND_SIZE = 7;
+// One card per roof (both hands), so a hand played out without a draw lands on the exit
+export const ROOFTOP_HAND_SIZE = 8;
 // Player luck: the opening hand holds at least this many cards that play on the starter
-export const ROOFTOP_MIN_PLAYABLE = 3;
+export const ROOFTOP_MIN_PLAYABLE = 2;
 export const ROOFTOP_ALERT_THRESHOLD = 2;
-export const ROOFTOP_FIRE_ESCAPE_MAX_DRAW = 6;
